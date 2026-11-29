@@ -1,0 +1,15 @@
+Quantum Computing, Explained (5 min, 16:9)
+
+Fonts
+- Bungee, by David Jonathan Ross. SIL Open Font License 1.1. https://fonts.google.com/specimen/Bungee
+- Space Grotesk, by Florian Karsten. SIL Open Font License 1.1. https://fonts.google.com/specimen/Space+Grotesk
+
+Voice
+- Narration synthesised with Kokoro (kokoro-onnx, Apache 2.0), voice "af_heart". https://github.com/thewh1teagle/kokoro-onnx
+
+Music and sound
+- Music bed and sound effects synthesised in code (mix.py; procedural sound helpers from the
+  Lemo-Opuscar library's core/audio/sfx.py). No samples or recordings.
+
+Pictures
+- All tiles, icons and type drawn in code (index.html, scenes driven by script.json).

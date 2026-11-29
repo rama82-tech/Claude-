@@ -1,0 +1,80 @@
+[
+ {
+  "id": "l01",
+  "text": "Okay, quick one. How does a quantum computer actually work?",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l02",
+  "text": "Your phone thinks in bits. Every bit is a zero or a one, flipping billions of times a second.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l03",
+  "text": "A quantum computer uses qubits.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l04",
+  "text": "Before you measure it, a qubit isn't just zero or one. It's a blend of both. That's called superposition.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l05",
+  "text": "But the moment you look, it picks one. Zero, or one.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l06",
+  "text": "Link qubits with entanglement, and their results move as a team.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l07",
+  "text": "Every qubit you add doubles the possibilities. Ten qubits, about a thousand. Fifty, over a quadrillion.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l08",
+  "text": "The real trick is interference. Like waves, wrong answers cancel out, and right answers get louder.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l09",
+  "text": "So no, it's not just a faster laptop. It wins on very specific problems.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l10",
+  "text": "Designing new medicines and materials. Tricky optimization. Even cracking some of today's encryption.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l11",
+  "text": "The catch? Qubits are super fragile. Many need to be colder than outer space, and errors are everywhere.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l12",
+  "text": "Scientists are fixing that right now, one qubit at a time.",
+  "voice": "af_heart",
+  "speed": 1.06
+ },
+ {
+  "id": "l13",
+  "text": "Quantum computing. Weird physics, real future.",
+  "voice": "af_heart",
+  "speed": 1.06
+ }
+]

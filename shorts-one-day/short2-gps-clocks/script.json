@@ -1,0 +1,15 @@
+{
+ "meta": {"tag": "2/5 · PHYSICS", "keys": ["gravity", "speed", "microseconds", "clocks", "satellites", "relativity", "einstein", "time", "ten", "kilometers"]},
+ "lines": [
+  {"text": "Your phone's GPS depends on clocks flying about twenty thousand kilometers above your head.",
+   "scene": {"type": "stat", "big": "20,200 KM", "sub": "ABOVE YOUR HEAD", "color": "cyan", "at": "flying", "subAt": "above"}},
+  {"text": "Those clocks run fast. Gravity is weaker up there, so they gain about forty-five microseconds a day. Their speed costs them about seven.",
+   "scene": {"type": "cards", "items": [{"big": "+45 μs", "label": "GRAVITY SPEEDS THEM UP", "color": "lime", "at": "gravity"}, {"big": "−7 μs", "label": "SPEED SLOWS THEM DOWN", "color": "pink", "at": "speed"}]}},
+  {"text": "The net effect is about thirty-eight microseconds a day. Left uncorrected, that error keeps adding up.",
+   "scene": {"type": "stat", "big": "+38 μs", "sub": "NET GAIN EVERY DAY", "color": "lime", "at": "net", "subAt": "uncorrected"}},
+  {"text": "Left alone, the drift grows to about ten kilometers of position error, every single day.",
+   "scene": {"type": "stat", "big": "10 KM", "sub": "POSITION ERROR PER DAY", "color": "pink", "at": "left", "subAt": "every"}},
+  {"text": "So GPS engineers correct for relativity, every day. Einstein's theory, running in your pocket.",
+   "scene": {"type": "title", "words": ["EINSTEIN", "WAS RIGHT"], "sub": "IN YOUR POCKET", "subAt": "pocket"}}
+ ]
+}

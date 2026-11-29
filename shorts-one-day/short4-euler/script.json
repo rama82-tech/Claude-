@@ -1,0 +1,17 @@
+{
+ "meta": {"tag": "4/5 · MATH", "keys": ["euler", "pi", "imaginary", "constants", "identity", "zero", "one", "famous", "numbers", "circles", "growth"]},
+ "lines": [
+  {"text": "Mathematicians call this the most beautiful equation ever written.",
+   "scene": {"type": "title", "words": ["MOST", "BEAUTIFUL"], "sub": "EULER'S IDENTITY", "subAt": "equation"}},
+  {"text": "Euler's identity: e to the i pi, plus one, equals zero.",
+   "scene": {"type": "formula", "tex": "e^(iπ) + 1 = 0", "at": "euler", "label": "5 FAMOUS CONSTANTS", "labelAt": "plus"}},
+  {"text": "It ties together five famous numbers, each from a different part of math.",
+   "scene": {"type": "cards", "items": [{"big": "e", "label": "GROWTH", "color": "cyan", "at": "famous"}, {"big": "i", "label": "IMAGINARY UNIT", "color": "pink", "at": "numbers"}, {"big": "π", "label": "CIRCLES", "color": "lime", "at": "different"}]}},
+  {"text": "Combine them, and you get one tidy line. e to the i pi equals negative one.",
+   "scene": {"type": "formula", "tex": "e^(iπ) = −1", "at": "combine", "label": "THE SAME IDEA, SIMPLER", "labelAt": "tidy"}},
+  {"text": "Move the one across, and everything lands on zero.",
+   "scene": {"type": "stat", "big": "0", "sub": "FIVE CONSTANTS. ONE EQUATION.", "color": "lime", "at": "move", "subAt": "zero"}},
+  {"text": "Math is weirder and more beautiful than you think. Save this one.",
+   "scene": {"type": "title", "words": ["SAVE", "THIS"], "sub": "MATH IS ART", "subAt": "beautiful"}}
+ ]
+}

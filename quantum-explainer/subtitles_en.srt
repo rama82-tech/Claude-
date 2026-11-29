@@ -1,0 +1,131 @@
+1
+00:00:00,930 --> 00:00:02,280
+Okay, quick one.
+
+2
+00:00:02,340 --> 00:00:04,650
+How does a quantum computer actually work?
+
+3
+00:00:04,835 --> 00:00:06,475
+Your phone thinks in bits.
+
+4
+00:00:06,625 --> 00:00:09,293
+Every bit is a zero or a one, flipping billions
+
+5
+00:00:09,333 --> 00:00:10,533
+of times a second.
+
+6
+00:00:10,714 --> 00:00:12,914
+A quantum computer uses qubits.
+
+7
+00:00:13,100 --> 00:00:14,975
+Before you measure it, a qubit isn't just
+
+8
+00:00:15,015 --> 00:00:16,050
+zero or one.
+
+9
+00:00:16,090 --> 00:00:17,290
+It's a blend of both.
+
+10
+00:00:17,410 --> 00:00:19,070
+That's called superposition.
+
+11
+00:00:19,250 --> 00:00:21,583
+But the moment you look, it picks one.
+
+12
+00:00:21,623 --> 00:00:22,554
+Zero, or one.
+
+13
+00:00:22,594 --> 00:00:24,978
+Link qubits with entanglement, and their
+
+14
+00:00:25,018 --> 00:00:26,464
+results move as a team.
+
+15
+00:00:26,647 --> 00:00:29,257
+Every qubit you add doubles the possibilities.
+
+16
+00:00:29,377 --> 00:00:30,656
+Ten qubits, about a thousand.
+
+17
+00:00:30,696 --> 00:00:33,257
+Fifty, over a quadrillion.
+
+18
+00:00:33,447 --> 00:00:35,337
+The real trick is interference.
+
+19
+00:00:35,487 --> 00:00:38,158
+Like waves, wrong answers cancel out, and
+
+20
+00:00:38,198 --> 00:00:39,707
+right answers get louder.
+
+21
+00:00:39,892 --> 00:00:43,982
+So no, it's not just a faster laptop.
+
+22
+00:00:44,022 --> 00:00:45,004
+It wins on very specific problems.
+
+23
+00:00:45,044 --> 00:00:47,404
+Designing new medicines and materials.
+
+24
+00:00:47,584 --> 00:00:49,044
+Tricky optimization.
+
+25
+00:00:49,084 --> 00:00:51,404
+Even cracking some of today's encryption.
+
+26
+00:00:51,594 --> 00:00:52,234
+The catch?
+
+27
+00:00:52,274 --> 00:00:53,944
+Qubits are super fragile.
+
+28
+00:00:54,124 --> 00:00:56,174
+Many need to be colder than outer space,
+
+29
+00:00:56,214 --> 00:00:57,794
+and errors are everywhere.
+
+30
+00:00:57,975 --> 00:01:00,137
+Scientists are fixing that right now, one
+
+31
+00:01:00,177 --> 00:01:01,405
+qubit at a time.
+
+32
+00:01:01,589 --> 00:01:02,789
+Quantum computing.
+
+33
+00:01:02,829 --> 00:01:04,709
+Weird physics, real future.

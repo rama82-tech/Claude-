@@ -1,0 +1,237 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Quantum Computing in 60 Seconds</title>
+<style>
+@font-face{font-family:Bungee;src:url(fonts/Bungee.woff2)}
+@font-face{font-family:SG;src:url(fonts/SpaceGrotesk.woff2);font-weight:700}
+html,body{margin:0;background:#0E0B22;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Quantum computing for Gen Z: a 1080×1920 explainer made of kinetic tiles.
+// The visual zone (rows 1–9) is a 9×9 wall of 120 px cards; every scene change flips the wall card by card.
+// Captions are word chips that flip in as each word is spoken (timings in timeline.json).
+const W0=1080, H0=1920, T=120, GAP=8, COLS=9, VZ0=1, VZ1=10;   // visual zone rows [1,10)
+const P={bg:'#0E0B22', tile:'#19153D', tile2:'#221C52', line:'rgba(160,140,255,.10)', violet:'#8B5CFF', cyan:'#22E4FF',
+  lime:'#C6FF3D', pink:'#FF4FA3', orange:'#FF8A3D', white:'#F4F1FF', ink:'#0E0B22', red:'#FF3B5C', dim:'#6E64A8'};
+const C=document.getElementById('c'), main=C.getContext('2d'); let x=main;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t, seg=(t,a,b)=>clamp((t-a)/(b-a));
+const eo=t=>1-Math.pow(1-clamp(t),3), back=(t,s=1.7)=>{t=clamp(t)-1;return 1+t*t*((s+1)*t+s);};
+const hash=n=>{n=Math.sin(n*127.1+311.7)*43758.5453;return n-Math.floor(n);};
+let TL=null, SC=[];
+
+// ---------- primitives ----------
+function rr(px,py,w,h,r){ x.beginPath(); x.roundRect(px,py,w,h,r); }
+function glow(c,b){ x.shadowColor=c; x.shadowBlur=b; }
+function noGlow(){ x.shadowBlur=0; }
+// a card on the grid at (c,r) of w×h cells; sx: horizontal squash for flips (signed: negative shows the back)
+function card(c,r,w,h,fill,draw,{sx=1,sy=1,lift=0,g=0}={}){
+  const W=w*T-GAP, H=h*T-GAP, cx=c*T+w*T/2, cy=r*T+h*T/2-lift;
+  x.save(); x.translate(cx,cy); x.scale(Math.max(Math.abs(sx),.001),Math.max(Math.abs(sy),.001));
+  if(g){ glow(fill,g); }
+  x.fillStyle=fill; rr(-W/2,-H/2,W,H,18); x.fill(); noGlow();
+  if(draw){ x.save(); rr(-W/2,-H/2,W,H,18); x.clip(); draw(W,H); x.restore(); }
+  const shade=1-Math.min(Math.abs(sx),Math.abs(sy)); if(shade>.02){ x.fillStyle=`rgba(14,11,34,${shade*.5})`; rr(-W/2,-H/2,W,H,18); x.fill(); }
+  x.restore();
+}
+function text(s,px,py,size,color,font='Bungee',align='center',maxW=0){
+  x.font=`${font==='SG'?'700 ':''}${size}px ${font}`; if(maxW){ const m=x.measureText(s).width; if(m>maxW){ size*=maxW/m; x.font=`${font==='SG'?'700 ':''}${size}px ${font}`; } }
+  x.fillStyle=color; x.textAlign=align; x.textBaseline='middle'; x.fillText(s,px,py);
+}
+// a card that flips in at time `at` (local), lands with a small overshoot
+function flipIn(lt,at,dur=.32){ const p=seg(lt,at,at+dur); return p<=0?0:Math.max(.001,back(p,1.3)); }
+// dim wall: every cell of the visual zone, with a few cells breathing
+function wall(lt,seed){
+  for(let r=VZ0;r<VZ1;r++)for(let c=0;c<COLS;c++){ const h=hash(seed*97+c*13+r*7); const pulse=.5+.5*Math.sin(lt*1.7+h*20);
+    card(c,r,1,1, h<.12? `rgba(139,92,255,${.18+.22*pulse})` : P.tile, null); }
+}
+function tag(lt,label){ const k=flipIn(lt,.15); if(!k) return;
+  card(0,VZ0,9,1,P.tile2,(W,H)=>{ text(label,-W/2+34,0,40,P.lime,'SG','left'); text('QUANTUM 101',W/2-34,0,34,P.dim,'Bungee','right'); },{sy:k}); }
+function wordT(i,w,fb){ const L=TL.lines[i]; const k=L.words.find(o=>o.w.toLowerCase().replace(/\W/g,'').startsWith(w)); return k? k.t0-L.t0 : fb; }
+
+// ---------- icons ----------
+function bloch(R,lt,col=P.cyan){ x.save(); x.strokeStyle=col; x.lineWidth=6; glow(col,24);
+  x.beginPath(); x.arc(0,0,R,0,7); x.stroke(); x.lineWidth=3; x.globalAlpha=.6; x.beginPath(); x.ellipse(0,0,R,R*.32,0,0,7); x.stroke();
+  x.beginPath(); x.moveTo(0,-R); x.lineTo(0,R); x.stroke(); x.globalAlpha=1; noGlow();
+  const a=lt*1.4, vx=Math.cos(a)*R*.62, vy=-R*.55+Math.sin(a)*R*.16; x.strokeStyle=P.lime; x.lineWidth=8; glow(P.lime,20);
+  x.beginPath(); x.moveTo(0,0); x.lineTo(vx,vy); x.stroke(); x.fillStyle=P.lime; x.beginPath(); x.arc(vx,vy,13,0,7); x.fill(); noGlow();
+  text('|0⟩',0,-R-36,40,P.white,'SG'); text('|1⟩',0,R+38,40,P.white,'SG'); x.restore(); }
+function laptop(s){ x.save(); x.scale(s,s); x.strokeStyle=P.white; x.lineWidth=8; x.lineJoin='round';
+  rr(-80,-70,160,105,10); x.stroke(); x.beginPath(); x.moveTo(-110,50); x.lineTo(110,50); x.lineTo(90,70); x.lineTo(-90,70); x.closePath(); x.stroke(); x.restore(); }
+function molecule(s){ x.save(); x.scale(s,s); const pts=[[0,0],[-50,-30],[50,-30],[0,58],[-90,10],[90,10]]; x.strokeStyle=P.white; x.lineWidth=7;
+  [[0,1],[0,2],[0,3],[1,4],[2,5]].forEach(([a,b])=>{x.beginPath();x.moveTo(...pts[a]);x.lineTo(...pts[b]);x.stroke();});
+  pts.forEach((p,i)=>{ x.fillStyle=[P.lime,P.cyan,P.pink,P.orange,P.cyan,P.pink][i]; x.beginPath(); x.arc(p[0],p[1],i?16:22,0,7); x.fill(); }); x.restore(); }
+function route(s,lt){ x.save(); x.scale(s,s); const pts=[[-90,40],[-40,-40],[10,30],[60,-50],[95,20]];
+  x.strokeStyle='rgba(244,241,255,.25)'; x.lineWidth=4; for(let i=0;i<5;i++)for(let j=i+1;j<5;j++){x.beginPath();x.moveTo(...pts[i]);x.lineTo(...pts[j]);x.stroke();}
+  x.strokeStyle=P.lime; x.lineWidth=8; glow(P.lime,14); x.beginPath(); pts.forEach(p=>x.lineTo(...p)); x.stroke(); noGlow();
+  pts.forEach(p=>{x.fillStyle=P.white;x.beginPath();x.arc(p[0],p[1],11,0,7);x.fill();}); x.restore(); }
+function lock(s,open=0){ x.save(); x.scale(s,s); x.strokeStyle=P.white; x.lineWidth=10; x.beginPath(); x.arc(0,-30-open*26,36,Math.PI,0); x.lineTo(36,-30+(open?-20:0)); x.stroke();
+  x.fillStyle=P.orange; rr(-56,-30,112,90,14); x.fill(); x.fillStyle=P.ink; x.beginPath(); x.arc(0,8,12,0,7); x.fill(); x.fillRect(-5,10,10,26); x.restore(); }
+function flake(s,lt){ x.save(); x.scale(s,s); x.rotate(lt*.3); x.strokeStyle=P.cyan; x.lineWidth=8; x.lineCap='round'; glow(P.cyan,18);
+  for(let i=0;i<6;i++){ x.save(); x.rotate(i*Math.PI/3); x.beginPath(); x.moveTo(0,0); x.lineTo(0,-80); x.moveTo(0,-48); x.lineTo(-20,-66); x.moveTo(0,-48); x.lineTo(20,-66); x.stroke(); x.restore(); } noGlow(); x.restore(); }
+function check(s,col=P.ink){ x.save(); x.scale(s,s); x.strokeStyle=col; x.lineWidth=14; x.lineCap='round'; x.lineJoin='round'; x.beginPath(); x.moveTo(-30,0); x.lineTo(-8,22); x.lineTo(32,-24); x.stroke(); x.restore(); }
+function cross(s,col=P.pink){ x.save(); x.scale(s,s); x.strokeStyle=col; x.lineWidth=16; x.lineCap='round'; x.beginPath(); x.moveTo(-40,-40); x.lineTo(40,40); x.moveTo(40,-40); x.lineTo(-40,40); x.stroke(); x.restore(); }
+
+// a coin-like card spinning about its vertical axis: shows 0 on one face, 1 on the other
+function spinCard(c,r,w,h,angle,{g=30,c0=P.violet,c1=P.cyan}={}){
+  const s=Math.cos(angle), front=s>=0, v=front?'0':'1', col=front?c0:c1;
+  card(c,r,w,h,col,(W,H)=>text(v,0,8,Math.min(W,H)*.62,P.white,'Bungee'),{sx:s,g});
+}
+
+// ---------- scenes: draw(lt) into the visual zone, lt = seconds since the scene's line starts ----------
+SC = [
+ // 0 hook
+ (lt)=>{ wall(lt,1); tag(lt,'00 · THE QUESTION');
+   'QUANTUM'.split('').forEach((ch,i)=>{ const k=flipIn(lt,.05+i*.07); if(k) card(1+i,3,1,1,[P.violet,P.cyan,P.pink,P.lime,P.orange,P.violet,P.cyan][i],()=>text(ch,0,6,76,P.ink),{sx:k,g:16}); });
+   'COMPUTER'.split('').forEach((ch,i)=>{ const k=flipIn(lt,.6+i*.06); if(k) card(.5+i,4,1,1,P.white,()=>text(ch,0,6,70,P.ink),{sx:k}); });
+   const at=wordT(0,'how',1.4), k=flipIn(lt,at,.4); if(k) card(1,6,7,3,P.pink,(W,H)=>{ text('HOW DOES IT',0,-60,84,P.ink); text('WORK?!',0,52,120,P.ink); },{sx:k,g:30,lift:Math.sin(lt*3)*4}); },
+ // 1 bits
+ (lt)=>{ wall(lt,2); tag(lt,'01 · BITS');
+   const k=flipIn(lt,.1); if(k) card(1,2,7,1,P.tile2,()=>text('BIT = 0 OR 1',0,4,64,P.white),{sy:k});
+   for(let r=3;r<10;r++)for(let c=0;c<9;c++){ const h=hash(c*17+r*31), start=.3+(c+r)*.05, ki=flipIn(lt,start); if(!ki) continue;
+     const rate=lt<wordT(1,'flipping',3)?.9:5.5+h*5, ph=Math.floor(lt*rate+h*9), v=hash(ph*3.1+c+r*9)>.5;
+     const local=(lt*rate+h*9)%1, f=local<.18?Math.cos(local/.18*Math.PI):1;      // each bit flips when it changes
+     card(c,r,1,1,v?P.cyan:P.violet,()=>text(v?'1':'0',0,6,64,P.ink),{sx:ki*f}); } },
+ // 2 qubit
+ (lt)=>{ wall(lt,3); tag(lt,'02 · QUBITS'); const k=flipIn(lt,.1,.45);
+   if(k) card(1,2,7,6,P.tile2,(W,H)=>{ bloch(170,lt); },{sx:k,g:40});
+   const k2=flipIn(lt,wordT(2,'qubits',.8)); if(k2) card(2,8,5,1,P.lime,()=>text('QUBIT',0,6,70,P.ink),{sy:k2,g:20}); },
+ // 3 superposition
+ (lt)=>{ wall(lt,4); tag(lt,'03 · SUPERPOSITION'); const k=flipIn(lt,.1,.4);
+   const sp=lt<wordT(3,'blend',2)? .8 : 2.6;
+   if(k) spinCard(2,2,5,5,lt*sp*Math.PI*2*(lt<wordT(3,'blend',2)?.4:1),{g:40});
+   const kb=flipIn(lt,wordT(3,'blend',2)); if(kb) card(1,7,7,1,P.tile2,()=>{ text('0',-150,4,64,P.violet); text('+',0,4,60,P.white); text('1',150,4,64,P.cyan); },{sy:kb});
+   const ks=flipIn(lt,wordT(3,'superposition',4)); if(ks) card(0,8,9,1,P.lime,()=>text('SUPERPOSITION',0,6,74,P.ink),{sy:ks,g:24}); },
+ // 4 measure
+ (lt)=>{ wall(lt,5); tag(lt,'04 · MEASUREMENT'); const land=wordT(4,'picks',1.2)+.2;
+   const ang = lt<land ? lt*2.6*Math.PI*2 : null;
+   if(ang!==null) spinCard(2,2,5,5,ang,{g:40});
+   else { const p=seg(lt,land,land+.4); const a=Math.PI*(1+ (1-eo(p))*0.6); card(2,2,5,5,P.cyan,(W,H)=>text('1',0,8,370,P.white),{sx:Math.max(.05,Math.abs(Math.cos(a))),g:50}); }
+   const ke=flipIn(lt,.2); if(ke) card(0,7,2,2,P.tile2,()=>{ x.strokeStyle=P.white; x.lineWidth=7; x.beginPath(); x.ellipse(0,0,60,34,0,0,7); x.stroke(); x.fillStyle=P.lime; x.beginPath(); x.arc(0,0,18,0,7); x.fill(); },{sx:ke});
+   const k1=flipIn(lt,land+.2); if(k1) card(2,7,7,2,P.lime,()=>{ text('LOOK →',0,-30,52,P.ink); text('IT PICKS ONE',0,34,60,P.ink); },{sy:k1,g:20}); },
+ // 5 entanglement
+ (lt)=>{ wall(lt,6); tag(lt,'05 · ENTANGLEMENT'); const land=wordT(5,'team',2.6)-.1;
+   const k=flipIn(lt,.1);
+   const chain=flipIn(lt,wordT(5,'entanglement',.8));
+   if(chain){ x.save(); x.strokeStyle=P.pink; x.lineWidth=10; x.lineCap='round'; glow(P.pink,26); x.beginPath();
+     for(let i=0;i<=24;i++){ const u=i/24; x.lineTo(lerp(3*T+40,6*T-40,u)*1, 5*T+Math.sin(u*Math.PI*4+lt*8)*24*chain); } x.stroke(); noGlow(); x.restore(); }
+   if(k){ if(lt<land){ const a=lt*2.4*Math.PI*2; spinCard(0,3,3,4,a,{g:30}); spinCard(6,3,3,4,a,{g:30}); }
+     else { ['1','1'].forEach((v,i)=>card(i?6:0,3,3,4,P.cyan,()=>text(v,0,8,240,P.white),{sx:Math.max(.05,eo(seg(lt,land,land+.3))),g:44})); } }
+   const kt=flipIn(lt,.6); if(kt) card(1,8,7,1,P.pink,()=>text('LINKED RESULTS',0,6,58,P.ink),{sy:kt,g:20}); },
+ // 6 doubling
+ (lt)=>{ wall(lt,7); tag(lt,'06 · MORE QUBITS'); const t10=wordT(6,'ten',3.2), t50=wordT(6,'fifty',4.6);
+   const n=Math.min(6, Math.floor(lt/.45)); const cells=2**n;
+   for(let i=0;i<Math.min(cells,63);i++){ const c=i%9, r=2+Math.floor(i/9); const born=(Math.floor(Math.log2(i+1)))*.45; const k=flipIn(lt,born);
+     if(k && r<9) card(c,r,1,1,i<cells/2?P.violet:P.cyan,()=>text('',0,0,10,P.ink),{sx:k}); }
+   const kc=flipIn(lt,.05); if(kc && lt<t10) card(1,9,7,1,P.lime,()=>text(`${Math.max(1,n)} QUBIT${n>1?'S':''} → ${2**Math.max(1,n)} STATES`,0,6,50,P.ink),{sy:kc,g:20});
+   if(lt>=t10){ const k=flipIn(lt,t10); card(0,9,9,1,P.lime,()=>text(lt<t50?'10 QUBITS ≈ 1,000':'50 QUBITS > 1 QUADRILLION',0,6,54,P.ink,'Bungee','center',1000),{sy:lt<t50?k:Math.max(.05,Math.abs(Math.cos(Math.PI*seg(lt,t50-.15,t50+.15)))),g:24}); } },
+ // 7 interference
+ (lt)=>{ wall(lt,8); tag(lt,'07 · INTERFERENCE'); const tc=wordT(7,'cancel',3), tl=wordT(7,'louder',4.4); const right=6;
+   for(let c=0;c<9;c++){ const base=3+2*Math.abs(Math.sin(c*1.3+lt*3.2));
+     let h=base; if(lt>tc && c!==right) h=base*(1-eo(seg(lt,tc,tc+.6))); if(c===right) h = lt>tl ? lerp(base,7,eo(seg(lt,tl,tl+.5))) : (lt>tc? base: base);
+     const n=Math.round(h); for(let j=0;j<n;j++){ const r=9-j; const k=flipIn(lt,.1+c*.04+j*.02); if(k) card(c,r,1,1, c===right && lt>tl ? P.lime : (lt>tc && c!==right? P.tile2 : (j%2?P.violet:P.cyan)), null,{sy:k,g:c===right&&lt>tl?18:0}); } }
+   if(lt>tl){ const k=flipIn(lt,tl+.3); if(k) card(right,1,1,1,P.lime,()=>check(1.3),{sx:k,g:30}); }
+   const kw=flipIn(lt,.4); if(kw) card(0,2,5,1,P.tile2,()=>text(lt<tc?'ANSWERS = WAVES':'WRONG ONES CANCEL',0,4,40,P.white,'SG','center',560),{sy:kw}); },
+ // 8 not a laptop
+ (lt)=>{ wall(lt,9); tag(lt,'08 · REALITY CHECK'); const k=flipIn(lt,.1,.4);
+   if(k) card(1,2,7,4,P.tile2,()=>{ laptop(1.6); const kx=seg(lt,.9,1.2); if(kx) { x.save(); x.globalAlpha=kx; cross(2.2); x.restore(); } },{sx:k});
+   const k1=flipIn(lt,.7); if(k1) card(1,6,7,1,P.pink,()=>text('NOT A FASTER LAPTOP',0,6,50,P.ink,'Bungee','center',800),{sy:k1,g:18});
+   const k2=flipIn(lt,wordT(8,'wins',2.6)); if(k2) card(1,8,7,1,P.lime,()=>text('WINS SPECIFIC PROBLEMS',0,6,48,P.ink,'Bungee','center',800),{sy:k2,g:22}); },
+ // 9 uses
+ (lt)=>{ wall(lt,10); tag(lt,'09 · WHAT IT\'S FOR');
+   [['medicines',P.cyan,'MEDICINE & MATERIALS',s=>molecule(.9)],['optimization',P.lime,'OPTIMIZATION',s=>route(.9,lt)],['encryption',P.orange,'ENCRYPTION',s=>lock(.85,seg(lt,wordT(9,'encryption',5)+.4,wordT(9,'encryption',5)+.8))]]
+   .forEach(([w,col,label,icon],i)=>{ const at=wordT(9,w,1+i*2)-.15, k=flipIn(lt,at); if(!k) return;
+     card(0,2+i*2.6,9,2.4,P.tile2,(W,H)=>{ x.save(); x.translate(-W/2+150,0); icon(); x.restore(); text(label,90,0,46,col,'Bungee','center',640); },{sx:k,g:0}); }); },
+ // 10 catch
+ (lt)=>{ wall(lt,11); tag(lt,'10 · THE CATCH'); const tcold=wordT(10,'colder',2.6), terr=wordT(10,'errors',4.4);
+   const k=flipIn(lt,.1); if(k) card(1,2,7,1,P.red,()=>text('SUPER FRAGILE',0,6,60,P.white),{sy:k,g:24});
+   const kc=flipIn(lt,tcold); if(kc) card(0,3,5,4,P.tile2,()=>{ flake(1.4,lt); },{sx:kc});
+   if(kc) card(5,3,4,4,P.cyan,()=>{ text('-273°C',0,-40,64,P.ink,'Bungee','center',420); text('ALMOST',0,30,36,P.ink,'SG'); text('ABSOLUTE ZERO',0,70,34,P.ink,'SG'); },{sx:flipIn(lt,tcold+.15)});
+   if(lt>terr){ for(let i=0;i<14;i++){ const c=Math.floor(hash(i*3.3+Math.floor(lt*8))*9), r=7+Math.floor(hash(i*7.7+Math.floor(lt*8))*3);
+       card(c,r,1,1,P.red,()=>text('!',0,6,70,P.white),{sx:Math.abs(Math.cos(lt*14+i)),g:16}); } }
+   const ke=flipIn(lt,terr); if(ke) card(0,9,9,1,P.tile2,()=>text('ERRORS EVERYWHERE',0,6,50,P.red),{sy:ke}); },
+ // 11 fixing
+ (lt)=>{ wall(lt,12); tag(lt,'11 · ERROR CORRECTION');
+   for(let r=3;r<9;r++)for(let c=0;c<9;c++){ const i=(r-3)*9+c, fixAt=.3+hash(i*5.1)*2.4, fixed=lt>fixAt;
+     const k=flipIn(lt,.05+i*.01); if(!k) continue;
+     if(!fixed) card(c,r,1,1,P.red,()=>text('!',0,6,64,P.white),{sx:Math.abs(Math.cos(lt*9+i))*k});
+     else { const p=flipIn(lt,fixAt,.3); card(c,r,1,1,P.lime,()=>check(.9),{sx:p,g:10}); } }
+   const kq=flipIn(lt,wordT(11,'one',2)); if(kq) card(1,9,7,1,P.lime,()=>text('ONE QUBIT AT A TIME',0,6,50,P.ink,'Bungee','center',800),{sy:kq,g:22}); },
+ // 12 title
+ (lt)=>{ wall(lt,13);
+   'QUANTUM'.split('').forEach((ch,i)=>{ const k=flipIn(lt,.05+i*.06); if(k) card(1+i,3,1,1,[P.violet,P.cyan,P.pink,P.lime,P.orange,P.violet,P.cyan][i],()=>text(ch,0,6,76,P.ink),{sx:k,g:16}); });
+   'COMPUTING'.split('').forEach((ch,i)=>{ const k=flipIn(lt,.4+i*.05); if(k) card(i,4,1,1,P.white,()=>text(ch,0,6,70,P.ink),{sx:k}); });
+   const kw=flipIn(lt,wordT(12,'weird',1.2)); if(kw) card(1,6,7,1,P.pink,()=>text('weird physics.',0,4,60,P.ink,'SG'),{sy:kw,g:20});
+   const kr=flipIn(lt,wordT(12,'real',1.8)); if(kr) card(1,7,7,1,P.lime,()=>text('real future.',0,4,60,P.ink,'SG'),{sy:kr,g:24});
+   const kb=flipIn(lt,3.2); if(kb) card(2,9,5,1,P.tile2,()=>text('FOLLOW FOR MORE',0,4,36,P.white,'Bungee','center',520),{sy:kb}); },
+];
+
+// ---------- scene timing and the tile-flip transition ----------
+let STARTS=[];
+const bufA=document.createElement('canvas'), bufB=document.createElement('canvas');
+[bufA,bufB].forEach(b=>{b.width=W0;b.height=(VZ1-VZ0+0)*T+T;});   // holds rows 0..VZ1 offset: we draw at absolute coords
+bufA.height=bufB.height=VZ1*T;
+const TR=.55, TD=.3;   // ripple spread and per-card flip time
+const ripple=(c,r)=>(Math.hypot(c-4,r-5.5)/7)*TR;
+function drawScene(k,t,ctx){ x=ctx; ctx.fillStyle=P.bg; ctx.fillRect(0,0,W0,VZ1*T); SC[k](t-STARTS[k]); }
+function sceneAt(t){ let k=0; for(let i=0;i<STARTS.length;i++) if(t>=STARTS[i]) k=i; return k; }
+
+function bg(){ x=main; main.fillStyle=P.bg; main.fillRect(0,0,W0,H0);
+  main.strokeStyle=P.line; main.lineWidth=1; for(let i=0;i<=9;i++){ main.beginPath(); main.moveTo(i*T,0); main.lineTo(i*T,H0); main.stroke(); }
+  for(let j=0;j<=16;j++){ main.beginPath(); main.moveTo(0,j*T); main.lineTo(W0,j*T); main.stroke(); } }
+
+function renderVisual(t){
+  const k=sceneAt(t), t0=STARTS[k];
+  drawScene(k,t,bufB.getContext('2d'));
+  if(k===0 || t>t0+TR+TD){ main.drawImage(bufB,0,VZ0*T,W0,(VZ1-VZ0)*T,0,VZ0*T,W0,(VZ1-VZ0)*T); return; }
+  drawScene(k-1,t,bufA.getContext('2d')); x=main;
+  for(let r=VZ0;r<VZ1;r++)for(let c=0;c<COLS;c++){ const p=(t-t0-ripple(c,r))/TD;
+    const src = p<.5 ? bufA : bufB, s = p<=0||p>=1 ? 1 : Math.abs(Math.cos(p*Math.PI));
+    main.save(); main.translate(c*T+T/2,r*T+T/2); main.scale(Math.max(s,.001),1);
+    main.drawImage(src,c*T,r*T,T,T,-T/2,-T/2,T,T);
+    if(s<1){ main.fillStyle=`rgba(14,11,34,${(1-s)*.5})`; main.fillRect(-T/2,-T/2,T,T); }
+    main.restore(); }
+}
+
+// ---------- captions: word chips flipping in as they are spoken ----------
+const KEY=/^(bits?|qubits?|superposition|entanglement|interference|zero|one|quadrillion|thousand|team|louder|cancel|fragile|colder|errors|medicines|materials|optimization|encryption|quantum|future|physics|blend|look|waves)$/i;
+let CHUNKS=[];
+function buildChunks(){
+  TL.lines.forEach((L,li)=>{ let cur=[];
+    const flush=()=>{ if(cur.length) CHUNKS.push({li,words:cur}); cur=[]; };
+    L.words.forEach((w,i)=>{ cur.push(w); const chars=cur.map(o=>o.w).join(' ').length;
+      if(/[.,?!]$/.test(w.w) || cur.length>=3 || chars>15) flush(); }); flush(); });
+  CHUNKS.forEach(c=>{ c.t0=c.words[0].t0-.05; });
+  CHUNKS.forEach((c,i)=>{ const L=TL.lines[c.li]; const nx=CHUNKS[i+1];
+    c.t1 = nx && nx.li===c.li ? nx.t0 : L.t0+L.dur+.25; });
+}
+function captions(t){ x=main;
+  const ch=CHUNKS.find(c=>t>=c.t0 && t<c.t1); if(!ch) return;
+  x.font='700 76px SG'; const pad=26, gap=16, maxW=980;
+  const items=ch.words.map(w=>({w, s:w.w.replace(/^"|"$/g,'').replace(/[.,]$/,''), wd:x.measureText(w.w).width+pad*2}));
+  const rows=[[]]; let rw=0; items.forEach(it=>{ if(rw+it.wd>maxW && rows[rows.length-1].length){ rows.push([]); rw=0; } rows[rows.length-1].push(it); rw+=it.wd+gap; });
+  const y0=1290 - (rows.length-1)*55;
+  rows.forEach((row,ri)=>{ const tw=row.reduce((a,o)=>a+o.wd,0)+gap*(row.length-1); let px=W0/2-tw/2;
+    row.forEach(it=>{ const k=flipIn(t,it.w.t0-.04,.18); const key=KEY.test(it.s.replace(/\W/g,''));
+      if(k){ const cy=y0+ri*112; x.save(); x.translate(px+it.wd/2,cy); x.scale(1,k);
+        x.fillStyle=key?P.lime:P.white; if(key){ glow(P.lime,22); } rr(-it.wd/2,-46,it.wd,92,16); x.fill(); noGlow();
+        x.fillStyle=P.ink; x.font='700 76px SG'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(it.s,0,4); x.restore(); }
+      px+=it.wd+gap; }); });
+}
+function progress(t){ x=main; const p=clamp(t/window.DUR); main.fillStyle=P.tile2; main.fillRect(60,1520,960,10); main.fillStyle=P.lime; main.fillRect(60,1520,960*p,10); }
+
+window.render=t=>{ bg(); renderVisual(t); captions(t); progress(t); };
+window.TEXTS=t=>[];   // captions are checked through subtitles_en.srt
+
+(async()=>{
+  TL=await (await fetch('timeline.json')).json(); window.DUR=TL.dur;
+  STARTS=TL.lines.map((L,i)=> i===0?0:L.t0-.35);
+  buildChunks();
+  const ev=[]; STARTS.forEach((s,i)=>{ if(i) ev.push({t:+s.toFixed(3),type:'wave'}); });
+  CHUNKS.forEach(c=>c.words.forEach(w=>ev.push({t:+w.t0.toFixed(3),type:'chip'})));
+  window.EV=ev.sort((a,b)=>a.t-b.t);
+  await document.fonts.load('80px Bungee'); await document.fonts.load('700 76px SG');
+  window.render(0); window.READY=true;
+})();
+</script></body></html>

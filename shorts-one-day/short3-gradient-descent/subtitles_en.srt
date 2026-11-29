@@ -1,0 +1,67 @@
+1
+00:00:00,840 --> 00:00:02,210
+How does AI learn?
+
+2
+00:00:02,250 --> 00:00:03,490
+It rolls downhill.
+
+3
+00:00:03,670 --> 00:00:05,655
+Picture every mistake the model makes as
+
+4
+00:00:05,695 --> 00:00:06,762
+a valley.
+
+5
+00:00:06,802 --> 00:00:08,062
+Height is the loss.
+
+6
+00:00:08,102 --> 00:00:10,071
+It measures how wrong the model is, right
+
+7
+00:00:10,111 --> 00:00:10,910
+now.
+
+8
+00:00:10,950 --> 00:00:13,450
+At each step, the model finds the gradient,
+
+9
+00:00:13,500 --> 00:00:16,081
+which way is downhill, and takes one small
+
+10
+00:00:16,121 --> 00:00:17,321
+step that way.
+
+11
+00:00:17,541 --> 00:00:19,531
+The learning rate is the step size.
+
+12
+00:00:19,591 --> 00:00:20,559
+Too small, and it crawls.
+
+13
+00:00:20,599 --> 00:00:23,551
+Too big, and it overshoots the bottom.
+
+14
+00:00:23,891 --> 00:00:26,504
+Repeat that billions of times, with billions
+
+15
+00:00:26,544 --> 00:00:28,721
+of tiny steps, and a model learns.
+
+16
+00:00:29,059 --> 00:00:31,509
+That's the whole idea behind training AI.
+
+17
+00:00:31,689 --> 00:00:34,479
+Roll downhill, one small step at a time.

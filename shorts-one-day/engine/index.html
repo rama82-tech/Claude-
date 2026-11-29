@@ -1,0 +1,196 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Short</title>
+<style>
+@font-face{font-family:Bungee;src:url(fonts/Bungee.woff2)}
+@font-face{font-family:SG;src:url(fonts/SpaceGrotesk.woff2);font-weight:700}
+html,body{margin:0;background:#0E0B22;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Vertical (1080×1920) kinetic-tile short. Data-driven: script.json holds meta + lines, each line has a scene.
+// Row 0: tag bar. Rows 1–11: a 9-column wall of cards that flips card by card between scenes.
+// Captions: word chips in the lower band, timed from timeline.json. Progress bar at the bottom.
+const W0=1080,H0=1920,T=120,GAP=8,COLS=9,VZ0=1,VZ1=12,TR=.6,TD=.3;
+const P={bg:'#0E0B22',tile:'#19153D',tile2:'#221C52',line:'rgba(160,140,255,.09)',violet:'#8B5CFF',cyan:'#22E4FF',
+  lime:'#C6FF3D',pink:'#FF4FA3',orange:'#FF8A3D',white:'#F4F1FF',ink:'#0E0B22',red:'#FF3B5C',dim:'#6E64A8'};
+const CYC=[P.violet,P.cyan,P.pink,P.lime,P.orange];
+const col=n=>P[n]||n;
+const C=document.getElementById('c'),main=C.getContext('2d');let x=main;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,seg=(t,a,b)=>clamp((t-a)/(b-a));
+const eo=t=>1-Math.pow(1-clamp(t),3);
+const back=(t,s=1.3)=>{t=clamp(t)-1;return 1+t*t*((s+1)*t+s);};
+const flipIn=(lt,at,d=.32)=>{const p=seg(lt,at,at+d);return p<=0?0:Math.max(.001,back(p));};
+const hash=n=>{n=Math.sin(n*127.1+311.7)*43758.5453;return n-Math.floor(n);};
+let TL=null,SCRIPT=null,META={},STARTS=[],CHUNKS=[],KEY=/^$/;
+
+// ---------- primitives (cell units; origin of draw callbacks is the card centre) ----------
+function rr(a,b,w,h,r){x.beginPath();x.roundRect(a,b,w,h,r);}
+function glow(c,b){x.shadowColor=c;x.shadowBlur=b;} function noGlow(){x.shadowBlur=0;}
+function dot(px,py,r,c){x.fillStyle=c;x.beginPath();x.arc(px,py,r,0,7);x.fill();}
+function card(c,r,w,h,fill,draw,{sx=1,sy=1,g=0}={}){
+  const W=w*T-GAP,H=h*T-GAP,cx=c*T+w*T/2,cy=r*T+h*T/2;
+  x.save();x.translate(cx,cy);x.scale(Math.max(Math.abs(sx),.001),Math.max(Math.abs(sy),.001));
+  if(g)glow(fill,g);x.fillStyle=fill;rr(-W/2,-H/2,W,H,18);x.fill();noGlow();
+  if(draw){x.save();rr(-W/2,-H/2,W,H,18);x.clip();draw(W,H);x.restore();}
+  const sh=1-Math.min(Math.abs(sx),Math.abs(sy));
+  if(sh>.02){x.fillStyle=`rgba(14,11,34,${sh*.5})`;rr(-W/2,-H/2,W,H,18);x.fill();}
+  x.restore();
+}
+function font(size,f){x.font=(f==='SG'?'700 ':'')+size+'px '+f;}
+function text(s,px,py,size,color,f='Bungee',align='center',maxW=0){
+  font(size,f); if(maxW){const m=x.measureText(s).width; if(m>maxW){size*=maxW/m;font(size,f);}}
+  x.fillStyle=color;x.textAlign=align;x.textBaseline='middle';x.fillText(s,px,py);
+}
+function wrapText(s,px,py,size,color,f,maxW,lh=1.08){
+  font(size,f); const words=s.split(' '),lines=[]; let cur='';
+  words.forEach(w=>{const t=cur?cur+' '+w:w; if(x.measureText(t).width>maxW&&cur){lines.push(cur);cur=w;}else cur=t;});
+  lines.push(cur); lines.forEach((l,i)=>text(l,px,py+(i-(lines.length-1)/2)*size*lh,size,color,f,'center',maxW));
+}
+// time (s, relative to the line's start) of the first word starting with w; fb if not found
+function wt(li,w,fb){ if(w==null)return fb; const L=TL.lines[li]; const key=w.toLowerCase().replace(/[^a-z0-9]/g,'');
+  const k=L.words.find(o=>o.w.toLowerCase().replace(/[^a-z0-9]/g,'').startsWith(key)); return k?k.t0-L.t0:fb; }
+function wall(lt,seed){ for(let r=VZ0;r<VZ1;r++)for(let c=0;c<COLS;c++){
+  const h=hash(seed*97+c*13+r*7),pl=.5+.5*Math.sin(lt*1.6+h*20);
+  card(c,r,1,1,h<.1?`rgba(139,92,255,${.16+.2*pl})`:P.tile,null);} }
+function band(c,r,w,s,bg,fg,k,{f='Bungee',size=56,g=0}={}){ if(!k)return;
+  card(c,r,w,1,col(bg),(W,H)=>text(s,0,4,size,col(fg),f,'center',W-50),{sy:k,g}); }
+
+// ---------- scenes: S[type](lt, params, lineIndex) ----------
+const S={};
+S.title=(lt,p,li)=>{ const n=p.words.length;
+  p.words.forEach((w,wi)=>{ const r=n===1?4:2+wi*2.5, c0=Math.round((COLS-w.length)/2);
+    [...w].forEach((ch,i)=>{ if(ch===' ')return; const k=flipIn(lt,.1+wi*.35+i*.05);
+      if(k)card(c0+i,r,1,1,wi?P.white:CYC[i%5],()=>text(ch,0,6,118,P.ink),{sx:k,g:wi?0:20}); }); });
+  band(0,7,9,p.sub,'pink','ink',flipIn(lt,wt(li,p.subAt,1.5)),{f:'SG',size:58,g:18});
+};
+S.stat=(lt,p,li)=>{ const at=wt(li,p.at,.3)-.1,k=flipIn(lt,at,.4);
+  const size=p.big.length>10?92:p.big.length>5?130:170;
+  if(k)card(0,2,9,5,col(p.color),(W,H)=>wrapText(p.big,0,6,size,P.ink,'Bungee',W-80),{sx:k,g:30});
+  band(0,8,9,p.sub,'tile2',p.color,flipIn(lt,wt(li,p.subAt,at+1)),{size:50});
+};
+S.cards=(lt,p,li)=>{ const n=p.items.length, rowOf=i=>n===4?1+i*3:2+i*3;
+  p.items.forEach((it,i)=>{ const at=wt(li,it.at,.4+i*.8)-.1,k=flipIn(lt,at,.38); if(!k)return;
+    card(0,rowOf(i),9,2,col(it.color),(W,H)=>{
+      text(it.big,-W*.2,0,it.big.length>4?96:130,P.ink,'Bungee','center',W*.42);
+      text(it.label,W*.2,0,44,P.ink,'SG','center',W*.36); },{sx:k,g:16}); });
+};
+S.bars=(lt,p,li)=>{ p.vals.forEach(([lab,pct,val,c,w],i)=>{
+  const r=2+i*3, at=wt(li,w,.5+i*.6)-.1, k=flipIn(lt,.1+i*.1,.35); if(!k)return;
+  card(0,r,3,2,P.tile2,(W,H)=>{ text(lab,0,-22,56,P.white,'Bungee','center',W-40); text(pct,0,34,50,col(c),'SG','center',W-40); },{sx:k});
+  const g=eo(seg(lt,at,at+.9)), len=Math.max(.6,6*val*g);
+  card(3,r,len,2,col(c),null,{g:c==='lime'?24:0});
+}); };
+const spinCard=(c,r,w,h,ang,faces,g)=>{ const s=Math.cos(ang),front=s>=0;
+  card(c,r,w,h,front?P.violet:P.cyan,(W,H)=>text(front?faces[0]:faces[1],0,6,Math.min(W,H)*.6,P.white),{sx:s,g}); };
+S.spin=(lt,p,li)=>{ const land=wt(li,p.land,2)+.15, k=flipIn(lt,.1,.4);
+  if(k){ if(lt<land) spinCard(0,2,9,5,lt*2.4*Math.PI*2,p.faces,36);
+    else card(0,2,9,5,p.landOn===p.faces[0]?P.violet:P.cyan,()=>text(p.landOn,0,8,330,P.white),
+      {sx:Math.max(.05,eo(seg(lt,land,land+.35))),g:50}); }
+  band(0,8,9,p.label,'lime','ink',flipIn(lt,wt(li,p.labelAt,2)),{size:56,g:20});
+};
+S.formula=(lt,p,li)=>{ const chars=[...p.tex].filter(ch=>ch!==' '), per=Math.ceil(chars.length/Math.ceil(chars.length/9));
+  const at=wt(li,p.at,.3), rows=Math.ceil(chars.length/per);
+  chars.forEach((ch,i)=>{ const row=Math.floor(i/per), cc=i%per, n=Math.min(per,chars.length-row*per);
+    const c0=(COLS-n)/2+cc, r=4.2+row*1.6, k=flipIn(lt,at+i*.1,.25); if(!k)return;
+    const op=/[=+\-−]/.test(ch); card(c0,r,1,1.2,op?P.pink:CYC[i%5],()=>text(ch,0,4,96,P.ink),{sx:k,g:op?0:14}); });
+  band(0,8,9,p.label,'lime','ink',flipIn(lt,wt(li,p.labelAt,2)),{size:52,g:20});
+};
+S.chart=(lt,p,li)=>{ const at=wt(li,p.at,.3)-.1, k=flipIn(lt,.1,.4);
+  if(k) card(0,2,9,6,P.tile2,(W,H)=>{
+    const PX=v=>-W/2+50+(v+1)/8*(W-100), PY=v=>H/2-50-(Math.min(16,(v-3)**2)/16)*(H-100);
+    x.strokeStyle=P.dim;x.lineWidth=5;x.beginPath();
+    for(let i=0;i<=80;i++){const v=-1+i/10; i?x.lineTo(PX(v),PY(v)):x.moveTo(PX(v),PY(v));} x.stroke();
+    const n=Math.max(0,Math.min(12,Math.floor((lt-at)/.5)));
+    const xs=[p.start]; for(let i=1;i<=12;i++) xs.push(xs[i-1]-p.lr*2*(xs[i-1]-3));
+    for(let i=0;i<n;i++) dot(PX(xs[i]),PY(xs[i]),9,P.cyan);
+    const cur=xs[n]; glow(P.lime,24); dot(PX(cur),PY(cur),24,P.lime); noGlow();
+    text(`STEP ${n}   LOSS ${((cur-3)**2).toFixed(2)}`,0,-H/2+40,46,P.white,'SG');
+  },{sx:k,g:30});
+  band(0,8,9,p.label,'lime','ink',flipIn(lt,at,.4),{size:52,g:20});
+};
+S.probs=(lt,p,li)=>{ band(0,1,9,p.ctx,'tile2','white',flipIn(lt,.1,.35),{size:50});
+  const sAt=wt(li,p.scoreAt,.8), pAt=wt(li,p.pickAt,3);
+  p.options.forEach(([tok,v],i)=>{ const r=3+i*2.6, k=flipIn(lt,.2+i*.12,.35); if(!k)return;
+    const isPick=tok===p.pick&&lt>=pAt, g=eo(seg(lt,sAt+i*.12,sAt+1+i*.12)), len=Math.max(.6,6*v*g);
+    card(0,r,3,2,isPick?P.lime:P.tile2,(W,H)=>{
+      text(tok,0,-22,60,isPick?P.ink:P.white,'Bungee','center',W-30);
+      text(Math.round(v*100*g)+'%',0,34,50,isPick?P.ink:P.cyan,'SG','center',W-30); },{sx:k,g:isPick?24:0});
+    card(3,r,len,2,isPick?P.lime:[P.violet,P.cyan,P.pink][i%3],null);
+  });
+  band(0,10,9,`PICKED: ${p.pick}`,'tile2','lime',flipIn(lt,pAt,.35),{size:56,g:14});
+};
+S.doors=(lt,p,li)=>{ const openAt=wt(li,p.openAt,4), revAt=wt(li,p.revAt,7);
+  for(let d=1;d<=3;d++){ const c=(d-1)*3, k=flipIn(lt,.1+(d-1)*.15,.35); if(!k)continue;
+    const picked=d===p.pick, opened=d===p.open&&lt>=openAt, rev=d===p.reveal&&lt>=revAt;
+    let fill=P.tile2,txt='?',tc=P.white,size=150;
+    if(picked)fill=P.violet;
+    if(opened){fill=P.pink;txt='GOAT';tc=P.ink;size=56;}
+    if(rev){fill=P.lime;txt='CAR';tc=P.ink;size=70;}
+    card(c,3,3,4,fill,(W,H)=>{ text(txt,0,-20,size,tc,'Bungee','center',W-30); text('DOOR '+d,0,H/2-44,36,picked?P.ink:P.dim,'SG'); },
+      {sx:k,g:picked||rev?24:0});
+  }
+  band(0,8,9,p.result,'lime','ink',flipIn(lt,wt(li,p.resultAt,6)),{size:58,g:20});
+};
+
+// ---------- wall transition and frame ----------
+const bufA=document.createElement('canvas'),bufB=document.createElement('canvas');
+[bufA,bufB].forEach(b=>{b.width=W0;b.height=VZ1*T;});
+const ripple=(c,r)=>(Math.hypot(c-4,r-6.5)/9)*TR;
+function sceneAt(t){ let k=0; for(let i=0;i<STARTS.length;i++) if(t>=STARTS[i]) k=i; return k; }
+function drawScene(k,t,ctx){ x=ctx; ctx.fillStyle=P.bg; ctx.fillRect(0,0,W0,VZ1*T);
+  const lt=t-STARTS[k]; wall(lt,k+1); const sc=SCRIPT.lines[k].scene; S[sc.type](lt,sc,k); }
+function bg(){ x=main; main.fillStyle=P.bg; main.fillRect(0,0,W0,H0); main.strokeStyle=P.line; main.lineWidth=1;
+  for(let i=0;i<=COLS;i++){main.beginPath();main.moveTo(i*T,0);main.lineTo(i*T,H0);main.stroke();}
+  for(let j=0;j<=16;j++){main.beginPath();main.moveTo(0,j*T);main.lineTo(W0,j*T);main.stroke();} }
+function renderVisual(t){ const k=sceneAt(t),t0=STARTS[k]; drawScene(k,t,bufB.getContext('2d'));
+  if(k===0||t>t0+TR+TD){ main.drawImage(bufB,0,VZ0*T,W0,(VZ1-VZ0)*T,0,VZ0*T,W0,(VZ1-VZ0)*T); return; }
+  drawScene(k-1,t,bufA.getContext('2d')); x=main;
+  for(let r=VZ0;r<VZ1;r++)for(let c=0;c<COLS;c++){ const p=(t-t0-ripple(c,r))/TD, src=p<.5?bufA:bufB,
+    s=p<=0||p>=1?1:Math.abs(Math.cos(p*Math.PI));
+    main.save();main.translate(c*T+T/2,r*T+T/2);main.scale(Math.max(s,.001),1);
+    main.drawImage(src,c*T,r*T,T,T,-T/2,-T/2,T,T);
+    if(s<1){main.fillStyle=`rgba(14,11,34,${(1-s)*.5})`;main.fillRect(-T/2,-T/2,T,T);}
+    main.restore(); } }
+function tagBar(t){ x=main; const kk=flipIn(t,.05,.35);
+  card(0,0,9,1,P.tile2,(W,H)=>{ text(META.tag,-W/2+40,4,46,P.lime,'SG','left');
+    text('ONE DAY · MATH · PHYSICS · AI',W/2-40,4,26,P.dim,'Bungee','right'); },{sy:kk}); }
+
+// ---------- captions ----------
+function buildChunks(){ TL.lines.forEach((L,li)=>{ let cur=[]; const flush=()=>{if(cur.length)CHUNKS.push({li,words:cur});cur=[];};
+  L.words.forEach(w=>{cur.push(w); const ch=cur.map(o=>o.w).join(' ').length;
+    if(/[.,?!:;]$/.test(w.w)||cur.length>=4||ch>22)flush();}); flush(); });
+  CHUNKS.forEach(c=>c.t0=c.words[0].t0-.05);
+  CHUNKS.forEach((c,i)=>{const L=TL.lines[c.li],nx=CHUNKS[i+1]; c.t1=nx&&nx.li===c.li?nx.t0:L.t0+L.dur+.25;}); }
+function captions(t){ x=main; const ch=CHUNKS.find(c=>t>=c.t0&&t<c.t1); if(!ch)return;
+  font(60,'SG'); const pad=20,gap=14;
+  const items=ch.words.map(w=>{const s=w.w.replace(/^["“]|["”]$/g,'').replace(/[.,:;?!]$/,'');
+    return {w,s,wd:x.measureText(s).width+pad*2};});
+  const rows=[[]]; let rw=0;
+  items.forEach(it=>{ if(rw+it.wd>960&&rows[rows.length-1].length){rows.push([]);rw=0;} rows[rows.length-1].push(it); rw+=it.wd+gap; });
+  const y0=1600-(rows.length-1)*44;
+  rows.forEach((row,ri)=>{ const tw=row.reduce((a,o)=>a+o.wd,0)+gap*(row.length-1); let px=W0/2-tw/2; const cy=y0+ri*88;
+    row.forEach(it=>{ const k=flipIn(t,it.w.t0-.04,.18), key=KEY.test(it.s.replace(/[^A-Za-z]/g,''));
+      if(k){ x.save();x.translate(px+it.wd/2,cy);x.scale(1,k);x.fillStyle=key?P.lime:P.white;
+        if(key)glow(P.lime,20); rr(-it.wd/2,-40,it.wd,80,14); x.fill(); noGlow();
+        font(60,'SG');x.fillStyle=P.ink;x.textAlign='center';x.textBaseline='middle';x.fillText(it.s,0,4);x.restore(); }
+      px+=it.wd+gap; }); }); }
+function progress(t){ x=main; const p=clamp(t/window.DUR);
+  main.fillStyle=P.tile2; main.fillRect(60,1720,960,8); main.fillStyle=P.lime; main.fillRect(60,1720,960*p,8); }
+
+window.render=t=>{ bg(); renderVisual(t); tagBar(t); captions(t); progress(t); };
+window.TEXTS=t=>[];
+
+(async()=>{
+  SCRIPT=await (await fetch('script.json')).json(); META=SCRIPT.meta;
+  KEY=new RegExp('^('+META.keys.join('|')+')$','i');
+  TL=await (await fetch('timeline.json')).json(); window.DUR=TL.dur;
+  STARTS=TL.lines.map((L,i)=>i===0?0:L.t0-.35); buildChunks();
+  const ev=[]; STARTS.forEach((s,i)=>{ if(i) ev.push({t:+s.toFixed(3),type:'wave'}); });
+  CHUNKS.forEach(c=>c.words.forEach(w=>ev.push({t:+w.t0.toFixed(3),type:'chip'})));
+  window.EV=ev.sort((a,b)=>a.t-b.t);
+  await document.fonts.load('80px Bungee'); await document.fonts.load('700 60px SG');
+  window.render(0); window.READY=true;
+})();
+</script></body></html>

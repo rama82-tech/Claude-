@@ -1,0 +1,15 @@
+{
+ "meta": {"tag": "5/5 · AI", "keys": ["probability", "odds", "predicts", "next", "word", "words", "token", "random", "picks", "pick", "add", "run", "trick"]},
+ "lines": [
+  {"text": "What is an AI language model actually doing? Predicting the next word.",
+   "scene": {"type": "title", "words": ["PREDICT"], "sub": "THE NEXT WORD", "subAt": "next"}},
+  {"text": "Given the words so far, it scores every possible next word, with odds.",
+   "scene": {"type": "probs", "ctx": "THE CAT SAT ON THE", "options": [["MAT", 0.62], ["SOFA", 0.2], ["MOON", 0.02]], "scoreAt": "scores", "pick": "MAT", "pickAt": "odds"}},
+  {"text": "Then it picks one, based on those odds. It is not looking up an answer.",
+   "scene": {"type": "stat", "big": "NOT A LOOKUP", "sub": "IT PICKS FROM ODDS", "color": "cyan", "at": "picks", "subAt": "odds"}},
+  {"text": "Add that word to the sentence, then run it again. Word by word, a whole paragraph appears.",
+   "scene": {"type": "cards", "items": [{"big": "1", "label": "PICK A WORD", "color": "lime", "at": "picks"}, {"big": "2", "label": "ADD IT IN", "color": "pink", "at": "add"}, {"big": "3", "label": "RUN AGAIN", "color": "cyan", "at": "run"}]}},
+  {"text": "Predicting one word at a time, over and over. That's the trick.",
+   "scene": {"type": "title", "words": ["WORD", "BY WORD"], "sub": "THAT'S THE TRICK", "subAt": "trick"}}
+ ]
+}
