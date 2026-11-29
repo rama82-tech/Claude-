@@ -1,0 +1,17 @@
+{
+ "meta": {"tag": "1/5 · MATH", "keys": ["switch", "switching", "two", "thirds", "goat", "car", "odds", "stay", "staying", "one", "three", "why"]},
+ "lines": [
+  {"text": "Game show time. Three doors, one car, two goats. You pick door one.",
+   "scene": {"type": "title", "words": ["MONTY", "HALL"], "sub": "3 DOORS · 1 CAR", "subAt": "car"}},
+  {"text": "The host, who knows where the car is, opens a door with a goat behind it.",
+   "scene": {"type": "doors", "pick": 1, "open": 3, "openAt": "opens", "reveal": 0, "result": "A GOAT", "resultAt": "goat"}},
+  {"text": "Now the question. Do you stay with door one, or switch to the last closed door?",
+   "scene": {"type": "doors", "pick": 1, "open": 3, "openAt": "question", "reveal": 0, "result": "STAY OR SWITCH?", "resultAt": "switch"}},
+  {"text": "Staying wins one time in three. Switching wins two times in three.",
+   "scene": {"type": "bars", "vals": [["STAY", "1 IN 3", 0.333, "pink", "staying"], ["SWITCH", "2 IN 3", 0.667, "lime", "switching"]]}},
+  {"text": "Why? Your first pick is right only one time in three. So the car is usually behind one of the doors you didn't pick.",
+   "scene": {"type": "stat", "big": "2 OF 3", "sub": "THE CAR IS BEHIND THE OTHER DOORS", "color": "lime", "at": "why", "subAt": "usually"}},
+  {"text": "Switch, and the odds do the rest.",
+   "scene": {"type": "title", "words": ["SWITCH"], "sub": "2 IN 3 ODDS", "subAt": "odds"}}
+ ]
+}

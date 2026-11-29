@@ -1,0 +1,17 @@
+{
+ "meta": {"tag": "3/5 · AI", "keys": ["loss", "gradient", "downhill", "learning", "rate", "step", "steps", "billions", "model", "learns", "training"]},
+ "lines": [
+  {"text": "How does AI learn? It rolls downhill. Picture every mistake the model makes as a valley.",
+   "scene": {"type": "title", "words": ["DOWNHILL"], "sub": "HOW AI LEARNS", "subAt": "learn"}},
+  {"text": "Height is the loss. It measures how wrong the model is, right now.",
+   "scene": {"type": "chart", "label": "HEIGHT = LOSS", "at": "loss", "lr": 0.3, "start": -0.5}},
+  {"text": "At each step, the model finds the gradient, which way is downhill, and takes one small step that way.",
+   "scene": {"type": "chart", "label": "GRADIENT = DOWNHILL", "at": "gradient", "lr": 0.3, "start": 5.5}},
+  {"text": "The learning rate is the step size. Too small, and it crawls. Too big, and it overshoots the bottom.",
+   "scene": {"type": "chart", "label": "LEARNING RATE TOO BIG", "at": "learning", "lr": 0.95, "start": -0.5}},
+  {"text": "Repeat that billions of times, with billions of tiny steps, and a model learns.",
+   "scene": {"type": "stat", "big": "BILLIONS", "sub": "OF TINY STEPS", "color": "lime", "at": "billions", "subAt": "tiny"}},
+  {"text": "That's the whole idea behind training AI. Roll downhill, one small step at a time.",
+   "scene": {"type": "title", "words": ["ONE", "STEP"], "sub": "AT A TIME", "subAt": "time"}}
+ ]
+}

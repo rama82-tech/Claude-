@@ -1,0 +1,8 @@
+out/
+vo/
+stills/
+mix.wav
+lines.json
+timing.log
+fonts/
+*.mp4
