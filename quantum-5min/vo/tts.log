@@ -1,0 +1,49 @@
+l01 2.422 Quantum computers sound like science fiction.
+l02 4.053 Headlines say they'll crack codes, design new drugs, and change everything.
+l03 5.219 But what actually is a quantum computer? Let's build it up from zero, in about five minutes.
+l04 4.279 Start with the computer you already own. Everything it does comes down to bits.
+l05 3.278 A bit is a tiny switch. Off is zero. On is one.
+l06 5.851 Your phone has billions of these switches, called transistors, flipping billions of times every second.
+l07 5.279 Every photo, every message, every video is just a long string of zeros and ones.
+l08 4.432 And at any moment, each bit is definitely one or the other. Never both.
+l09 2.405 A quantum computer swaps bits for qubits.
+l10 6.89 A qubit can be an electron, a single atom, or a particle of light. Anything small enough to follow quantum rules.
+l11 5.832 Before you measure it, a qubit can be in a superposition: a blend of zero and one at the same time.
+l12 3.897 Think of a spinning coin. While it spins, it isn't heads or tails yet.
+l13 4.707 The blend has a recipe. Maybe seventy percent zero, and thirty percent one.
+l14 5.021 When you measure the qubit, the spinning stops, and you get a plain zero or one, with those odds.
+l15 2.763 So you can't peek at the blend. Looking changes it.
+l16 3.484 Now link two qubits together. This is called entanglement.
+l17 7.482 Entangled qubits share one combined state. Measure one, and you instantly know what the other will show, even far apart.
+l18 2.445 Einstein called it spooky action at a distance.
+l19 4.872 But it can't send messages faster than light. The results are random. They just match.
+l20 5.332 Here's where it gets wild. Describing two qubits takes four numbers. Three qubits take eight.
+l21 7.353 Every qubit you add doubles it. Fifty qubits need over a quadrillion numbers, pushing the limits of the biggest supercomputers.
+l22 5.193 Three hundred qubits would need more numbers than there are atoms in the observable universe.
+l23 5.43 But here's the catch most videos skip. A quantum computer does not just try every answer at once.
+l24 6.261 When you measure, you get just one result. If every answer were equally likely, you'd only get a random guess.
+l25 1.732 The real trick is interference.
+l26 4.861 Qubit states behave like waves. And waves can add up, or cancel each other out.
+l27 6.467 A quantum algorithm is a careful dance of steps that makes wrong answers cancel, and the right answer get louder.
+l28 3.909 So when you finally measure, the right answer is very likely to show up.
+l29 5.853 Take searching a giant, unsorted list for one item. A normal computer checks them one by one.
+l30 8.034 For a million items, that's up to a million checks. A quantum search, called Grover's algorithm, needs only about a thousand steps.
+l31 5.182 Another one, Shor's algorithm, can break big numbers into their prime factors, fast.
+l32 4.943 That matters, because much of the internet's encryption relies on factoring being slow.
+l33 4.839 That's why new quantum-safe encryption standards were published back in twenty twenty-four.
+l34 7.542 The most exciting use might be simulating nature itself. Molecules are quantum, so quantum computers are a natural fit.
+l35 5.519 That could help design new medicines, better batteries, and fertilizer that takes less energy to make.
+l36 6.921 Other targets include materials, finance and logistics, though for many of these the speedup is still being researched.
+l37 3.607 So how do you actually build one? There are several competing designs.
+l38 7.443 Superconducting circuits, trapped ions held by electric fields, neutral atoms in laser tweezers, and particles of light.
+l39 6.381 Superconducting machines run colder than outer space, about a hundredth of a degree above absolute zero.
+l40 3.899 That chandelier-looking thing you've seen in photos? It's mostly a fridge.
+l41 7.008 The big enemy is noise. Heat, vibration, even stray radio waves can knock a qubit out of its delicate state.
+l42 5.463 This is called decoherence, and for some qubits it happens in less than a thousandth of a second.
+l43 6.728 The fix is quantum error correction: spreading one reliable logical qubit across many physical qubits.
+l44 5.96 Researchers have recently shown that adding more qubits can actually reduce errors. A key milestone.
+l45 7.892 Today's biggest machines have around a thousand physical qubits. But breaking real encryption would need roughly a million good ones.
+l46 6.747 So no, quantum computers won't replace your laptop. They'll work alongside regular computers, like a specialist.
+l47 4.25 Think of it as a new kind of tool, for problems that nature itself makes hard.
+l48 6.801 Quick recap. Superposition. Entanglement. Interference. Plus a whole lot of cooling, and error correction.
+l49 3.143 That's quantum computing. Weird physics, real future.

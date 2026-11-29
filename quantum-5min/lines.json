@@ -1,0 +1,296 @@
+[
+ {
+  "id": "l01",
+  "text": "Quantum computers sound like science fiction.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l02",
+  "text": "Headlines say they'll crack codes, design new drugs, and change everything.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l03",
+  "text": "But what actually is a quantum computer? Let's build it up from zero, in about five minutes.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l04",
+  "text": "Start with the computer you already own. Everything it does comes down to bits.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l05",
+  "text": "A bit is a tiny switch. Off is zero. On is one.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l06",
+  "text": "Your phone has billions of these switches, called transistors, flipping billions of times every second.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l07",
+  "text": "Every photo, every message, every video is just a long string of zeros and ones.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l08",
+  "text": "And at any moment, each bit is definitely one or the other. Never both.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l09",
+  "text": "A quantum computer swaps bits for qubits.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l10",
+  "text": "A qubit can be an electron, a single atom, or a particle of light. Anything small enough to follow quantum rules.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l11",
+  "text": "Before you measure it, a qubit can be in a superposition: a blend of zero and one at the same time.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l12",
+  "text": "Think of a spinning coin. While it spins, it isn't heads or tails yet.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l13",
+  "text": "The blend has a recipe. Maybe seventy percent zero, and thirty percent one.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l14",
+  "text": "When you measure the qubit, the spinning stops, and you get a plain zero or one, with those odds.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l15",
+  "text": "So you can't peek at the blend. Looking changes it.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l16",
+  "text": "Now link two qubits together. This is called entanglement.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l17",
+  "text": "Entangled qubits share one combined state. Measure one, and you instantly know what the other will show, even far apart.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l18",
+  "text": "Einstein called it spooky action at a distance.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l19",
+  "text": "But it can't send messages faster than light. The results are random. They just match.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l20",
+  "text": "Here's where it gets wild. Describing two qubits takes four numbers. Three qubits take eight.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l21",
+  "text": "Every qubit you add doubles it. Fifty qubits need over a quadrillion numbers, pushing the limits of the biggest supercomputers.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l22",
+  "text": "Three hundred qubits would need more numbers than there are atoms in the observable universe.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l23",
+  "text": "But here's the catch most videos skip. A quantum computer does not just try every answer at once.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l24",
+  "text": "When you measure, you get just one result. If every answer were equally likely, you'd only get a random guess.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l25",
+  "text": "The real trick is interference.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l26",
+  "text": "Qubit states behave like waves. And waves can add up, or cancel each other out.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l27",
+  "text": "A quantum algorithm is a careful dance of steps that makes wrong answers cancel, and the right answer get louder.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l28",
+  "text": "So when you finally measure, the right answer is very likely to show up.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l29",
+  "text": "Take searching a giant, unsorted list for one item. A normal computer checks them one by one.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l30",
+  "text": "For a million items, that's up to a million checks. A quantum search, called Grover's algorithm, needs only about a thousand steps.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l31",
+  "text": "Another one, Shor's algorithm, can break big numbers into their prime factors, fast.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l32",
+  "text": "That matters, because much of the internet's encryption relies on factoring being slow.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l33",
+  "text": "That's why new quantum-safe encryption standards were published back in twenty twenty-four.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l34",
+  "text": "The most exciting use might be simulating nature itself. Molecules are quantum, so quantum computers are a natural fit.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l35",
+  "text": "That could help design new medicines, better batteries, and fertilizer that takes less energy to make.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l36",
+  "text": "Other targets include materials, finance and logistics, though for many of these the speedup is still being researched.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l37",
+  "text": "So how do you actually build one? There are several competing designs.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l38",
+  "text": "Superconducting circuits, trapped ions held by electric fields, neutral atoms in laser tweezers, and particles of light.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l39",
+  "text": "Superconducting machines run colder than outer space, about a hundredth of a degree above absolute zero.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l40",
+  "text": "That chandelier-looking thing you've seen in photos? It's mostly a fridge.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l41",
+  "text": "The big enemy is noise. Heat, vibration, even stray radio waves can knock a qubit out of its delicate state.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l42",
+  "text": "This is called decoherence, and for some qubits it happens in less than a thousandth of a second.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l43",
+  "text": "The fix is quantum error correction: spreading one reliable logical qubit across many physical qubits.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l44",
+  "text": "Researchers have recently shown that adding more qubits can actually reduce errors. A key milestone.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l45",
+  "text": "Today's biggest machines have around a thousand physical qubits. But breaking real encryption would need roughly a million good ones.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l46",
+  "text": "So no, quantum computers won't replace your laptop. They'll work alongside regular computers, like a specialist.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l47",
+  "text": "Think of it as a new kind of tool, for problems that nature itself makes hard.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l48",
+  "text": "Quick recap. Superposition. Entanglement. Interference. Plus a whole lot of cooling, and error correction.",
+  "voice": "af_heart",
+  "speed": 1.02
+ },
+ {
+  "id": "l49",
+  "text": "That's quantum computing. Weird physics, real future.",
+  "voice": "af_heart",
+  "speed": 1.02
+ }
+]

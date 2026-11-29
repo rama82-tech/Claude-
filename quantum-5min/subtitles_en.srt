@@ -1,0 +1,523 @@
+1
+00:00:01,030 --> 00:00:03,720
+Quantum computers sound like science fiction.
+
+2
+00:00:04,312 --> 00:00:06,524
+Headlines say they'll crack codes, design
+
+3
+00:00:06,564 --> 00:00:08,622
+new drugs, and change everything.
+
+4
+00:00:09,205 --> 00:00:11,405
+But what actually is a quantum computer?
+
+5
+00:00:11,535 --> 00:00:13,924
+Let's build it up from zero, in about five
+
+6
+00:00:13,964 --> 00:00:15,164
+minutes.
+
+7
+00:00:15,274 --> 00:00:17,474
+Start with the computer you already own.
+
+8
+00:00:17,634 --> 00:00:19,814
+Everything it does comes down to bits.
+
+9
+00:00:20,403 --> 00:00:21,883
+A bit is a tiny switch.
+
+10
+00:00:21,923 --> 00:00:22,883
+Off is zero.
+
+11
+00:00:22,923 --> 00:00:24,123
+On is one.
+
+12
+00:00:24,531 --> 00:00:26,801
+Your phone has billions of these switches,
+
+13
+00:00:26,841 --> 00:00:29,631
+called transistors, flipping billions of times
+
+14
+00:00:29,671 --> 00:00:30,871
+every second.
+
+15
+00:00:31,232 --> 00:00:34,250
+Every photo, every message, every video is
+
+16
+00:00:34,290 --> 00:00:36,772
+just a long string of zeros and ones.
+
+17
+00:00:37,361 --> 00:00:39,606
+And at any moment, each bit is definitely
+
+18
+00:00:39,646 --> 00:00:40,846
+one or the other.
+
+19
+00:00:40,981 --> 00:00:42,181
+Never both.
+
+20
+00:00:42,643 --> 00:00:45,313
+A quantum computer swaps bits for qubits.
+
+21
+00:00:45,898 --> 00:00:48,728
+A qubit can be an electron, a single atom,
+
+22
+00:00:48,768 --> 00:00:50,158
+or a particle of light.
+
+23
+00:00:50,398 --> 00:00:53,058
+Anything small enough to follow quantum rules.
+
+24
+00:00:53,638 --> 00:00:57,645
+Before you measure it, a qubit can be in a
+
+25
+00:00:57,685 --> 00:00:58,949
+superposition: a blend of zero and one at
+
+26
+00:00:58,989 --> 00:01:00,189
+the same time.
+
+27
+00:01:00,330 --> 00:01:00,921
+Think of a spinning coin.
+
+28
+00:01:00,961 --> 00:01:04,480
+While it spins, it isn't heads or tails yet.
+
+29
+00:01:05,057 --> 00:01:06,627
+The blend has a recipe.
+
+30
+00:01:06,787 --> 00:01:09,485
+Maybe seventy percent zero, and thirty percent
+
+31
+00:01:09,525 --> 00:01:10,584
+one.
+
+32
+00:01:10,624 --> 00:01:11,764
+When you measure the qubit, the spinning stops,
+
+33
+00:01:11,804 --> 00:01:14,766
+and you get a plain zero or one, with those
+
+34
+00:01:14,806 --> 00:01:16,006
+odds.
+
+35
+00:01:16,495 --> 00:01:18,135
+So you can't peek at the blend.
+
+36
+00:01:18,175 --> 00:01:19,525
+Looking changes it.
+
+37
+00:01:20,108 --> 00:01:21,918
+Now link two qubits together.
+
+38
+00:01:21,998 --> 00:01:23,858
+This is called entanglement.
+
+39
+00:01:24,442 --> 00:01:27,222
+Entangled qubits share one combined state.
+
+40
+00:01:27,482 --> 00:01:29,789
+Measure one, and you instantly know what the
+
+41
+00:01:29,829 --> 00:01:32,192
+other will show, even far apart.
+
+42
+00:01:32,774 --> 00:01:35,484
+Einstein called it spooky action at a distance.
+
+43
+00:01:36,069 --> 00:01:38,449
+But it can't send messages faster than light.
+
+44
+00:01:38,619 --> 00:01:40,059
+The results are random.
+
+45
+00:01:40,099 --> 00:01:41,299
+They just match.
+
+46
+00:01:41,831 --> 00:01:43,321
+Here's where it gets wild.
+
+47
+00:01:43,381 --> 00:01:45,781
+Describing two qubits takes four numbers.
+
+48
+00:01:45,871 --> 00:01:47,391
+Three qubits take eight.
+
+49
+00:01:47,973 --> 00:01:49,803
+Every qubit you add doubles it.
+
+50
+00:01:50,103 --> 00:01:52,843
+Fifty qubits need over a quadrillion numbers,
+
+51
+00:01:52,883 --> 00:01:55,593
+pushing the limits of the biggest supercomputers.
+
+52
+00:01:56,176 --> 00:01:58,626
+Three hundred qubits would need more numbers
+
+53
+00:01:58,666 --> 00:02:01,636
+than there are atoms in the observable universe.
+
+54
+00:02:02,219 --> 00:02:04,229
+But here's the catch most videos skip.
+
+55
+00:02:04,549 --> 00:02:06,774
+A quantum computer does not just try every
+
+56
+00:02:06,814 --> 00:02:08,014
+answer at once.
+
+57
+00:02:08,499 --> 00:02:10,839
+When you measure, you get just one result.
+
+58
+00:02:11,059 --> 00:02:13,381
+If every answer were equally likely, you'd
+
+59
+00:02:13,421 --> 00:02:15,029
+only get a random guess.
+
+60
+00:02:15,610 --> 00:02:17,610
+The real trick is interference.
+
+61
+00:02:18,182 --> 00:02:20,272
+Qubit states behave like waves.
+
+62
+00:02:20,382 --> 00:02:22,759
+And waves can add up, or cancel each other
+
+63
+00:02:22,799 --> 00:02:23,863
+out.
+
+64
+00:02:23,903 --> 00:02:26,232
+A quantum algorithm is a careful dance of
+
+65
+00:02:26,272 --> 00:02:28,995
+steps that makes wrong answers cancel, and
+
+66
+00:02:29,035 --> 00:02:30,633
+the right answer get louder.
+
+67
+00:02:31,220 --> 00:02:33,670
+So when you finally measure, the right answer
+
+68
+00:02:33,710 --> 00:02:35,390
+is very likely to show up.
+
+69
+00:02:35,979 --> 00:02:38,443
+Take searching a giant, unsorted list for
+
+70
+00:02:38,483 --> 00:02:39,499
+one item.
+
+71
+00:02:39,539 --> 00:02:42,099
+A normal computer checks them one by one.
+
+72
+00:02:42,712 --> 00:02:45,063
+For a million items, that's up to a million
+
+73
+00:02:45,103 --> 00:02:45,952
+checks.
+
+74
+00:02:45,992 --> 00:02:48,632
+A quantum search, called Grover's algorithm,
+
+75
+00:02:48,672 --> 00:02:50,982
+needs only about a thousand steps.
+
+76
+00:02:51,566 --> 00:02:54,673
+Another one, Shor's algorithm, can break big
+
+77
+00:02:54,713 --> 00:02:57,016
+numbers into their prime factors, fast.
+
+78
+00:02:57,598 --> 00:03:01,452
+That matters, because much of the internet's
+
+79
+00:03:01,492 --> 00:03:02,808
+encryption relies on factoring being slow.
+
+80
+00:03:03,401 --> 00:03:05,909
+That's why new quantum-safe encryption standards
+
+81
+00:03:05,949 --> 00:03:08,491
+were published back in twenty twenty-four.
+
+82
+00:03:09,080 --> 00:03:11,341
+The most exciting use might be simulating
+
+83
+00:03:11,381 --> 00:03:12,581
+nature itself.
+
+84
+00:03:12,840 --> 00:03:15,501
+Molecules are quantum, so quantum computers
+
+85
+00:03:15,541 --> 00:03:16,890
+are a natural fit.
+
+86
+00:03:17,472 --> 00:03:20,241
+That could help design new medicines, better
+
+87
+00:03:20,281 --> 00:03:22,424
+batteries, and fertilizer that takes less
+
+88
+00:03:22,464 --> 00:03:23,664
+energy to make.
+
+89
+00:03:23,841 --> 00:03:26,797
+Other targets include materials, finance and
+
+90
+00:03:26,837 --> 00:03:29,443
+logistics, though for many of these the speedup
+
+91
+00:03:29,483 --> 00:03:30,891
+is still being researched.
+
+92
+00:03:31,612 --> 00:03:33,372
+So how do you actually build one?
+
+93
+00:03:33,432 --> 00:03:35,482
+There are several competing designs.
+
+94
+00:03:36,069 --> 00:03:38,716
+Superconducting circuits, trapped ions held
+
+95
+00:03:38,756 --> 00:03:41,594
+by electric fields, neutral atoms in laser
+
+96
+00:03:41,634 --> 00:03:43,779
+tweezers, and particles of light.
+
+97
+00:03:44,362 --> 00:03:46,986
+Superconducting machines run colder than outer
+
+98
+00:03:47,026 --> 00:03:49,882
+space, about a hundredth of a degree above
+
+99
+00:03:49,922 --> 00:03:51,122
+absolute zero.
+
+100
+00:03:51,593 --> 00:03:53,460
+That chandelier-looking thing you've seen
+
+101
+00:03:53,500 --> 00:03:54,323
+in photos?
+
+102
+00:03:54,363 --> 00:03:55,753
+It's mostly a fridge.
+
+103
+00:03:56,342 --> 00:03:58,002
+The big enemy is noise.
+
+104
+00:03:58,252 --> 00:04:01,153
+Heat, vibration, even stray radio waves can
+
+105
+00:04:01,193 --> 00:04:03,612
+knock a qubit out of its delicate state.
+
+106
+00:04:04,200 --> 00:04:07,082
+This is called decoherence, and for some qubits
+
+107
+00:04:07,122 --> 00:04:09,242
+it happens in less than a thousandth of a
+
+108
+00:04:09,282 --> 00:04:10,473
+second.
+
+109
+00:04:10,513 --> 00:04:13,525
+The fix is quantum error correction: spreading
+
+110
+00:04:13,565 --> 00:04:16,701
+one reliable logical qubit across many physical
+
+111
+00:04:16,741 --> 00:04:17,941
+qubits.
+
+112
+00:04:18,091 --> 00:04:20,338
+Researchers have recently shown that adding
+
+113
+00:04:20,378 --> 00:04:22,721
+more qubits can actually reduce errors.
+
+114
+00:04:22,971 --> 00:04:24,321
+A key milestone.
+
+115
+00:04:24,901 --> 00:04:27,719
+Today's biggest machines have around a thousand
+
+116
+00:04:27,759 --> 00:04:29,021
+physical qubits.
+
+117
+00:04:29,231 --> 00:04:31,664
+But breaking real encryption would need roughly
+
+118
+00:04:31,704 --> 00:04:33,061
+a million good ones.
+
+119
+00:04:33,653 --> 00:04:36,191
+So no, quantum computers won't replace your
+
+120
+00:04:36,231 --> 00:04:37,193
+laptop.
+
+121
+00:04:37,233 --> 00:04:39,393
+They'll work alongside regular computers,
+
+122
+00:04:39,433 --> 00:04:40,653
+like a specialist.
+
+123
+00:04:41,260 --> 00:04:43,785
+Think of it as a new kind of tool, for problems
+
+124
+00:04:43,825 --> 00:04:45,760
+that nature itself makes hard.
+
+125
+00:04:46,340 --> 00:04:46,588
+Quick recap.
+
+126
+00:04:46,628 --> 00:04:47,320
+Superposition.
+
+127
+00:04:47,360 --> 00:04:48,400
+Entanglement.
+
+128
+00:04:48,440 --> 00:04:49,470
+Interference.
+
+129
+00:04:49,510 --> 00:04:53,410
+Plus a whole lot of cooling, and error correction.
+
+130
+00:04:53,991 --> 00:04:55,481
+That's quantum computing.
+
+131
+00:04:55,521 --> 00:04:57,401
+Weird physics, real future.
