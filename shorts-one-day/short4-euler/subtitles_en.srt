@@ -1,0 +1,51 @@
+1
+00:00:00,830 --> 00:00:03,177
+Mathematicians call this the most beautiful
+
+2
+00:00:03,217 --> 00:00:04,710
+equation ever written.
+
+3
+00:00:05,040 --> 00:00:07,363
+Euler's identity: e to the i pi, plus one,
+
+4
+00:00:07,403 --> 00:00:09,060
+equals zero.
+
+5
+00:00:09,397 --> 00:00:12,060
+It ties together five famous numbers, each
+
+6
+00:00:12,100 --> 00:00:13,617
+from a different part of math.
+
+7
+00:00:13,950 --> 00:00:16,480
+Combine them, and you get one tidy line.
+
+8
+00:00:16,710 --> 00:00:19,240
+e to the i pi equals negative one.
+
+9
+00:00:19,576 --> 00:00:21,846
+Move the one across, and everything lands
+
+10
+00:00:21,886 --> 00:00:22,921
+on zero.
+
+11
+00:00:22,961 --> 00:00:24,669
+Math is weirder and more beautiful than
+
+12
+00:00:24,709 --> 00:00:25,501
+you think.
+
+13
+00:00:25,541 --> 00:00:26,741
+Save this one.

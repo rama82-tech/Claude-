@@ -1,0 +1,63 @@
+1
+00:00:00,830 --> 00:00:01,260
+Game show time.
+
+2
+00:00:01,300 --> 00:00:03,370
+Three doors, one car, two goats.
+
+3
+00:00:03,410 --> 00:00:05,030
+You pick door one.
+
+4
+00:00:05,365 --> 00:00:07,853
+The host, who knows where the car is, opens
+
+5
+00:00:07,893 --> 00:00:09,785
+a door with a goat behind it.
+
+6
+00:00:10,125 --> 00:00:10,408
+Now the question.
+
+7
+00:00:10,448 --> 00:00:12,551
+Do you stay with door one, or switch to
+
+8
+00:00:12,591 --> 00:00:14,805
+the last closed door?
+
+9
+00:00:15,145 --> 00:00:17,065
+Staying wins one time in three.
+
+10
+00:00:17,155 --> 00:00:19,325
+Switching wins two times in three.
+
+11
+00:00:19,659 --> 00:00:20,119
+Why?
+
+12
+00:00:20,159 --> 00:00:22,207
+Your first pick is right only one time in
+
+13
+00:00:22,247 --> 00:00:23,029
+three.
+
+14
+00:00:23,069 --> 00:00:25,066
+So the car is usually behind one of the
+
+15
+00:00:25,106 --> 00:00:26,459
+doors you didn't pick.
+
+16
+00:00:26,802 --> 00:00:28,832
+Switch, and the odds do the rest.

@@ -1,0 +1,47 @@
+1
+00:00:00,830 --> 00:00:03,550
+What is an AI language model actually doing?
+
+2
+00:00:03,640 --> 00:00:05,080
+Predicting the next word.
+
+3
+00:00:05,415 --> 00:00:07,723
+Given the words so far, it scores every
+
+4
+00:00:07,763 --> 00:00:09,935
+possible next word, with odds.
+
+5
+00:00:10,269 --> 00:00:12,479
+Then it picks one, based on those odds.
+
+6
+00:00:12,569 --> 00:00:14,339
+It is not looking up an answer.
+
+7
+00:00:14,662 --> 00:00:16,410
+Add that word to the sentence, then run
+
+8
+00:00:16,450 --> 00:00:16,647
+it again.
+
+9
+00:00:16,687 --> 00:00:20,372
+Word by word, a whole paragraph appears.
+
+10
+00:00:20,712 --> 00:00:23,587
+Predicting one word at a time, over and
+
+11
+00:00:23,627 --> 00:00:23,705
+over.
+
+12
+00:00:23,745 --> 00:00:24,945
+That's the trick.
