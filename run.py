@@ -3,7 +3,7 @@ import argparse, csv, json, os
 from qexp.dqn import train, evaluate
 from qexp.models import n_params
 
-GRAVITIES = [-4.0, -7.0, -10.0, -12.0]
+GRAVITIES = [-4.0, -7.0, -10.0, -11.5]
 
 p = argparse.ArgumentParser()
 p.add_argument("--kind", choices=["classical", "hybrid"], required=True)
