@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "polyhaven-blender": {
+      "command": "python",
+      "args": ["-m", "polyhaven_blender_mcp"],
+      "env": { "PYTHONPATH": "src" }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polyhaven-blender-mcp"
+version = "0.1.0"
+description = "MCP server for Poly Haven assets and Blender, for Claude Code"
+requires-python = ">=3.10"
+dependencies = ["mcp>=1.2"]
+
+[project.scripts]
+polyhaven-blender-mcp = "polyhaven_blender_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
