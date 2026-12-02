@@ -7,6 +7,7 @@ import numpy as np
 
 from common import *  # noqa
 import common as C
+import cv2
 import products as P
 
 SW, SH = 393.0, 852.0          # screen in points
@@ -384,13 +385,29 @@ def buy_rect():
     return 16.0, float(y), 361.0, 46.0
 
 
+@lru_cache(maxsize=1)
+def blender_phone():
+    """Blender-rendered titanium phone (src/blender_phone.py): premultiplied RGBA, 2.6 px/pt, 20 pt margin."""
+    f = C.ASSETS / "phone_blender.png"
+    if not f.exists():
+        return None
+    im = cv2.imread(str(f), cv2.IMREAD_UNCHANGED).astype(np.float32) / 65535.0
+    rgb = im[..., 2::-1] * im[..., 3:4]
+    out = np.concatenate([rgb, im[..., 3:4]], -1)
+    out.setflags(write=False)
+    return out
+
+
+PHONE_K, PHONE_M = 2.6, 20.0
+
+
 def render_phone(dst, cx, cy, s, t, screen_fn):
     """Draw the phone at centre (cx, cy), scale s, screen content from screen_fn(scr, s)."""
     w, h = PW * s, PH * s
     ox, oy = cx - w / 2, cy - h / 2
-    H, W = dst.shape[:2]
-    # glow behind phone (rim light from the stage)
-    draw_phone_frame(dst, ox, oy, s)
+    body = blender_phone()
+    if body is None:
+        draw_phone_frame(dst, ox, oy, s)
     sw, sh = int(round(SW * s)), int(round(SH * s))
     scr = np.zeros((sh, sw, 3), np.float32)
     screen_fn(scr, s)
@@ -400,3 +417,10 @@ def render_phone(dst, cx, cy, s, t, screen_fn):
     refl = np.clip(1 - (xx / sw + yy / sh * 0.6), 0, 1) ** 3 * 0.035
     scr += refl[..., None]
     blit(dst, to_rgba(scr, m), cx - sw / 2, cy - sh / 2)
+    if body is not None:
+        k = s / PHONE_K
+        # titanium body + glass bezel on top; the screen area is a holdout, so the UI shows through
+        x0 = cx - (PW / 2 + PHONE_M) * s
+        y0 = cy - (PH / 2 + PHONE_M) * s
+        bl_scale = k
+        blit(dst, body, x0, y0, scale=bl_scale)  # (x0, y0) is where the image's top-left lands

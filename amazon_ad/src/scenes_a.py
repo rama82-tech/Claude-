@@ -310,6 +310,7 @@ def s2_s3(t, city_fn=None):
                 if off > 0:
                     scr[off:] = scr[:-off].copy()
                     scr[:off] = PH.APP_BG
+        PH.status_bar(scr, sc)
 
     pcam, pk = push_cam(t)
     fly = seg(t, 6.62, 7.20)

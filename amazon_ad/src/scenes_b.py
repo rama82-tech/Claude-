@@ -88,9 +88,8 @@ def city_cam(t):
     return Cam(tgt, dist, pitch, yaw, foc)
 
 
-def city_frame(t):
+def _city_base_python(t, cam):
     W, H = C.L.W, C.L.H
-    cam = city_cam(t)
     img = np.empty((H, W, 3), np.float32)
     # sky / ground backdrop
     img[:] = hexc("#06080c")
@@ -178,6 +177,43 @@ def city_frame(t):
     # bloom of city lights
     br = np.clip(img - 0.25, 0, None)
     img += fast_blur(br, 10) * 0.9
+    return img
+
+
+BL_DIR = C.ROOT / "build" / "blender"
+
+
+def _bl_dir():
+    return BL_DIR / ("9x16" if C.L.portrait else "16x9")
+
+
+@lru_cache(maxsize=4)
+def _load_rgb(path_str, W, H):
+    im = cv2.imread(path_str, cv2.IMREAD_COLOR)
+    im = cv2.cvtColor(im, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+    if im.shape[1] != W:
+        im = cv2.resize(im, (W, H), interpolation=cv2.INTER_CUBIC)
+    return im
+
+
+def _city_base(t, cam):
+    """Blender night city frame (src/blender_city.py) if rendered, else the Python fallback."""
+    W, H = C.L.W, C.L.H
+    fi = int(round(max(t, CITY_T0) * C.FPS))
+    f = _bl_dir() / "city" / f"{fi:05d}.png"
+    if not f.exists():
+        return _city_base_python(t, cam), False
+    img = _load_rgb(str(f), W, H).copy()
+    img = cv2.bilateralFilter(img, 5, 0.06, 3)  # tame residual path-tracing grain
+    br = np.clip(img - 0.35, 0, None)
+    img += fast_blur(br, 9) * 1.1
+    return img, True
+
+
+def city_frame(t):
+    W, H = C.L.W, C.L.H
+    cam = city_cam(t)
+    img, blender = _city_base(t, cam)
     # route: the line draws itself through the streets
     route3 = np.array([(x, 0.03, z) for x, z in resample(ROUTE, 200)], np.float32)
     r2, rz = cam.proj(route3)
@@ -200,11 +236,12 @@ def city_frame(t):
         ring = seg(t, 9.6, 10.1)
         if ring > 0:
             circle(img, x, y, 20 + 140 * ease_out(ring, 2), ORANGE, alpha=(1 - ring) * 0.8, thick=3)
-        pts = [(x, y)]
-        for a in np.linspace(-0.25 * np.pi, 1.25 * np.pi, 30):
-            pts.append((x + rr * math.cos(a), y - 2.2 * rr - rr * math.sin(a)))
-        poly(img, pts, ORANGE)
-        circle(img, x, y - 2.2 * rr, rr * 0.42, hexc("#0F1111"))
+        if not blender:
+            pts = [(x, y)]
+            for a in np.linspace(-0.25 * np.pi, 1.25 * np.pi, 30):
+                pts.append((x + rr * math.cos(a), y - 2.2 * rr - rr * math.sin(a)))
+            poly(img, pts, ORANGE)
+            circle(img, x, y - 2.2 * rr, rr * 0.42, hexc("#0F1111"))
         g = np.zeros((H, W), np.float32)
         cv2.circle(g, (int(x), int(y - 2.2 * rr)), int(rr * 2.2), 1.0, -1)
         img += fast_blur(g, 20)[..., None] * ORANGE * 0.35
@@ -272,13 +309,18 @@ def s4(t):
 
 
 # ================================================================== S5 the door
+CITY_T0 = 6.90
+# doorstep set (Python coords: x right, y up, z toward the door). Box is ~0.45 m real, so 1 unit ~ 0.29 m.
+WALL_Z = 2.2
+DOOR3 = dict(x0=-0.9, x1=2.4, h=7.2, z=WALL_Z)
+LAMP3 = [-3.4, 5.2, -2.4]
+
+
 def door_cam(t):
+    """Static camera: it must match the Blender plate. Camera moves are applied as 2D moves on top."""
     foc = 1.05 * C.L.W if not C.L.portrait else 1.55 * C.L.W
-    drift = math.sin(t * 0.5) * 2.5
-    k = ease_in(seg(t, 12.95, 13.45), 2)
-    pitch = 19 - 10 * k
-    tgt = (0.25 if not C.L.portrait else 0.0, 0.62 + 1.2 * k, 0)
-    return Cam(tgt, 6.6 - 0.25 * seg(t, 10, 13) - 1.2 * k, pitch, -6 + drift, foc)
+    tgt = (0.25 if not C.L.portrait else 0.0, 0.62, 0)
+    return Cam(tgt, 6.45, 19, -6, foc)
 
 
 @lru_cache(maxsize=2)
@@ -421,39 +463,48 @@ def door_backdrop(W, H, portrait):
 def s5(t):
     W, H = C.L.W, C.L.H
     cam = door_cam(t)
-    bg, (lx, ly) = door_backdrop(W, H, C.L.portrait)
-    img = bg.copy()
-    # floor (wood boards running toward the door)
-    ext_x, z0, z1 = 5.5, -6.0, 2.3
-    q3 = np.array([(-ext_x, 0, z1), (ext_x, 0, z1), (ext_x, 0, z0), (-ext_x, 0, z0)], np.float32)
-    q2, qz = cam.proj(q3)
-    wood = wood_texture()
-    # light pool on the floor
-    tex = wood.copy()
-    th, tw = tex.shape[:2]
-    yy, xx = np.mgrid[0:th, 0:tw].astype(np.float32)
-    pool = np.exp(-(((xx - tw * 0.42) / (tw * 0.35)) ** 2 + ((yy - th * 0.2) / (th * 0.45)) ** 2))
-    tex *= (0.35 + 1.2 * pool)[..., None]
-    floor = to_rgba(tex, np.ones(tex.shape[:2], np.float32))
-    blit_quad(img, floor, q2)
-    # wall/floor contact shadow
-    # DOF on the far floor: blend a blurred copy toward the top of the floor
-    far = fast_blur(img, 5)
-    ymask = np.clip((q2[0, 1] + 120 - np.arange(H)) / 220 + 0.5, 0, 1).astype(np.float32)
-    img = img * (1 - ymask[:, None, None]) + far * ymask[:, None, None]
-
+    plate_f = _bl_dir() / "door" / "plate.png"
+    box_f = _bl_dir() / "door" / "box" / f"{int(round(t * C.FPS)):05d}.png"
+    blender = plate_f.exists() and box_f.exists()
+    if blender:
+        img = _load_rgb(str(plate_f), W, H).copy()
+    else:
+        bg, (lx, ly) = door_backdrop(W, H, C.L.portrait)
+        img = bg.copy()
     cs = box_corners(t)
     p2, pz = cam.proj(cs)
-    y_box = box_state(t)[0]
-    # shadow grows as the box lands
-    sh_k = 1 - clamp(y_box / 0.7)
-    base = cs[:4].copy()
-    base[:, 1] = 0.001
-    b2, _ = cam.proj(base * np.array([1.15, 1, 1.15], np.float32))
-    sm = np.zeros((H, W), np.float32)
-    cv2.fillConvexPoly(sm, np.round(b2 * 16).astype(np.int32), 1.0, cv2.LINE_AA, 4)
-    sm = fast_blur(sm, lerp(40, 9, sh_k))
-    img *= (1 - sm * lerp(0.25, 0.85, sh_k))[..., None]
+    if not blender:
+        # floor (wood boards running toward the door)
+        ext_x, z0, z1 = 5.5, -6.0, 2.3
+        q3 = np.array([(-ext_x, 0, z1), (ext_x, 0, z1), (ext_x, 0, z0), (-ext_x, 0, z0)], np.float32)
+        q2, qz = cam.proj(q3)
+        wood = wood_texture()
+        # light pool on the floor
+        tex = wood.copy()
+        th, tw = tex.shape[:2]
+        yy, xx = np.mgrid[0:th, 0:tw].astype(np.float32)
+        pool = np.exp(-(((xx - tw * 0.42) / (tw * 0.35)) ** 2 + ((yy - th * 0.2) / (th * 0.45)) ** 2))
+        tex *= (0.35 + 1.2 * pool)[..., None]
+        floor = to_rgba(tex, np.ones(tex.shape[:2], np.float32))
+        blit_quad(img, floor, q2)
+        # wall/floor contact shadow
+        # DOF on the far floor: blend a blurred copy toward the top of the floor
+        far = fast_blur(img, 5)
+        ymask = np.clip((q2[0, 1] + 120 - np.arange(H)) / 220 + 0.5, 0, 1).astype(np.float32)
+        img = img * (1 - ymask[:, None, None]) + far * ymask[:, None, None]
+
+        cs = box_corners(t)
+        p2, pz = cam.proj(cs)
+        y_box = box_state(t)[0]
+        # shadow grows as the box lands
+        sh_k = 1 - clamp(y_box / 0.7)
+        base = cs[:4].copy()
+        base[:, 1] = 0.001
+        b2, _ = cam.proj(base * np.array([1.15, 1, 1.15], np.float32))
+        sm = np.zeros((H, W), np.float32)
+        cv2.fillConvexPoly(sm, np.round(b2 * 16).astype(np.int32), 1.0, cv2.LINE_AA, 4)
+        sm = fast_blur(sm, lerp(40, 9, sh_k))
+        img *= (1 - sm * lerp(0.25, 0.85, sh_k))[..., None]
 
     # ---------- the line: along a board seam, wraps the box, lands as the smile
     smile3 = smile_on_face(cs)
@@ -506,42 +557,60 @@ def s5(t):
     if t < 10.9:
         line_parts(True)
 
-    # ---------- the box
-    w, h, d = BOX
-    faces = [((4, 5, 6, 7), "top", 1.12), ((4, 5, 1, 0), "front", 0.95), ((5, 6, 2, 1), "right", 0.62),
-             ((7, 4, 0, 3), "left", 0.8), ((6, 7, 3, 2), "back", 0.5)]
-    vis = []
-    for idx, name, shade in faces:
-        P = cs[list(idx)]
-        n = np.cross(P[1] - P[0], P[3] - P[0])
-        if name == "top":
-            n = np.array([0, 1, 0], np.float32)
-        fc = P.mean(0)
-        if np.dot(n, cam.pos - fc) > 0 or name == "top":
-            vis.append((idx, name, shade))
-    for idx, name, shade in vis:
-        if name == "top" and cam.pos[1] < cs[4][1]:
-            continue
-        tex = kraft(640, 440 if name != "top" else 480, seed=hash(name) % 50)
-        tex = tex * shade
-        tex = tex.copy()
-        th, tw = tex.shape[:2]
-        if name == "top":
-            # tape along the flap seam
-            tex[:, int(tw * 0.43):int(tw * 0.57)] = tex[:, int(tw * 0.43):int(tw * 0.57)] * 0.92 + 0.07
-            tex[:, int(tw * 0.497):int(tw * 0.503)] *= 0.6
-        if name == "front":
-            tex[:int(th * 0.12), int(tw * 0.43):int(tw * 0.57)] = tex[:int(th * 0.12), int(tw * 0.43):int(tw * 0.57)] * 0.92 + 0.07
-        # edge bevel highlights
-        tex[:3] = tex[:3] * 0.6 + 0.4 * np.array([0.95, 0.8, 0.6])
-        tex[:, :3] *= 0.85
-        tex[:, -3:] *= 0.8
-        tex[-3:] *= 0.7
-        # lighting gradient (porch light from the left)
-        g = np.linspace(1.08, 0.85, tw)[None, :, None]
-        tex = tex * g
-        quad = p2[list(idx)]
-        blit_quad(img, to_rgba(tex, np.ones((th, tw), np.float32)), quad)
+    # ---------- the box: Blender layer (box + its shadow, straight alpha) or the Python fallback
+    if blender:
+        bimg = cv2.imread(str(box_f), cv2.IMREAD_UNCHANGED).astype(np.float32) / 255.0
+        if bimg.shape[1] != W:
+            bimg = cv2.resize(bimg, (W, H), interpolation=cv2.INTER_CUBIC)
+        a_ = np.clip(bimg[..., 3:4], 0, 1)
+        # feather the edges of the rendered region so no border shows
+        ys, xs = np.where(a_[..., 0] > 0.004)
+        if len(xs):
+            fm = np.zeros((H, W), np.float32)
+            fm[ys.min():ys.max() + 1, xs.min():xs.max() + 1] = 1
+            fm = cv2.erode(fm, np.ones((5, 5), np.uint8), iterations=6)
+            fm = gblur(fm, 14)[..., None]
+            solid = np.clip((a_ - 0.85) / 0.12, 0, 1)  # the box itself is never faded
+            a_ = a_ * (fm + (1 - fm) * solid)
+        rgb = cv2.cvtColor(np.ascontiguousarray(bimg[..., :3]), cv2.COLOR_BGR2RGB)
+        img = img * (1 - a_) + rgb * a_
+    else:
+        # ---------- the box
+        w, h, d = BOX
+        faces = [((4, 5, 6, 7), "top", 1.12), ((4, 5, 1, 0), "front", 0.95), ((5, 6, 2, 1), "right", 0.62),
+                 ((7, 4, 0, 3), "left", 0.8), ((6, 7, 3, 2), "back", 0.5)]
+        vis = []
+        for idx, name, shade in faces:
+            P = cs[list(idx)]
+            n = np.cross(P[1] - P[0], P[3] - P[0])
+            if name == "top":
+                n = np.array([0, 1, 0], np.float32)
+            fc = P.mean(0)
+            if np.dot(n, cam.pos - fc) > 0 or name == "top":
+                vis.append((idx, name, shade))
+        for idx, name, shade in vis:
+            if name == "top" and cam.pos[1] < cs[4][1]:
+                continue
+            tex = kraft(640, 440 if name != "top" else 480, seed=hash(name) % 50)
+            tex = tex * shade
+            tex = tex.copy()
+            th, tw = tex.shape[:2]
+            if name == "top":
+                # tape along the flap seam
+                tex[:, int(tw * 0.43):int(tw * 0.57)] = tex[:, int(tw * 0.43):int(tw * 0.57)] * 0.92 + 0.07
+                tex[:, int(tw * 0.497):int(tw * 0.503)] *= 0.6
+            if name == "front":
+                tex[:int(th * 0.12), int(tw * 0.43):int(tw * 0.57)] = tex[:int(th * 0.12), int(tw * 0.43):int(tw * 0.57)] * 0.92 + 0.07
+            # edge bevel highlights
+            tex[:3] = tex[:3] * 0.6 + 0.4 * np.array([0.95, 0.8, 0.6])
+            tex[:, :3] *= 0.85
+            tex[:, -3:] *= 0.8
+            tex[-3:] *= 0.7
+            # lighting gradient (porch light from the left)
+            g = np.linspace(1.08, 0.85, tw)[None, :, None]
+            tex = tex * g
+            quad = p2[list(idx)]
+            blit_quad(img, to_rgba(tex, np.ones((th, tw), np.float32)), quad)
     # ink smile once cooled + light on top
     cool = ease_io(seg(t, 10.83, 11.45))
     sm2, _ = cam.proj(smile3)
