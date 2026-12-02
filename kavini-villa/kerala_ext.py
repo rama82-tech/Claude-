@@ -24,7 +24,76 @@ L, P, G = bh.L, bh.P, bh.G
 _orig_make_mat = bh.make_mat
 
 
+# Poly Haven (CC0) textures, fetched by fetch_polyhaven.py: key -> (asset id, metres per tile, bump strength, uv)
+TEX_DIR = os.environ.get("KERALA_TEXTURES", os.path.join(HERE, "textures"))
+POLYHAVEN = {
+    "roof_tile": ("clay_roof_tiles_03", 1.6, 0.0, True),
+    "render_white": ("white_plaster_02", 2.5, 0.25, False),
+    "render_grey": ("plaster_grey_04", 2.5, 0.3, False),
+    "brick": ("large_red_bricks", 1.4, 0.5, False),
+    "asphalt": ("asphalt_02", 4.0, 0.3, False),
+    "teak": ("teak_veneer", 0.9, 0.1, False),
+    "wood_dark": ("black_walnut_veneer_01", 0.9, 0.1, False),
+    "soffit_wood": ("roof_planks", 2.0, 0.3, False),
+    "coping": ("granite_tile_04", 2.0, 0.2, False),
+    "stone": ("granite_wall", 1.5, 0.4, False),
+    "paver": ("concrete_pavement", 3.0, 0.3, False),
+}
+
+
+GAIN = {"render_white": 1.45, "render_grey": 1.1}
+
+
+def polyhaven_mat(key):
+    pid, size, bump, use_uv = POLYHAVEN[key]
+    d = os.path.join(TEX_DIR, pid)
+    m = bpy.data.materials.new("H_" + key)
+    nt, bs, out = bh._nodes(m)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1 / size, 1 / size, 1 / size)
+    nt.links.new(tc.outputs["UV" if use_uv else "Object"], mp.inputs["Vector"])
+
+    def img(name, colour):
+        p = os.path.join(d, name + ".jpg")
+        if not os.path.exists(p):
+            return None
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(p, check_existing=True)
+        n.image.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+        if not use_uv:
+            n.projection = "BOX"
+            n.projection_blend = 0.3
+        nt.links.new(mp.outputs[0], n.inputs["Vector"])
+        return n
+
+    diff = img("diff", True)
+    gain = GAIN.get(key, 1.0)
+    if gain != 1.0:
+        nt.links.new(bh._mixc(nt, 1.0, diff.outputs["Color"], (gain, gain, gain), "MULTIPLY"), bs.inputs["Base Color"])
+    else:
+        nt.links.new(diff.outputs["Color"], bs.inputs["Base Color"])
+    r = img("rough", False)
+    if r:
+        nt.links.new(r.outputs["Color"], bs.inputs["Roughness"])
+    if use_uv:
+        nm = img("nor", False)
+        if nm:
+            nn = nt.nodes.new("ShaderNodeNormalMap")
+            nn.inputs["Strength"].default_value = 1.0
+            nt.links.new(nm.outputs["Color"], nn.inputs["Color"])
+            nt.links.new(nn.outputs[0], bs.inputs["Normal"])
+    elif bump:
+        dp = img("disp", False)
+        if dp:
+            bh._bump(nt, bs, dp.outputs["Color"], bump, 0.02)
+    return m
+
+
 def make_mat(key):
+    if key in POLYHAVEN and os.environ.get("KERALA_POLYHAVEN", "1") != "0" \
+            and os.path.exists(os.path.join(TEX_DIR, POLYHAVEN[key][0], "diff.jpg")):
+        return polyhaven_mat(key)
     if key != "roof_tile":
         return _orig_make_mat(key)
     m = bpy.data.materials.new("H_" + key)
@@ -271,6 +340,19 @@ def finalize():
                 f.normal_update()
                 if f.normal.z < 0:
                     f.normal_flip()
+                    f.normal_update()
+            # UVs: u along the eave, v up the slope, in metres (the material scales them)
+            uv = bm.loops.layers.uv.verify()
+            for f in bm.faces:
+                n = f.normal
+                t = Vector((0, 0, 1)).cross(n)
+                t = t.normalized() if t.length > 1e-4 else Vector((1, 0, 0))
+                v = n.cross(t)
+                if v.z < 0:
+                    v = -v
+                for lp in f.loops:
+                    co = lp.vert.co
+                    lp[uv].uv = (co.dot(t), co.dot(v))
             bm.to_mesh(o.data)
             bm.free()
             o.data.materials.append(bh.mat("soffit_wood"))

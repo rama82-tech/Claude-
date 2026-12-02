@@ -1245,31 +1245,6 @@
     ],
     "mulch": "bark",
     "edge": "stone"
-   },
-   {
-    "polygon": [
-     [
-      60,
-      -20
-     ],
-     [
-      79,
-      -20
-     ],
-     [
-      79,
-      -14
-     ],
-     [
-      74,
-      -14
-     ]
-    ],
-    "mulch": "bark",
-    "edge": "stone",
-    "flowers": [
-     "#e8e2d4"
-    ]
    }
   ],
   "pools": [
