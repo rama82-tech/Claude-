@@ -100,7 +100,7 @@ _gb.inputs["Specular IOR Level"].default_value = 0.8
 GLASS_BASE.use_screen_refraction = True          # EEVEE Legacy: screen-space refraction ("raytraced transmission")
 GLASS_BASE.refraction_depth = 0.013               # thickness = the glass base (12-14 mm)
 GLASS_BASE.shadow_method = "NONE"
-SPLASH_CLEAR = shell_mat("MAT_SplashClear", spec=1.0, rim=0.6, alpha_max=1.0, blend=0.30, ior=1.333, rough=0.01)
+SPLASH_CLEAR = shell_mat("MAT_SplashClear", spec=1.0, rim=1.3, alpha_max=1.0, blend=0.22, ior=1.333, rough=0.01)
 GLASS = shell_mat("MAT_PintGlass", spec=0.9, rim=0.10, alpha_max=0.85, blend=0.12)
 DROPM = shell_mat("MAT_GlassDrop", spec=1.0, rim=0.25, alpha_max=1.0, blend=0.35, ior=1.333, rough=0.01)
 
