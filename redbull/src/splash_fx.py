@@ -179,88 +179,134 @@ def condensation(can, seed):
     return buf.build("SM_Condensation_" + can.name[7:], MAT_DROP, parent=can)
 
 
-# ------------------------------------------------------------------ splash behind the cans (metaballs)
+# ------------------------------------------------------------------ splash behind the cans (tapered curve tendrils)
 def splash():
-    mb = bpy.data.metaballs.new("MB_Splash")
-    mb.resolution = 0.0015
-    mb.render_resolution = 0.0007
-    mb.threshold = 0.6
-    ob = bpy.data.objects.new("MB_Splash", mb)
+    cu = bpy.data.curves.new("CU_Splash", "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = 1.0          # radius comes from the per-point radius (metres)
+    cu.bevel_resolution = 5
+    cu.resolution_u = 4
+    cu.use_fill_caps = True
+    ob = bpy.data.objects.new("SM_Splash", cu)
     COL_FX.objects.link(ob)
-    mb.materials.append(MAT_SPLASH)
-    spray = MeshBuf()
+    cu.materials.append(MAT_SPLASH)
+    beads = MeshBuf()
+    I3 = (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)))
+    g = Vector((0, 0, -9.81))
 
-    def ball(p, rad):
-        e = mb.elements.new()
-        e.co = p
-        e.radius = rad
-
-    def tendril(base, vel, r0, t1=0.18):
-        """ballistic arc of liquid, thinning toward the tip, breaking into beads near the end"""
-        g = Vector((0, 0, -9.81))
-        t, dt = 0.0, 0.002
-        r = r0
-        while t < t1:
+    def tendril(base, vel, r0, t1):
+        pts = []
+        t, n = 0.0, 40
+        wob = rng.uniform(0, 6.28)
+        for k in range(n + 1):
+            t = t1 * k / n
             p = base + vel * t + 0.5 * g * t * t
-            frac = t / t1
-            r = r0 * (1 - 0.82 * frac)
-            if frac < 0.78 or rng.random() < 0.45:
-                ball(p, r)
-            t += dt * max(0.35, r / r0)
-        # breakup droplets beyond the tip
-        tip = base + vel * t1 + 0.5 * g * t1 * t1
+            f = k / n
+            # thick root, thinning neck, Plateau-Rayleigh beading toward the tip
+            r = r0 * (1.0 - 0.78 * f ** 0.8) * (1 + 0.28 * f * math.sin(30 * f + wob))
+            pts.append((p, max(r, 0.0006)))
+        sp = cu.splines.new("POLY")
+        sp.points.add(len(pts) - 1)
+        for q, (p, r) in zip(sp.points, pts):
+            q.co = (p.x, p.y, p.z, 1)
+            q.radius = r
+        # breakup: a few beads running off the tip along the trajectory
+        tip_t = t1
         for k in range(rng.randint(2, 5)):
-            d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0.6, 1))).normalized()
-            spray.add(tip + d * rng.uniform(0.004, 0.02), (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))),
-                      (rng.uniform(0.0008, 0.0022),) * 3, hi=True)
+            tt = tip_t + 0.006 * (k + 1) + rng.uniform(0, 0.004)
+            p = base + vel * tt + 0.5 * g * tt * tt + Vector((rng.gauss(0, 0.002), 0, rng.gauss(0, 0.002)))
+            rr = r0 * rng.uniform(0.18, 0.32)
+            beads.add(p, I3, (rr, rr, rr * 1.15), hi=True)
 
-    # crowns rising behind each gap and behind the hero can
-    centers = [(-0.1, 0.085), (-0.034, 0.075), (0.034, 0.075), (0.1, 0.085), (0.0, 0.06),
-               (-0.17, 0.10), (0.17, 0.10)]
-    for (cx, cy) in centers:
-        base = Vector((cx, cy, WATER_Z))
-        # crown wall
-        nring = 22
-        rad0 = rng.uniform(0.010, 0.016)
-        for k in range(nring):
-            a = 2 * math.pi * k / nring + rng.uniform(-0.05, 0.05)
-            d = Vector((math.cos(a), math.sin(a), 0))
-            h = rng.uniform(0.012, 0.03)
-            for s in range(10):
-                f = s / 9
-                ball(base + d * (rad0 + 0.008 * f) + Vector((0, 0, h * f)), 0.0032 * (1 - 0.5 * f))
-            # crown point droplets
-            spray.add(base + d * (rad0 + 0.01) + Vector((0, 0, h + 0.004)),
-                      (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), (0.0016, 0.0016, 0.002), hi=True)
-        # central jet + side tendrils
-        tendril(base, Vector((rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05), rng.uniform(1.6, 2.0))),
-                0.0055, t1=rng.uniform(0.11, 0.15))
-        for k in range(5):
-            a = rng.uniform(0, 2 * math.pi)
-            sp = rng.uniform(0.35, 0.7)
-            tendril(base, Vector((math.cos(a) * sp, math.sin(a) * sp * 0.5 + 0.1, rng.uniform(1.1, 1.6))),
-                    rng.uniform(0.0025, 0.004), t1=rng.uniform(0.12, 0.2))
-    # broad sheet arcing up behind the whole lineup
-    for k in range(40):
-        x = -0.24 + 0.48 * k / 39
-        tendril(Vector((x, 0.12, WATER_Z)), Vector((x * 0.6 + rng.uniform(-0.05, 0.05), -0.12, rng.uniform(1.3, 1.75))),
-                rng.uniform(0.003, 0.0048), t1=rng.uniform(0.15, 0.22))
-    # airborne spray
-    for k in range(700):
-        p = Vector((rng.uniform(-0.3, 0.3), rng.uniform(0.04, 0.16), rng.uniform(0.01, 0.2) ** 1.0))
-        rr = rng.uniform(0.0003, 0.0018) * (1.2 - p.z * 3)
-        spray.add(p, (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), (max(rr, 0.0003),) * 3,
-                  hi=rr > 0.001)
-    spray.build("SM_Spray", MAT_SPLASH)
-    print("metaball elements", len(mb.elements))
+    # a fan of jets rising from the pool behind the lineup, opening outward like a crown
+    N = 46
+    for k in range(N):
+        u = (k + rng.uniform(-0.3, 0.3)) / (N - 1) * 2 - 1      # -1..1 across the fan
+        base = Vector((u * 0.07, 0.115 + rng.uniform(-0.01, 0.01), WATER_Z - 0.002))
+        vel = Vector((u * rng.uniform(0.75, 1.05), rng.uniform(-0.18, -0.05),
+                      rng.uniform(1.55, 2.0) * (1 - 0.18 * abs(u))))
+        tendril(base, vel, rng.uniform(0.0035, 0.0058), t1=rng.uniform(0.15, 0.2))
+    # smaller side splashes rising in the gaps between cans
+    for gx in (-0.101, -0.034, 0.034, 0.101):
+        for k in range(4):
+            base = Vector((gx + rng.uniform(-0.004, 0.004), 0.045, WATER_Z - 0.001))
+            vel = Vector((rng.uniform(-0.15, 0.15), rng.uniform(-0.05, 0.05), rng.uniform(1.0, 1.35)))
+            tendril(base, vel, rng.uniform(0.0018, 0.0028), t1=rng.uniform(0.09, 0.13))
+    # loose airborne droplets, kept to the splash zone above and behind the cans
+    for k in range(160):
+        p = Vector((rng.gauss(0, 0.11), rng.uniform(0.03, 0.14), rng.uniform(0.12, 0.25)))
+        rr = rng.uniform(0.0006, 0.0022)
+        beads.add(p, I3, (rr, rr, rr * 1.1), hi=rr > 0.0012)
+    beads.build("SM_Spray", MAT_SPLASH)
+    print("splash splines", len(cu.splines))
+
+
+def meniscus():
+    """water climbing the can wall where it meets the pool"""
+    for c in cans:
+        cu = bpy.data.curves.new("CU_Meniscus", "CURVE")
+        cu.dimensions = "3D"
+        cu.bevel_depth = 0.0011
+        cu.bevel_resolution = 4
+        sp = cu.splines.new("POLY")
+        n = 96
+        sp.points.add(n - 1)
+        for i, q in enumerate(sp.points):
+            a = 2 * math.pi * i / n
+            q.co = (math.cos(a) * 0.0268, math.sin(a) * 0.0268, WATER_Z + 0.0002, 1)
+        sp.use_cyclic_u = True
+        o = bpy.data.objects.new("SM_Meniscus", cu)
+        cu.materials.append(MAT_WATER)
+        COL_FX.objects.link(o)
+        o.parent = c
+
+
+def back_glow():
+    """soft cool glow on the back wall: backlights the clear water so the splash reads"""
+    me = bpy.data.meshes.new("SM_BackGlow")
+    me.from_pydata([(-.5, 0, -.5), (.5, 0, -.5), (.5, 0, .5), (-.5, 0, .5)], [], [(0, 1, 2, 3)])
+    me.uv_layers.new()
+    ob = bpy.data.objects.new("SM_BackGlow", me)
+    ob.location = (0, 0.40, 0.17)
+    ob.scale = (0.95, 1, 0.42)
+    COL_FX.objects.link(ob)
+    m = bpy.data.materials.new("MAT_BackGlow")
+    m.use_nodes = True
+    nt = m.node_tree
+    for n_ in list(nt.nodes):
+        nt.nodes.remove(n_)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    gr = nt.nodes.new("ShaderNodeTexGradient")
+    gr.gradient_type = "SPHERICAL"
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Location"].default_value = (0.5, 0.5, 0)
+    mp.inputs["Scale"].default_value = (2.0, 2.0, 1)
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+    # mapping: centre the sphere gradient on the card
+    mp.vector_type = "TEXTURE"
+    nt.links.new(mp.outputs["Vector"], gr.inputs["Vector"])
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].position = 0.0
+    cr.color_ramp.elements[0].color = (0, 0, 0, 1)
+    cr.color_ramp.elements[1].position = 0.85
+    cr.color_ramp.elements[1].color = (0.32, 0.55, 1.0, 1)
+    nt.links.new(gr.outputs["Fac"], cr.inputs["Fac"])
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Strength"].default_value = 1.6
+    nt.links.new(cr.outputs["Color"], em.inputs["Color"])
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    m.shadow_method = "NONE"
+    me.materials.append(m)
 
 
 pool()
 for i, c in enumerate(cans):
     condensation(c, 100 + i)
 splash()
+meniscus()
+back_glow()
 
 # rim lights: strong, high and behind, cool white; light the splash and the can edges
 area("LGT_RimL", (-0.40, 0.42, 0.34), 0.10, 70, (0.88, 0.94, 1.0), target=(-0.05, 0.0, 0.09), size_y=0.5)
 area("LGT_RimR", (0.40, 0.42, 0.34), 0.10, 70, (0.88, 0.94, 1.0), target=(0.05, 0.0, 0.09), size_y=0.5)
-area("LGT_Back", (0.0, 0.55, 0.12), 0.6, 40, (0.55, 0.72, 1.0), target=(0.0, 0.05, 0.12), size_y=0.2)
