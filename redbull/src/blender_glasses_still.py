@@ -313,6 +313,9 @@ if ng:
 
 # ---------------------------------------------------------------- wet floor + puddles
 bpy.data.objects["SM_Cyc"].location.z = -0.001          # no coplanar faces with the glass and can bottoms
+for _v in bpy.data.objects["SM_Cyc"].data.vertices:        # 85 mm camera sits further back: run the floor under it
+    if _v.co.y < -0.59:
+        _v.co.y = -3.0
 pbs = bpy.data.materials["MAT_Cyc"].node_tree.nodes["Principled BSDF"]
 pbs.inputs["Base Color"].default_value = (0.0103, 0.0103, 0.0103, 1)     # #1A1A1A charcoal
 pbs.inputs["Roughness"].default_value = 0.20
