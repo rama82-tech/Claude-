@@ -531,6 +531,13 @@ sc.render.resolution_percentage = 100
 sc.eevee.taa_render_samples = SMP
 sc.eevee.use_motion_blur = False
 sc.render.image_settings.color_depth = "8"
+# single clean frame: square pixels, no stereoscopy/multiview, no compositor splitting the image
+sc.render.pixel_aspect_x = sc.render.pixel_aspect_y = 1.0
+sc.render.use_multiview = False
+sc.render.use_compositing = False
+sc.use_nodes = False
+print("frame", sc.render.resolution_x, sc.render.resolution_y, "aspect", sc.render.pixel_aspect_x,
+      sc.render.pixel_aspect_y, "multiview", sc.render.use_multiview, "compositor nodes", sc.use_nodes)
 sc.eevee.use_overscan = True
 sc.eevee.overscan_size = 0.08
 sc.view_settings.exposure = -0.7
