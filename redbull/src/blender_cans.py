@@ -328,7 +328,16 @@ def area(name, loc, size, energy, color, target=(0, 0, 0.065), shape="RECTANGLE"
         e.inputs["Color"].default_value = (*color, 1)
         e.inputs["Strength"].default_value = energy / max(size * (size_y or size), 1e-4) * 0.06
         o = nt.nodes.new("ShaderNodeOutputMaterial")
-        nt.links.new(e.outputs[0], o.inputs["Surface"])
+        # seen by reflections and the probe, invisible to the camera
+        lp = nt.nodes.new("ShaderNodeLightPath")
+        tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mx = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0])
+        nt.links.new(e.outputs[0], mx.inputs[1])
+        nt.links.new(tr.outputs[0], mx.inputs[2])
+        nt.links.new(mx.outputs[0], o.inputs["Surface"])
+        em.blend_method = "BLEND"
+        em.shadow_method = "NONE"
         card.data.materials.append(em)
     return ob
 
@@ -390,7 +399,7 @@ ee.shadow_cube_size = SHADOW
 ee.shadow_cascade_size = SHADOW
 ee.use_shadow_high_bitdepth = True
 ee.light_threshold = 0.001
-ee.use_bloom = True
+ee.use_bloom = False
 ee.bloom_threshold = 1.2
 ee.bloom_intensity = 0.02
 ee.bloom_radius = 4.0
