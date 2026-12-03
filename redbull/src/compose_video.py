@@ -16,12 +16,12 @@ FR = os.path.join(ROOT, "build", "frames")
 PREVIEW = "--preview" in sys.argv
 W, H = (1920, 1080) if PREVIEW else (3840, 2160)
 FPS = 24
-SHOTS = [("vA", 96), ("vB", 96), ("vC", 120)]
+SHOTS = [("vA", 96), ("vB", 96), ("vD", 72), ("vE", 72), ("vC", 120)]
 FONT = "/usr/share/fonts/opentype/inter/"
 rng = np.random.default_rng(1)
 
 frames = [(s, i) for s, n in SHOTS for i in range(1, n + 1)]
-CUTS = [96, 192]                      # global frame index of the first frame of B and C
+CUTS = [96, 192, 264, 336]            # global frame index of the first frame of B, D, E and C
 END0 = len(frames) - 34               # end card starts 34 frames before the end
 
 

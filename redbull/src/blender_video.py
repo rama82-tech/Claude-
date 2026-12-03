@@ -22,7 +22,7 @@ SHOTV, BLEND_OUT = argv[0], argv[1]
 SAMPLES_V = int(argv[2]) if len(argv) > 2 else 16
 ROOT_V = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FPS = 24
-LEN = {"vA": 96, "vB": 96, "vC": 120}[SHOTV]
+LEN = {"vA": 96, "vB": 96, "vC": 120, "vD": 72, "vE": 72}[SHOTV]
 
 # build the shared scene (cans, labels, chilled FX, studio) without rendering
 sys.argv = [sys.argv[0], "--", SHOTV, "/dev/null", str(SAMPLES_V), "100", "--norender"]
@@ -112,7 +112,7 @@ def flat_mat(name, rgb, rough=0.2, metal=0.0, alpha=1.0, emit=None):
     return m
 
 
-def liquid_mat(name):
+def liquid_mat(name, light=(1.0, 0.62, 0.10), mid=(0.85, 0.36, 0.02), deep=(0.28, 0.06, 0.0), emit=0.42, sss=0.8):
     """energy drink: dense amber that glows where light passes through it. Opaque mode on purpose:
     EEVEE's screen-space refraction only bends opaque surfaces, so this lets the glass refract the drink."""
     m = bpy.data.materials.new(name)
@@ -125,15 +125,15 @@ def liquid_mat(name):
     b.inputs["Specular IOR Level"].default_value = 1.0
     b.inputs["Coat Weight"].default_value = 1.0
     b.inputs["Coat Roughness"].default_value = 0.0
-    b.inputs["Subsurface Weight"].default_value = 0.8
+    b.inputs["Subsurface Weight"].default_value = sss
     b.inputs["Subsurface Radius"].default_value = (1.0, 0.42, 0.08)
     b.inputs["Subsurface Scale"].default_value = 0.012
     # depth glow: brighter where the eye looks through more liquid (facing ratio), golden core
     lw = nt.nodes.new("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.35
     cr = nt.nodes.new("ShaderNodeValToRGB")
-    cr.color_ramp.elements[0].color = (1.0, 0.62, 0.10, 1)
-    cr.color_ramp.elements[1].color = (0.28, 0.06, 0.0, 1)
+    cr.color_ramp.elements[0].color = (*light, 1)
+    cr.color_ramp.elements[1].color = (*deep, 1)
     # richer molten look: swirling density (noise) + deeper colour toward the bottom of the column
     tc = nt.nodes.new("ShaderNodeTexCoord")
     nz = nt.nodes.new("ShaderNodeTexNoise")
@@ -162,10 +162,10 @@ def liquid_mat(name):
     mix3.inputs[1].default_value = 0.25
     nt.links.new(mix1.outputs[0], mix3.inputs[2])
     nt.links.new(mix3.outputs[0], cr.inputs["Fac"])
-    cr.color_ramp.elements.new(0.45).color = (0.85, 0.36, 0.02, 1)
+    cr.color_ramp.elements.new(0.45).color = (*mid, 1)
     nt.links.new(cr.outputs["Color"], b.inputs["Emission Color"])
     nt.links.new(cr.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Emission Strength"].default_value = 0.42
+    b.inputs["Emission Strength"].default_value = emit
     m.use_sss_translucency = True
     m.shadow_method = "HASHED"
     return m
@@ -503,6 +503,343 @@ if SHOTV == "vC":
     for f, z in ((1, 0.0), (20, 0.0), (34, 0.0012), (70, -0.0004), (120, 0.0)):
         pool_ob.location.z = z
         pool_ob.keyframe_insert("location", index=2, frame=f)
+
+# ============================================================ vD: golden splash
+if SHOTV == "vD":
+    import bmesh
+    # black void: no set, no back glow; liquid and can lit by hard-edged studio strips
+    for n in ("SM_Cyc", "SM_BackGlow"):
+        if n in bpy.data.objects:
+            bpy.data.objects[n].hide_render = True
+    bpy.context.scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0, 0, 0, 1)
+    can = cans[0]
+    can.location = (0.0, 0.0, 0.052)
+    for f, rz, rx in ((1, -25, -8), (72, 20, 6)):
+        can.rotation_euler = (math.radians(rx), math.radians(-5), math.radians(rz))
+        can.keyframe_insert("rotation_euler", frame=f)
+    for f, z in ((1, 0.046), (72, 0.058)):
+        can.location.z = z
+        can.keyframe_insert("location", index=2, frame=f)
+
+    def gold_mat(name):
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        b = nt.nodes["Principled BSDF"]
+        b.inputs["Roughness"].default_value = 0.0
+        b.inputs["Specular IOR Level"].default_value = 1.0
+        b.inputs["Coat Weight"].default_value = 1.0
+        b.inputs["Coat Roughness"].default_value = 0.0
+        b.inputs["Subsurface Weight"].default_value = 0.5
+        b.inputs["Subsurface Radius"].default_value = (1.0, 0.5, 0.1)
+        b.inputs["Subsurface Scale"].default_value = 0.01
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        nz = nt.nodes.new("ShaderNodeTexNoise")
+        nz.inputs["Scale"].default_value = 14.0
+        nz.inputs["Detail"].default_value = 3.0
+        nz.inputs["Distortion"].default_value = 1.2
+        nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+        lw = nt.nodes.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = 0.5
+        ad = nt.nodes.new("ShaderNodeMath")
+        ad.operation = "MULTIPLY_ADD"
+        nt.links.new(nz.outputs["Fac"], ad.inputs[0])
+        ad.inputs[1].default_value = 0.45
+        nt.links.new(lw.outputs["Facing"], ad.inputs[2])
+        cr = nt.nodes.new("ShaderNodeValToRGB")
+        e = cr.color_ramp.elements
+        e[0].position, e[0].color = 0.05, (1.0, 0.78, 0.30, 1)     # thin, lit-through: pale gold
+        e[1].position, e[1].color = 0.95, (0.08, 0.015, 0.0, 1)    # thick: deep amber-brown
+        e.new(0.28).color = (0.88, 0.40, 0.02, 1)
+        e.new(0.58).color = (0.36, 0.08, 0.0, 1)
+        nt.links.new(ad.outputs[0], cr.inputs["Fac"])
+        nt.links.new(cr.outputs["Color"], b.inputs["Base Color"])
+        nt.links.new(cr.outputs["Color"], b.inputs["Emission Color"])
+        b.inputs["Emission Strength"].default_value = 0.14
+        # molten surface ripples (the curve sheets take no displace modifier): bump from stretched noise
+        nz2 = nt.nodes.new("ShaderNodeTexNoise")
+        nz2.inputs["Scale"].default_value = 60.0
+        nz2.inputs["Detail"].default_value = 3.0
+        nz2.inputs["Distortion"].default_value = 2.0
+        nt.links.new(tc.outputs["Object"], nz2.inputs["Vector"])
+        bp = nt.nodes.new("ShaderNodeBump")
+        bp.inputs["Strength"].default_value = 0.35
+        bp.inputs["Distance"].default_value = 0.002
+        nt.links.new(nz2.outputs["Fac"], bp.inputs["Height"])
+        nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
+        nt.links.new(bp.outputs["Normal"], b.inputs["Coat Normal"])
+        m.use_sss_translucency = True
+        return m
+
+    GOLD = gold_mat("MAT_GoldLiquid")
+    # flat elliptical profile -> ribbon sheets
+    prof_cu = bpy.data.curves.new("CU_RibbonProfile", "CURVE")
+    sp = prof_cu.splines.new("NURBS")
+    sp.points.add(7)
+    for i, q in enumerate(sp.points):
+        a = 2 * math.pi * i / 8
+        q.co = (math.cos(a), 0.42 * math.sin(a) * (1.3 if math.cos(a) > 0 else 0.8), 0, 1)
+    sp.use_cyclic_u = True
+    sp.order_u = 4
+    prof_ob = bpy.data.objects.new("CU_RibbonProfile", prof_cu)
+    COL_FX.objects.link(prof_ob)
+    prof_ob.hide_render = True
+    tex = bpy.data.textures.new("TX_Molten", "CLOUDS")
+    tex.noise_scale = 0.012
+    tex.noise_depth = 3
+
+    def ribbon(name, ctrl, widths, tilts, t_in, t_out):
+        cu = bpy.data.curves.new(name, "CURVE")
+        cu.dimensions = "3D"
+        cu.bevel_mode = "OBJECT"
+        cu.bevel_object = prof_ob
+        cu.resolution_u = 24
+        cu.use_fill_caps = True
+        cu.bevel_factor_mapping_start = cu.bevel_factor_mapping_end = "SPLINE"
+        s_ = cu.splines.new("NURBS")
+        s_.points.add(len(ctrl) - 1)
+        s_.order_u = 4
+        s_.use_endpoint_u = True
+        for q, p_, w, t in zip(s_.points, ctrl, widths, tilts):
+            q.co = (*p_, 1)
+            q.radius = w
+            q.tilt = math.radians(t)
+        ob = bpy.data.objects.new(name, cu)
+        COL_FX.objects.link(ob)
+        cu.materials.append(GOLD)
+        for f, v in ((1, 0.0), (t_in[0], 0.0), (t_in[1], 1.0)):
+            cu.bevel_factor_end = v
+            cu.keyframe_insert("bevel_factor_end", frame=f)
+        for f, v in ((1, 0.0), (t_out[0], 0.0), (t_out[1], 0.35)):
+            cu.bevel_factor_start = v
+            cu.keyframe_insert("bevel_factor_start", frame=f)
+        # the liquid keeps flowing: slide the displacement through the sheet
+        tex_holder = ob
+        for f, z in ((1, 0.0), (72, 0.03)):
+            ob.location.z = z * 0.0
+        return ob, ctrl
+
+    R1 = ribbon("SM_Ribbon1",
+                [(-0.36, 0.06, 0.00), (-0.20, -0.01, 0.07), (-0.07, 0.07, 0.13), (0.04, -0.07, 0.16),
+                 (0.16, 0.00, 0.21), (0.30, 0.05, 0.25), (0.42, 0.02, 0.30)],
+                [0.008, 0.026, 0.040, 0.046, 0.038, 0.024, 0.006], [0, 90, 200, 300, 380, 470, 520], (2, 30), (40, 72))
+    R2 = ribbon("SM_Ribbon2",
+                [(-0.40, 0.10, 0.28), (-0.22, 0.04, 0.22), (-0.08, -0.08, 0.10), (0.08, -0.05, 0.05),
+                 (0.22, 0.05, 0.03), (0.40, 0.08, 0.06)],
+                [0.004, 0.018, 0.030, 0.028, 0.016, 0.004], [30, 120, 210, 260, 330, 400], (8, 36), (46, 72))
+    R3 = ribbon("SM_Ribbon3",
+                [(-0.30, 0.16, 0.10), (-0.12, 0.12, 0.18), (0.02, 0.14, 0.26), (0.18, 0.12, 0.14),
+                 (0.34, 0.14, 0.12)],
+                [0.002, 0.012, 0.018, 0.010, 0.002], [0, 140, 260, 360, 440], (12, 40), (50, 72))
+    # tendrils peeling off the sheets, and droplets flung from them
+    tcu = bpy.data.curves.new("CU_Tendrils", "CURVE")
+    tcu.dimensions = "3D"
+    tcu.bevel_depth = 1.0
+    tcu.bevel_resolution = 4
+    tcu.resolution_u = 6
+    tcu.bevel_factor_mapping_end = "SPLINE"
+    tob = bpy.data.objects.new("SM_Tendrils", tcu)
+    COL_FX.objects.link(tob)
+    tcu.materials.append(GOLD)
+    drop_me = sphere_mesh("ME_GoldDrop", 1.0, 2)
+
+    def bez(ctrl, u):
+        # Catmull-Rom through control points (close enough to the NURBS for placing debris)
+        n = len(ctrl) - 1
+        x = u * n
+        i = min(int(x), n - 1)
+        t = x - i
+        p0 = Vector(ctrl[max(i - 1, 0)]); p1 = Vector(ctrl[i]); p2 = Vector(ctrl[i + 1]); p3 = Vector(ctrl[min(i + 2, n)])
+        return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3)
+
+    k_drop = 0
+    for (ob, ctrl), (t0, t1) in ((R1, (2, 30)), (R2, (8, 36)), (R3, (12, 40))):
+        for k in range(6):
+            u = rng.uniform(0.15, 0.9)
+            base = bez(ctrl, u)
+            dirn = Vector((rng.gauss(0, 1), rng.gauss(0, 0.6), rng.gauss(0.4, 1))).normalized()
+            L = rng.uniform(0.02, 0.06)
+            s_ = tcu.splines.new("POLY")
+            s_.points.add(11)
+            wob = rng.uniform(0, 6.28)
+            for i, q in enumerate(s_.points):
+                f_ = i / 11
+                p_ = base + dirn * L * f_ + Vector((0, 0, -0.02 * f_ * f_)) + \
+                    Vector((0.003 * math.sin(wob + 7 * f_), 0, 0.003 * math.cos(wob + 5 * f_)))
+                q.co = (*p_, 1)
+                q.radius = 0.0045 * (1 - 0.75 * f_) * (1 + 0.3 * f_ * math.sin(18 * f_ + wob))
+            # droplets breaking from the tip, appearing as the sheet arrives there
+            tip = base + dirn * L
+            fa = t0 + (t1 - t0) * u
+            for j in range(rng.randint(2, 4)):
+                o = bpy.data.objects.new(f"SM_GoldDrop{k_drop:03d}", drop_me)
+                k_drop += 1
+                COL_FX.objects.link(o)
+                if not o.data.materials:
+                    o.data.materials.append(GOLD)
+                r_ = rng.uniform(0.0012, 0.0035)
+                v_ = dirn * rng.uniform(0.15, 0.35) + Vector((rng.gauss(0, 0.05), 0, rng.gauss(0, 0.05)))
+                for f in (1, int(fa), int(fa) + 1, 72):
+                    t_ = max(0.0, (f - fa) / FPS)
+                    o.location = tip + v_ * t_ + Vector((0, 0, -4.9 * t_ * t_))
+                    o.scale = (0, 0, 0) if f <= fa else (r_, r_, r_ * 1.2)
+                    o.keyframe_insert("location", frame=f)
+                    o.keyframe_insert("scale", frame=f)
+    for f, v in ((1, 0.0), (10, 0.0), (42, 1.0)):
+        tcu.bevel_factor_end = v
+        tcu.keyframe_insert("bevel_factor_end", frame=f)
+    # fine golden mist in the air
+    mist = MeshBuf()
+    for k in range(70):
+        p_ = Vector((rng.gauss(0, 0.16), rng.uniform(-0.05, 0.12), rng.uniform(0.02, 0.28)))
+        r_ = rng.uniform(0.0005, 0.0016)
+        mist.add(p_, I3, (r_, r_, r_), hi=r_ > 0.0011)
+    mo = mist.build("SM_GoldMist", GOLD)
+    for f, h in ((1, True), (14, False)):
+        mo.hide_render = h
+        mo.keyframe_insert("hide_render", frame=f)
+    # hard strip lights for crisp white highlights on the molten surfaces
+    area("LGT_GoldKey", (-0.30, -0.45, 0.40), 0.08, 22, (1.0, 0.95, 0.88), target=(0, 0, 0.13), size_y=0.6)
+    area("LGT_GoldRim", (0.35, 0.40, 0.30), 0.06, 30, (1.0, 0.85, 0.6), target=(0, 0, 0.13), size_y=0.7)
+    area("LGT_GoldTop", (0.05, 0.05, 0.60), 0.4, 10, (1, 1, 1), target=(0, 0, 0.13))
+    key_cam([(1, (0.04, -0.70, 0.15), (0, 0.01, 0.135), 50),
+             (72, (-0.03, -0.60, 0.14), (0, 0.01, 0.135), 54)])
+    cube.location = (0, 0, 0.13)
+    cube.data.influence_distance = 0.8
+
+# ============================================================ vE: five drinks in their glassware
+if SHOTV == "vE":
+    import bmesh
+    # cans step back into a row behind the glasses
+    order = ["cola", "ginger_ale", "energy", "bitter_lemon", "tonic"]
+    XS = [-0.15, -0.075, 0.0, 0.075, 0.15]
+    for c, x in zip(cans, XS):
+        c.location = (x * 1.12, 0.11 + 0.012 * abs(x) / 0.15, 0)
+        c.rotation_euler.z = math.radians(-x * 60)
+    pbs_ = bpy.data.materials["MAT_Cyc"].node_tree.nodes["Principled BSDF"]
+    pbs_.inputs["Roughness"].default_value = 0.35
+    pbs_.inputs["Specular IOR Level"].default_value = 0.15
+
+    def glass_profile(kind):
+        """outer radius ro(z), wall, base height, total height, optional stem/foot -> (r, z) lathe profile + inner fn"""
+        if kind == "nonic":      # pint with a bulge near the lip
+            H, base, wall = 0.120, 0.010, 0.0028
+            ro = lambda z: 0.030 + 0.0045 * z / H + 0.0035 * math.exp(-((z - 0.098) / 0.010) ** 2)
+        elif kind == "weizen":   # tall, narrow waist, flared upper bowl
+            H, base, wall = 0.160, 0.012, 0.0024
+            ro = lambda z: 0.024 + 0.006 * math.sin(math.pi * min(z / H, 1) * 0.9) ** 2 - 0.004 * math.exp(-((z - 0.04) / 0.02) ** 2) + 0.004 * z / H
+        elif kind == "tulip":    # stemmed tulip: foot + stem + bowl
+            H, base, wall = 0.150, 0.062, 0.0022
+            def ro(z):
+                if z < 0.005:
+                    return 0.032 - 0.004 * z / 0.005
+                if z < 0.050:
+                    return 0.0055 + 0.002 * math.exp(-((z - 0.010) / 0.006) ** 2)
+                u = (z - 0.050) / (H - 0.050)
+                return 0.010 + 0.026 * math.sin(math.pi * min(u * 1.05, 1) * 0.62) - 0.004 * u ** 3
+        elif kind == "highball": # tall straight glass, heavy foot
+            H, base, wall = 0.145, 0.018, 0.0026
+            ro = lambda z: 0.027 + 0.002 * z / H
+        else:                    # "tumbler": slightly tapered, thick base
+            H, base, wall = 0.105, 0.014, 0.0028
+            ro = lambda z: 0.031 + 0.004 * z / H
+        zs = [H * i / 60 for i in range(61)]
+        outer = [(0.0, 0.0)] + [(ro(z), z) for z in zs]
+        lip = [(ro(H) - wall * 0.5, H + 0.0006)]
+        ri = lambda z: ro(z) - wall
+        inner = [(ri(z), z) for z in reversed(zs) if z >= base + 0.003] + \
+                [(ri(base + 0.003) - 0.004, base + 0.0004), (0.0, base)]
+        return outer + lip + inner, ri, base, H
+
+    GLASS = glass_mat("MAT_Glass")
+    LIQ = {
+        "cola": liquid_mat("MAT_Cola", (0.45, 0.17, 0.06), (0.20, 0.06, 0.015), (0.05, 0.012, 0.0), emit=0.18, sss=0.5),
+        "ginger_ale": liquid_mat("MAT_GingerAle", (0.95, 0.62, 0.18), (0.78, 0.36, 0.05), (0.30, 0.10, 0.0), emit=0.30),
+        "energy": liquid_mat("MAT_EnergyDrink", (1.0, 0.58, 0.08), (0.80, 0.30, 0.01), (0.22, 0.05, 0.0), emit=0.32),
+        "bitter_lemon": liquid_mat("MAT_BitterLemon", (0.98, 0.90, 0.48), (0.90, 0.76, 0.26), (0.62, 0.46, 0.08), emit=0.26, sss=1.0),
+        "tonic": liquid_mat("MAT_Tonic", (0.80, 0.94, 0.94), (0.58, 0.80, 0.82), (0.25, 0.45, 0.50), emit=0.12, sss=0.4),
+    }
+    KIND = {"cola": "nonic", "ginger_ale": "weizen", "energy": "tulip", "bitter_lemon": "highball", "tonic": "tumbler"}
+    FILL = {"cola": 0.80, "ginger_ale": 0.78, "energy": 0.72, "bitter_lemon": 0.80, "tonic": 0.74}
+    HEAD = {"cola": 0.006, "ginger_ale": 0.010, "energy": 0.014, "bitter_lemon": 0.004, "tonic": 0.003}
+    foam_m = flat_mat("MAT_Head", (1.0, 0.95, 0.86), rough=0.45)
+    _fn = foam_m.node_tree
+    _nz = _fn.nodes.new("ShaderNodeTexVoronoi")
+    _nz.inputs["Scale"].default_value = 900.0
+    _bp = _fn.nodes.new("ShaderNodeBump")
+    _bp.inputs["Strength"].default_value = 0.5
+    _fn.links.new(_nz.outputs["Distance"], _bp.inputs["Height"])
+    _fn.links.new(_bp.outputs["Normal"], _fn.nodes["Principled BSDF"].inputs["Normal"])
+    foam_m.node_tree.nodes["Principled BSDF"].inputs["Subsurface Weight"].default_value = 0.7
+    foam_m.node_tree.nodes["Principled BSDF"].inputs["Subsurface Scale"].default_value = 0.003
+    bub_mat = flat_mat("MAT_Bubble", (1.0, 0.96, 0.85), rough=0.02, emit=((1.0, 0.9, 0.65), 0.5))
+    bub = sphere_mesh("ME_Bubble", 1.0, 1)
+    GY = [-0.005, -0.012, -0.045, -0.012, -0.005]      # hero glass forward
+    GS = 0.72                                          # glasses scaled to sit below the can tops
+    for fl, x, gy in zip(order, XS, GY):
+        prof, ri0, base0, H0 = glass_profile(KIND[fl])
+        prof = [(r * GS, z * GS) for r, z in prof]
+        ri = (lambda f0: (lambda z: f0(z / GS) * GS))(ri0)
+        base, H = base0 * GS, H0 * GS
+        lathe(f"SM_Glass_{fl}", prof, x, gy, mat=GLASS)
+        top = base + (H - base) * FILL[fl]
+        zs = [base + 0.0004 + (top - base) * i / 40 for i in range(41)]
+        lp = [(0.0, base + 0.0004)] + [(ri(z) - 0.0004, z) for z in zs] + [(0.0, top)]
+        lathe(f"SM_Drink_{fl}", lp, x, gy, N=96, mat=LIQ[fl])
+        # head of foam: a smooth creamy dome sitting on the drink, with a fizz of fine bubbles at its rim
+        rtop = ri(top) - 0.0004
+        hh = HEAD[fl] * GS
+        hp = [(0.0, top - 0.0005)] + [(rtop * math.cos(t * math.pi / 2) ** 0.35 if t < 1 else 0.0,
+                                       top + hh * math.sin(t * math.pi / 2) ** 0.6) for t in [i / 16 for i in range(17)]]
+        ho = lathe(f"SM_Head_{fl}", [(rtop, top - 0.0005)] + hp[1:], x, gy, N=96, mat=foam_m)
+        # rising bubble streams
+        for k in range(40):
+            o = bpy.data.objects.new(f"SM_Bub_{fl}{k:02d}", bub)
+            COL_FX.objects.link(o)
+            if not o.data.materials:
+                o.data.materials.append(bub_mat)
+            zb = base + 0.002
+            a_ = rng.uniform(0, 2 * math.pi)
+            rr = math.sqrt(rng.random()) * (ri(zb + 0.01) - 0.003)
+            sp_ = rng.uniform(0.03, 0.06)
+            ph = rng.random()
+            r_ = rng.uniform(0.0003, 0.0007)
+            o.scale = (r_, r_, r_)
+            span = top - zb - 0.002
+            for f in range(1, LEN + 1, 3):
+                z = zb + ((ph * span + sp_ * f / FPS) % span)
+                o.location = (x + rr * math.cos(a_), gy + rr * math.sin(a_), z)
+                o.keyframe_insert("location", frame=f)
+        # condensation on each chilled glass, above the stem for the tulip
+        gd = bpy.data.meshes.new(f"SM_GlassDrops_{fl}")
+        bm = bmesh.new()
+        zlo = 0.052 if KIND[fl] == "tulip" else 0.004
+        for k in range(500):
+            a_ = rng.uniform(0, 2 * math.pi)
+            z = rng.uniform(zlo, H - 0.006)
+            r_ = rng.uniform(0.00012, 0.0004) if rng.random() < 0.82 else rng.uniform(0.0005, 0.001)
+            prof_r = ri(z) + (0.0028 if KIND[fl] != "tulip" else 0.0022)
+            nrm = Vector((math.cos(a_), math.sin(a_), 0))
+            res = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+            for v in res["verts"]:
+                d = v.co.copy()
+                v.co = Vector((x, gy, z)) + nrm * (prof_r + r_ * 0.2) + nrm * d.dot(nrm) * r_ * 0.45 + \
+                    (d - nrm * d.dot(nrm)) * r_ * Vector((1, 1, 1.25))
+        for f_ in bm.faces:
+            f_.smooth = True
+        bm.to_mesh(gd)
+        bm.free()
+        gdo = bpy.data.objects.new(f"SM_GlassDrops_{fl}", gd)
+        COL_FX.objects.link(gdo)
+        gd.materials.append(MAT_DROP)
+    for n in ("SM_Softbox_StripL", "SM_Softbox_StripR", "SM_Softbox_Front"):
+        if n in bpy.data.objects:
+            bpy.data.objects[n].hide_render = True
+    GLASS.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.3
+    key_cam([(1, (-0.10, -0.66, 0.16), (0, 0.03, 0.070), 56),
+             (72, (0.06, -0.56, 0.18), (0, 0.02, 0.072), 60)])
+    cube.location = (0, 0, 0.08)
+    cube.data.influence_distance = 0.6
 
 for ob in bpy.data.objects:
     if ob.animation_data and ob.animation_data.action:

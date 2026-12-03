@@ -1,7 +1,7 @@
 """Original soundtrack + SFX for the Red Bull spec video (all synthesised in numpy).
 
-Timeline (24 fps): A hero open 0-4 s (tab crack 1.875 s), B pour 4-8 s, C finale 8-13 s
-(crown launch 8.8 s, peak 9.6 s, end card 11.6 s).
+Timeline (24 fps): A hero open 0-4 s (tab crack 1.875 s), B pour 4-8 s, D golden splash 8-11 s,
+E five drinks 11-14 s, C finale 14-19 s (crown launch 14.83 s, peak 15.6 s, end card 17.6 s).
 python3 src/audio_rb.py  ->  build/audio_rb.wav  (48 kHz stereo, ~-14 LUFS, true peak < -1 dBTP)
 """
 import os
@@ -10,13 +10,13 @@ import numpy as np
 import soundfile as sf
 
 SR = 48000
-DUR = 13.0
+DUR = 19.0
 N = int(SR * DUR)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rng = np.random.default_rng(3)
 BPM = 120.0
 BEAT = 60.0 / BPM
-T_CRACK, T_B, T_C, T_LAUNCH, T_PEAK, T_END = 1.875, 4.0, 8.0, 8.8, 9.6, 11.6
+T_CRACK, T_B, T_D, T_E, T_C, T_LAUNCH, T_PEAK, T_END = 1.875, 4.0, 8.0, 11.0, 14.0, 14.83, 15.6, 17.6
 
 
 def t_axis(d):
@@ -109,7 +109,7 @@ BASS = [40, 36, 43, 38]
 def music():
     mus = np.zeros((N, 2))
     # intro 0 - crack: filtered pad + rising noise
-    for bar in range(7):
+    for bar in range(10):
         t0 = bar * 2.0
         ch = CHORDS[bar % 4]
         pad = sum(saw(note(m), 2.05) for m in ch) / 4
@@ -160,10 +160,10 @@ def music():
     ch = CHORDS[0]
     tail = sum(saw(note(m + 12), 2.0) for m in ch) / 4
     tail = onepole_lp(tail, 2400) * np.exp(-t_axis(2.0) / 0.9)
-    place(mus, tail, 11.0 + 0.6, 0.22)
+    place(mus, tail, T_END, 0.22)
     # fade out
     fo = np.ones(N)
-    i0 = int(12.2 * SR)
+    i0 = int(18.2 * SR)
     fo[i0:] = np.linspace(1, 0, N - i0) ** 1.5
     return mus * fo[:, None]
 
@@ -217,6 +217,31 @@ def sfx():
         d = np.sin(2 * np.pi * (f * (1 + 2 * td)) * td) * np.exp(-td / 0.012)
         drops[i:i + len(d)] += d[: len(drops) - i] * rng.uniform(0.2, 1)
     place(fx, drops, T_PEAK, 0.12, 0.0)
+    # golden splash: big liquid swooshes as the sheets sweep through, a glossy slosh, droplet ticks
+    for t0, g, pan in ((T_D - 0.35, 0.55, -0.5), (T_D + 0.35, 0.45, 0.5), (T_D + 0.8, 0.35, 0.0)):
+        t = t_axis(1.4)
+        n = rng.normal(0, 1, len(t))
+        sw = svf_bp(n, 180 + 2200 * np.sin(np.pi * np.minimum(t / 1.4, 1)) ** 2, 1.8)
+        sw *= np.sin(np.pi * np.minimum(t / 1.4, 1)) ** 1.5
+        place(fx, sw, t0, g, pan)
+    t = t_axis(1.2)
+    slosh = svf_bp(rng.normal(0, 1, len(t)), 420 + 140 * np.sin(2 * np.pi * 5 * t), 4) * np.exp(-t / 0.5)
+    place(fx, slosh, T_D + 0.5, 0.5)
+    for k in range(18):
+        td = t_axis(0.06)
+        f = rng.uniform(1200, 3000)
+        d = np.sin(2 * np.pi * f * (1 + 2 * td) * td) * np.exp(-td / 0.012)
+        place(fx, d, T_D + rng.uniform(0.6, 2.8), 0.09, rng.uniform(-0.8, 0.8))
+    # five drinks: soft glass "tink" per glass left to right, a bed of fizz
+    for k, f in enumerate((2350, 2640, 2960, 3330, 3720)):
+        t = t_axis(0.6)
+        c = (np.sin(2 * np.pi * f * t) + 0.4 * np.sin(2 * np.pi * f * 2.71 * t)) * np.exp(-t / 0.18)
+        place(fx, c, T_E + 0.25 + k * 0.32, 0.10, -0.7 + 0.35 * k)
+    t = t_axis(3.0)
+    n = rng.normal(0, 1, len(t))
+    n = n - onepole_lp(n, 5000)
+    crackle = (rng.random(len(t)) < 0.006) * rng.normal(0, 3, len(t))
+    place(fx, (n * 0.35 + svf_bp(crackle, 7000, 2)) * np.minimum(1, t / 0.2) * np.minimum(1, (3 - t) / 0.3), T_E, 0.12)
     return fx
 
 
