@@ -14,6 +14,8 @@ from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 SHOT = argv[0]
+LINEUP = SHOT in ("lineup", "splash")
+SPLASH = SHOT == "splash"
 OUT = argv[1]
 SAMPLES = int(argv[2]) if len(argv) > 2 else 256
 PCT = int(argv[3]) if len(argv) > 3 else 100
@@ -83,7 +85,7 @@ def mat_label(flavor):
 
     def tex(name, non_color):
         t = nt.nodes.new("ShaderNodeTexImage")
-        t.image = bpy.data.images.load(os.path.join(LAB, flavor, name.replace(".png", "_2k.png") if SHOT == "lineup" else name))
+        t.image = bpy.data.images.load(os.path.join(LAB, flavor, name.replace(".png", "_2k.png") if LINEUP else name))
         if non_color:
             t.image.colorspace_settings.name = "Non-Color"
         t.interpolation = "Cubic"
@@ -96,6 +98,20 @@ def mat_label(flavor):
     # clear over-varnish: a glossy coat on top of ink and metal
     b.inputs["Coat Weight"].default_value = 0.6
     b.inputs["Coat Roughness"].default_value = 0.06
+    if SPLASH:
+        # chilled: a patchy micro-condensation haze in the clear coat
+        nz = nt.nodes.new("ShaderNodeTexNoise")
+        nz.inputs["Scale"].default_value = 900.0
+        nz.inputs["Detail"].default_value = 6.0
+        nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.inputs["From Min"].default_value = 0.35
+        mr.inputs["From Max"].default_value = 0.75
+        mr.inputs["To Min"].default_value = 0.05
+        mr.inputs["To Max"].default_value = 0.32
+        nt.links.new(nz.outputs["Fac"], mr.inputs["Value"])
+        nt.links.new(mr.outputs["Result"], b.inputs["Coat Roughness"])
+        b.inputs["Coat Weight"].default_value = 1.0
     b.inputs["Anisotropic"].default_value = 0.35
     # anisotropy follows the circumference: tangent around Z
     tg = nt.nodes.new("ShaderNodeTangent")
@@ -252,7 +268,7 @@ def make_can(flavor, x, y, rot_deg):
     return c
 
 
-if SHOT == "lineup":
+if LINEUP:
     # hero flavour pulled forward, the rest on a shallow arc, angled inward (+z turns the front to +X)
     xs = [-0.134, -0.068, 0.0, 0.068, 0.134]
     ys = [0.018, 0.004, -0.034, 0.004, 0.018]
@@ -342,7 +358,7 @@ def area(name, loc, size, energy, color, target=(0, 0, 0.065), shape="RECTANGLE"
     return ob
 
 
-S = 1.6 if SHOT == "lineup" else 1.0
+S = 1.6 if LINEUP else 1.0
 # narrow strips -> long crisp highlights on the cylinder, dark gaps between them show the metal
 area("LGT_Key", (-0.52 * S, -0.20 * S, 0.12), 0.06, 14 * S, (1.0, 0.96, 0.92), size_y=0.7)
 area("LGT_StripL", (-0.26 * S, 0.16, 0.10), 0.03, 9 * S, (0.75, 0.85, 1.0), size_y=0.6)
@@ -352,17 +368,20 @@ area("LGT_Front", (0.50 * S, -0.30 * S, 0.10), 0.12, 6 * S, (0.9, 0.93, 1.0), si
 # soft glow on the back wall behind the product, for separation
 area("LGT_Wall", (0.0, 0.05, 0.03), 0.25, 3.0 * S, (0.30, 0.45, 1.0), target=(0, 0.45, 0.25))
 
+if SPLASH:
+    exec(open(os.path.join(ROOT, "src", "splash_fx.py")).read(), globals())
+
 # ---------------------------------------------------------------- camera
 cd = bpy.data.cameras.new("CAM_Main")
 cam = bpy.data.objects.new("CAM_Main", cd)
 COL_STUDIO.objects.link(cam)
 sc.camera = cam
 cd.sensor_width = 36
-if SHOT == "lineup":
+if LINEUP:
     cd.lens = 70
-    cam.location = (0.0, -0.78, 0.13)
-    tgt = (0, 0, 0.060)
-    rx, ry = 2400, 1350
+    cam.location = (0.0, -0.78, 0.13) if not SPLASH else (0.0, -0.80, 0.115)
+    tgt = (0, 0, 0.060) if not SPLASH else (0, 0.02, 0.075)
+    rx, ry = (2400, 1350) if not SPLASH else (3840, 2160)
 elif SHOT == "hero":
     cd.lens = 100
     cam.location = (0.10, -0.50, 0.12)
@@ -384,7 +403,7 @@ sc.render.engine = "BLENDER_EEVEE"
 ee = sc.eevee
 ee.taa_render_samples = SAMPLES
 ee.use_ssr = True                 # screen-space reflections: floor + can-to-can
-ee.use_ssr_refraction = False
+ee.use_ssr_refraction = SPLASH
 ee.use_ssr_halfres = False        # full-resolution traces: smooth, not blocky
 ee.ssr_quality = 1.0
 ee.ssr_max_roughness = 0.6
@@ -410,7 +429,7 @@ ee.gi_filter_quality = 3.0
 # reflection cubemap around the products + irradiance volume, baked before render
 cube = bpy.data.objects.new("LP_Cubemap", bpy.data.lightprobes.new("LP_Cubemap", "CUBE"))
 cube.location = (0, 0, 0.07)
-cube.data.influence_distance = 0.6 if SHOT == "lineup" else 0.35
+cube.data.influence_distance = 0.6 if LINEUP else 0.35
 cube.data.clip_start = 0.035
 grid = bpy.data.objects.new("LP_Grid", bpy.data.lightprobes.new("LP_Grid", "GRID"))
 grid.location = (0, 0, 0.09)
