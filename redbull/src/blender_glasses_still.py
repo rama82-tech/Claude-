@@ -100,6 +100,7 @@ _gb.inputs["Specular IOR Level"].default_value = 0.8
 GLASS_BASE.use_screen_refraction = True          # EEVEE Legacy: screen-space refraction ("raytraced transmission")
 GLASS_BASE.refraction_depth = 0.013               # thickness = the glass base (12-14 mm)
 GLASS_BASE.shadow_method = "NONE"
+SPLASH_CLEAR = shell_mat("MAT_SplashClear", spec=1.0, rim=0.6, alpha_max=1.0, blend=0.30, ior=1.333, rough=0.01)
 GLASS = shell_mat("MAT_PintGlass", spec=0.9, rim=0.10, alpha_max=0.85, blend=0.12)
 DROPM = shell_mat("MAT_GlassDrop", spec=1.0, rim=0.25, alpha_max=1.0, blend=0.35, ior=1.333, rough=0.01)
 
@@ -149,6 +150,16 @@ for scale, strength, feat in ((250.0, 0.07, "DISTANCE_TO_EDGE"), (700.0, 0.05, "
         ft.links.new(_prev.outputs["Normal"], bump.inputs["Normal"])
     _prev = bump
 ft.links.new(_prev.outputs["Normal"], fp.inputs["Normal"])
+_fv = ft.nodes.new("ShaderNodeTexVoronoi")
+_fv.feature = "DISTANCE_TO_EDGE"
+_fv.inputs["Scale"].default_value = 250.0
+ft.links.new(ftc.outputs["Object"], _fv.inputs["Vector"])
+_fr = ft.nodes.new("ShaderNodeValToRGB")
+_fr.color_ramp.elements[0].color = (0.50, 0.44, 0.34, 1)     # cell walls: shadowed cream
+_fr.color_ramp.elements[1].position = 0.12
+_fr.color_ramp.elements[1].color = (0.82, 0.78, 0.70, 1)     # bubble faces: off-white
+ft.links.new(_fv.outputs["Distance"], _fr.inputs["Fac"])
+ft.links.new(_fr.outputs["Color"], fp.inputs["Base Color"])
 
 
 # ---------------------------------------------------------------- geometry helpers
@@ -214,9 +225,11 @@ def foam_head(name, cx, cy, ri, z0, z_rim, dome, over, seed):
             a = 2 * math.pi * j / NA
             d = Vector((math.cos(a), math.sin(a), 0))
             p = Vector((cx, cy, 0)) + d * r + Vector((0, 0, z))
+            lump = mnoise.fractal(Vector((p.x, p.y, p.z)) * 230 + Vector((seed, 0, 0)), 0.6, 2.0, 4)
             if z > z_rim - 0.001:                    # lumpy, aerated surface on the visible crown
-                lump = mnoise.fractal(Vector((p.x, p.y, p.z)) * 230 + Vector((seed, 0, 0)), 0.6, 2.0, 4)
                 p += (d * 0.6 + Vector((0, 0, 1))) * (0.0011 * lump)
+            else:                                    # side wall: cells pressed against the glass, pushed inward only
+                p -= d * (0.00045 * (0.5 + 0.5 * math.tanh(lump * 2.0)))
             row.append(bm.verts.new(p))
         verts.append(row)
     centre = bm.verts.new((cx, cy, z_rim + dome))
@@ -258,8 +271,8 @@ for gi_, (gx, gy, hero) in enumerate(GLASSES):
     for item in mod.node_group.interface.items_tree:
         if getattr(item, "in_out", "") != "INPUT":
             continue
-        val = {"Density (bubbles/m³)": 6.0e7, "Small-Bubble Bias": 1.8, "Seed": 31 + gi_ * 7,
-               "Clump Amount": 0.25, "Min Radius": 0.0004, "Max Radius": 0.0020, "Clump Scale": 60.0, "Wall Clearance": 0.0025}.get(item.name)
+        val = {"Density (bubbles/m³)": 1.6e7, "Small-Bubble Bias": 3.0, "Seed": 31 + gi_ * 7,
+               "Clump Amount": 0.45, "Min Radius": 0.0004, "Max Radius": 0.0020, "Clump Scale": 60.0, "Wall Clearance": 0.0025}.get(item.name)
         if val is not None:
             mod[item.identifier] = val
     foam_head(f"SM_Head{gi_}", gx, gy, ri, top - 0.002, H, dome=(0.011 if hero else 0.006),
@@ -285,7 +298,7 @@ if bmat:
     for n_ in list(nt.nodes):
         nt.nodes.remove(n_)
     pb_ = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    pb_.inputs["Base Color"].default_value = (1.0, 0.80, 0.42, 1)    # lit bubble core, brighter than the beer
+    pb_.inputs["Base Color"].default_value = (0.92, 0.56, 0.14, 1)   # clear core: just lighter than the beer
     pb_.inputs["Roughness"].default_value = 0.0
     pb_.inputs["IOR"].default_value = 1.33
     pb_.inputs["Specular IOR Level"].default_value = 1.0
@@ -299,7 +312,7 @@ if bmat:
     nt.links.new(lw_.outputs["Fresnel"], rim.inputs[0])
     sc_ = nt.nodes.new("ShaderNodeMath")
     sc_.operation = "MULTIPLY"
-    sc_.inputs[1].default_value = 3.5
+    sc_.inputs[1].default_value = 2.0
     nt.links.new(rim.outputs[0], sc_.inputs[0])
     pb_.inputs["Emission Color"].default_value = (1.0, 0.95, 0.82, 1)
     nt.links.new(sc_.outputs[0], pb_.inputs["Emission Strength"])
@@ -320,6 +333,18 @@ pbs = bpy.data.materials["MAT_Cyc"].node_tree.nodes["Principled BSDF"]
 pbs.inputs["Base Color"].default_value = (0.0103, 0.0103, 0.0103, 1)     # #1A1A1A charcoal
 pbs.inputs["Roughness"].default_value = 0.20
 pbs.inputs["Specular IOR Level"].default_value = 0.22
+_cn = bpy.data.materials["MAT_Cyc"].node_tree
+_geo = _cn.nodes.new("ShaderNodeNewGeometry")
+_sy = _cn.nodes.new("ShaderNodeSeparateXYZ")
+_cn.links.new(_geo.outputs["Position"], _sy.inputs["Vector"])
+for _sock, lo, hi in (("Roughness", 0.55, 0.20), ("Specular IOR Level", 0.05, 0.22)):
+    _mr = _cn.nodes.new("ShaderNodeMapRange")
+    _mr.inputs["From Min"].default_value = -0.45                # foreground
+    _mr.inputs["From Max"].default_value = -0.16                # the wet zone around the lineup
+    _mr.inputs["To Min"].default_value = lo
+    _mr.inputs["To Max"].default_value = hi
+    _cn.links.new(_sy.outputs["Y"], _mr.inputs["Value"])
+    _cn.links.new(_mr.outputs["Result"], pbs.inputs[_sock])
 pud = MeshBuf()
 for k in range(320):
     x = rng.uniform(-0.45, 0.45)
@@ -385,7 +410,7 @@ def fuse_splash(name, voxel=0.0007, radius_scale=1.8):
     sm = N_.new("GeometryNodeSetShadeSmooth")
     L_.new(v2m.outputs[0], sm.inputs["Geometry"])
     sm_ = N_.new("GeometryNodeSetMaterial")
-    sm_.inputs["Material"].default_value = MAT_SPLASH
+    sm_.inputs["Material"].default_value = SPLASH_CLEAR
     L_.new(sm.outputs[0], sm_.inputs["Geometry"])
     L_.new(sm_.outputs[0], gout.inputs[0])
     ob.modifiers.new("FuseLiquid", "NODES").node_group = ng_
@@ -426,7 +451,7 @@ for k in range(140):
     p = Vector((rng.gauss(0, 0.035), rng.uniform(-0.06, 0.0), rng.uniform(0.18, 0.24)))
     rr = rng.uniform(0.0003, 0.0007)
     beads.add(p, I3, (rr, rr, rr))
-beads.build("SM_SprayF", MAT_SPLASH)
+beads.build("SM_SprayF", SPLASH_CLEAR)
 fuse_splash("SM_SplashF")
 print("splash points", len(SPL_P))
 
