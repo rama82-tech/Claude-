@@ -100,7 +100,10 @@ _gb.inputs["Specular IOR Level"].default_value = 0.8
 GLASS_BASE.use_screen_refraction = True          # EEVEE Legacy: screen-space refraction ("raytraced transmission")
 GLASS_BASE.refraction_depth = 0.013               # thickness = the glass base (12-14 mm)
 GLASS_BASE.shadow_method = "NONE"
-SPLASH_CLEAR = shell_mat("MAT_SplashClear", spec=1.0, rim=1.3, alpha_max=1.0, blend=0.22, ior=1.333, rough=0.01)
+SPLASH_CLEAR = shell_mat("MAT_SplashClear", spec=1.0, rim=0.7, alpha_max=1.0, blend=0.30, ior=1.333, rough=0.01)
+_sc = SPLASH_CLEAR.node_tree
+[n for n in _sc.nodes if n.type == "MAP_RANGE"][0].inputs["To Min"].default_value = 0.22   # body, not just edges
+_sc.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.05, 0.06, 0.07, 1)
 GLASS = shell_mat("MAT_PintGlass", spec=0.9, rim=0.10, alpha_max=0.85, blend=0.12)
 DROPM = shell_mat("MAT_GlassDrop", spec=1.0, rim=0.25, alpha_max=1.0, blend=0.35, ior=1.333, rough=0.01)
 
@@ -155,9 +158,9 @@ _fv.feature = "DISTANCE_TO_EDGE"
 _fv.inputs["Scale"].default_value = 250.0
 ft.links.new(ftc.outputs["Object"], _fv.inputs["Vector"])
 _fr = ft.nodes.new("ShaderNodeValToRGB")
-_fr.color_ramp.elements[0].color = (0.50, 0.44, 0.34, 1)     # cell walls: shadowed cream
-_fr.color_ramp.elements[1].position = 0.12
-_fr.color_ramp.elements[1].color = (0.82, 0.78, 0.70, 1)     # bubble faces: off-white
+_fr.color_ramp.elements[0].color = (0.72, 0.68, 0.60, 1)     # cell walls: barely shadowed cream
+_fr.color_ramp.elements[1].position = 0.45
+_fr.color_ramp.elements[1].color = (0.84, 0.80, 0.72, 1)     # bubble faces: off-white
 ft.links.new(_fv.outputs["Distance"], _fr.inputs["Fac"])
 ft.links.new(_fr.outputs["Color"], fp.inputs["Base Color"])
 
@@ -271,7 +274,7 @@ for gi_, (gx, gy, hero) in enumerate(GLASSES):
     for item in mod.node_group.interface.items_tree:
         if getattr(item, "in_out", "") != "INPUT":
             continue
-        val = {"Density (bubbles/m³)": 1.6e7, "Small-Bubble Bias": 3.0, "Seed": 31 + gi_ * 7,
+        val = {"Density (bubbles/m³)": 1.6e7, "Small-Bubble Bias": 4.0, "Seed": 31 + gi_ * 7,
                "Clump Amount": 0.45, "Min Radius": 0.0004, "Max Radius": 0.0020, "Clump Scale": 60.0, "Wall Clearance": 0.0025}.get(item.name)
         if val is not None:
             mod[item.identifier] = val
@@ -298,7 +301,7 @@ if bmat:
     for n_ in list(nt.nodes):
         nt.nodes.remove(n_)
     pb_ = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    pb_.inputs["Base Color"].default_value = (0.92, 0.56, 0.14, 1)   # clear core: just lighter than the beer
+    pb_.inputs["Base Color"].default_value = (0.50, 0.22, 0.03, 1)   # core: the beer seen through the bubble
     pb_.inputs["Roughness"].default_value = 0.0
     pb_.inputs["IOR"].default_value = 1.33
     pb_.inputs["Specular IOR Level"].default_value = 1.0
@@ -312,7 +315,7 @@ if bmat:
     nt.links.new(lw_.outputs["Fresnel"], rim.inputs[0])
     sc_ = nt.nodes.new("ShaderNodeMath")
     sc_.operation = "MULTIPLY"
-    sc_.inputs[1].default_value = 2.0
+    sc_.inputs[1].default_value = 1.6
     nt.links.new(rim.outputs[0], sc_.inputs[0])
     pb_.inputs["Emission Color"].default_value = (1.0, 0.95, 0.82, 1)
     nt.links.new(sc_.outputs[0], pb_.inputs["Emission Strength"])
@@ -337,7 +340,7 @@ _cn = bpy.data.materials["MAT_Cyc"].node_tree
 _geo = _cn.nodes.new("ShaderNodeNewGeometry")
 _sy = _cn.nodes.new("ShaderNodeSeparateXYZ")
 _cn.links.new(_geo.outputs["Position"], _sy.inputs["Vector"])
-for _sock, lo, hi in (("Roughness", 0.55, 0.20), ("Specular IOR Level", 0.05, 0.22)):
+for _sock, lo, hi in (("Roughness", 0.55, 0.20), ("Specular IOR Level", 0.0, 0.22)):
     _mr = _cn.nodes.new("ShaderNodeMapRange")
     _mr.inputs["From Min"].default_value = -0.45                # foreground
     _mr.inputs["From Max"].default_value = -0.16                # the wet zone around the lineup
@@ -382,11 +385,11 @@ def tendril(base, vel, r0, t1, n=150):
         SPL_R.append(r0 * rng.uniform(0.18, 0.36))
 
 
-def fuse_splash(name, voxel=0.0007, radius_scale=1.8):
+def fuse_splash(name, lo=0, hi=None, mat=None, voxel=0.0007, radius_scale=1.8):
     me = bpy.data.meshes.new(name)
-    me.from_pydata([tuple(p) for p in SPL_P], [], [])
+    me.from_pydata([tuple(p) for p in SPL_P[lo:hi]], [], [])
     att = me.attributes.new("radius", "FLOAT", "POINT")
-    att.data.foreach_set("value", [r * radius_scale for r in SPL_R])   # fatter droplets fuse into ribbons
+    att.data.foreach_set("value", [r * radius_scale for r in SPL_R[lo:hi]])   # fatter droplets fuse into ribbons
     ob = bpy.data.objects.new(name, me)
     COL_FX.objects.link(ob)
     ng_ = bpy.data.node_groups.new("GN_FuseLiquid", "GeometryNodeTree")
@@ -410,7 +413,7 @@ def fuse_splash(name, voxel=0.0007, radius_scale=1.8):
     sm = N_.new("GeometryNodeSetShadeSmooth")
     L_.new(v2m.outputs[0], sm.inputs["Geometry"])
     sm_ = N_.new("GeometryNodeSetMaterial")
-    sm_.inputs["Material"].default_value = SPLASH_CLEAR
+    sm_.inputs["Material"].default_value = mat or SPLASH_CLEAR
     L_.new(sm.outputs[0], sm_.inputs["Geometry"])
     L_.new(sm_.outputs[0], gout.inputs[0])
     ob.modifiers.new("FuseLiquid", "NODES").node_group = ng_
@@ -429,6 +432,7 @@ for side in (-1, 1):
         vel = Vector((side * (0.30 + 0.45 * u + rng.uniform(-0.03, 0.03)), -0.06 + rng.uniform(-0.02, 0.02),
                       (1.25 + 0.30 * math.sin(u * 7.0)) * (1 - 0.35 * u) + rng.uniform(-0.04, 0.04)))
         tendril(base, vel, rng.uniform(0.005, 0.010), rng.uniform(0.11, 0.17))
+N_SIDE = len(SPL_P)          # side sheets end here; crowns follow
 # crowns erupting behind the lineup between the glasses
 for cx in (-0.20, 0.20):
     for k in range(26):
@@ -451,8 +455,11 @@ for k in range(140):
     p = Vector((rng.gauss(0, 0.035), rng.uniform(-0.06, 0.0), rng.uniform(0.18, 0.24)))
     rr = rng.uniform(0.0003, 0.0007)
     beads.add(p, I3, (rr, rr, rr))
-beads.build("SM_SprayF", SPLASH_CLEAR)
-fuse_splash("SM_SplashF")
+beads.build("SM_SprayF", MAT_SPLASH)
+# crowns sit mid-frame: real screen-space refraction reads as glassy water there.
+# side sheets run off the frame edge, where refraction has no pixels: clear-water shell for them.
+fuse_splash("SM_SplashSides", 0, N_SIDE, SPLASH_CLEAR)
+fuse_splash("SM_SplashCrowns", N_SIDE, None, MAT_SPLASH)
 print("splash points", len(SPL_P))
 
 # ---------------------------------------------------------------- studio: dark charcoal wall, visible softboxes
