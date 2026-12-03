@@ -14,8 +14,8 @@ from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 SHOT = argv[0]
-LINEUP = SHOT in ("lineup", "splash", "vC", "vE")
-SPLASH = SHOT in ("splash", "vA", "vB", "vC", "vD", "vE")   # chilled look + water FX
+LINEUP = SHOT in ("lineup", "splash", "vC", "vE", "vF")
+SPLASH = SHOT in ("splash", "vA", "vB", "vC", "vD", "vE", "vF")   # chilled look + water FX
 FX_SPLASH = SHOT in ("splash", "vC")
 POOL = SHOT in ("splash", "vA", "vC")
 NORENDER = "--norender" in sys.argv

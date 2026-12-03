@@ -307,6 +307,8 @@ def setup_camera():
     sc.camera = cam
 
 
+if globals().get("GLASS_STUDIO_LIB"):        # imported as a library by another scene script
+    raise SystemExit("__lib__")
 setup_eevee()
 setup_world()
 setup_lights()

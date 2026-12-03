@@ -80,6 +80,9 @@ def build_tree():
     new_input(ng, "Voxel Size", "NodeSocketFloat", 0.001, 0.0002, 0.02, "DISTANCE")
     new_input(ng, "Rise Speed (m/s)", "NodeSocketFloat", 0.04, 0.0, 1.0)
     new_input(ng, "Wobble", "NodeSocketFloat", 0.0006, 0.0, 0.01, "DISTANCE")
+    new_input(ng, "Wall Clearance", "NodeSocketFloat", 0.0025, 0.0, 0.02, "DISTANCE")
+    new_input(ng, "Clump Scale", "NodeSocketFloat", 45.0, 0.0, 1000.0)
+    new_input(ng, "Clump Amount", "NodeSocketFloat", 0.55, 0.0, 1.0, "FACTOR")
     new_input(ng, "Keep Liquid", "NodeSocketBool", True)
     new_input(ng, "Material", "NodeSocketMaterial")
     ng.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
@@ -118,6 +121,45 @@ def build_tree():
     L.new(gi.outputs["Density (bubbles/m³)"], dist.inputs["Density"])
     L.new(gi.outputs["Seed"], dist.inputs["Seed"])
 
+    # sub-voxel jitter: no point can sit on the volume grid's lattice
+    jit = node("FunctionNodeRandomValue", (-920, 420), data_type="FLOAT_VECTOR")
+    jit.inputs[0].default_value = (-0.5, -0.5, -0.5)
+    jit.inputs[1].default_value = (0.5, 0.5, 0.5)
+    L.new(gi.outputs["Seed"], jit.inputs["Seed"])
+    jit_s = node("ShaderNodeVectorMath", (-760, 420), operation="SCALE")
+    L.new(jit.outputs[0], jit_s.inputs[0])
+    L.new(gi.outputs["Voxel Size"], jit_s.inputs["Scale"])
+    jitter = node("GeometryNodeSetPosition", (-700, 200))
+    L.new(dist.outputs["Points"], jitter.inputs["Geometry"])
+    L.new(jit_s.outputs[0], jitter.inputs["Offset"])
+
+    # per-bubble values stored once, so deleting points later cannot reshuffle sizes between frames
+    u_r = node("FunctionNodeRandomValue", (-560, 560), data_type="FLOAT")
+    L.new(gi.outputs["Seed"], u_r.inputs["Seed"])
+    st_u = node("GeometryNodeStoreNamedAttribute", (-520, 200), data_type="FLOAT", domain="POINT")
+    st_u.inputs["Name"].default_value = "bubble_u"
+    L.new(jitter.outputs[0], st_u.inputs["Geometry"])
+    L.new(u_r.outputs[1], st_u.inputs["Value"])
+    # clumping: a noise field (plus per-bubble randomness for soft edges) thins the cloud into streams/pockets;
+    # sampled at the spawn position so a bubble keeps its verdict while it rises
+    nz = node("ShaderNodeTexNoise", (-560, 760))
+    nz.inputs["Detail"].default_value = 2.0
+    L.new(gi.outputs["Clump Scale"], nz.inputs["Scale"])
+    k_r = node("FunctionNodeRandomValue", (-560, 900), data_type="FLOAT")
+    seed2 = math_node("ADD", (-720, 900), gi.outputs["Seed"], 9173.0)   # decorrelate from bubble_u
+    L.new(seed2.outputs[0], k_r.inputs["Seed"])
+    soft = math_node("MULTIPLY_ADD", (-380, 800))
+    L.new(k_r.outputs[1], soft.inputs[0])
+    soft.inputs[1].default_value = 0.35
+    L.new(nz.outputs["Fac"], soft.inputs[2])
+    thr = math_node("MULTIPLY_ADD", (-380, 660), gi.outputs["Clump Amount"], 0.55)
+    thr.inputs[2].default_value = 0.30                     # threshold 0.30 .. 0.85
+    ok = math_node("GREATER_THAN", (-220, 740), soft.outputs[0], thr.outputs[0])
+    st_k = node("GeometryNodeStoreNamedAttribute", (-360, 200), data_type="BOOLEAN", domain="POINT")
+    st_k.inputs["Name"].default_value = "bubble_keep"
+    L.new(st_u.outputs[0], st_k.inputs["Geometry"])
+    L.new(ok.outputs[0], st_k.inputs["Value"])
+
     # rise with seamless wrap: z' = zmin + ((z - zmin + speed * t + phase) mod height)
     bbox = node("GeometryNodeBoundBox", (-1150, -150))
     L.new(gi.outputs["Geometry"], bbox.inputs["Geometry"])
@@ -153,15 +195,25 @@ def build_tree():
     L.new(sep_p.outputs["Y"], comb.inputs["Y"])
     L.new(znew.outputs[0], comb.inputs["Z"])
     setpos = node("GeometryNodeSetPosition", (520, 200))
-    L.new(dist.outputs["Points"], setpos.inputs["Geometry"])
+    L.new(st_k.outputs[0], setpos.inputs["Geometry"])
     L.new(comb.outputs[0], setpos.inputs["Position"])
 
+    # wall clearance: drop bubbles closer to the liquid's surface (= glass inner wall) than the clearance
+    prox = node("GeometryNodeProximity", (520, 40), target_element="FACES")
+    L.new(gi.outputs["Geometry"], prox.inputs["Target"])
+    near = math_node("LESS_THAN", (700, 40), prox.outputs["Distance"], gi.outputs["Wall Clearance"])
+    keep = node("GeometryNodeInputNamedAttribute", (700, -120), data_type="BOOLEAN")
+    keep.inputs["Name"].default_value = "bubble_keep"
+    thin = math_node("SUBTRACT", (860, -120), 1.0, keep.outputs["Attribute"])
+    drop = math_node("MAXIMUM", (1000, -60), near.outputs[0], thin.outputs[0])
+    dele = node("GeometryNodeDeleteGeometry", (1000, 200), domain="POINT")
+    L.new(setpos.outputs[0], dele.inputs["Geometry"])
+    L.new(drop.outputs[0], dele.inputs["Selection"])
+
     # random radius 0.5-2 mm, biased toward small: r = min + (max - min) * u^bias
-    rnd = node("FunctionNodeRandomValue", (-160, 520), data_type="FLOAT")
-    rnd.inputs[2].default_value = 0.0
-    rnd.inputs[3].default_value = 1.0
-    L.new(gi.outputs["Seed"], rnd.inputs["Seed"])
-    powr = math_node("POWER", (10, 520), rnd.outputs[1], gi.outputs["Small-Bubble Bias"])
+    rnd = node("GeometryNodeInputNamedAttribute", (-160, 520), data_type="FLOAT")
+    rnd.inputs["Name"].default_value = "bubble_u"
+    powr = math_node("POWER", (10, 520), rnd.outputs["Attribute"], gi.outputs["Small-Bubble Bias"])
     span = math_node("SUBTRACT", (10, 380), gi.outputs["Max Radius"], gi.outputs["Min Radius"])
     sc = math_node("MULTIPLY_ADD", (180, 480))
     L.new(powr.outputs[0], sc.inputs[0])
@@ -174,7 +226,7 @@ def build_tree():
     smooth = node("GeometryNodeSetShadeSmooth", (700, 420))
     L.new(ico.outputs["Mesh"], smooth.inputs["Geometry"])
     inst = node("GeometryNodeInstanceOnPoints", (880, 200))
-    L.new(setpos.outputs[0], inst.inputs["Points"])
+    L.new(dele.outputs[0], inst.inputs["Points"])
     L.new(smooth.outputs[0], inst.inputs["Instance"])
     L.new(sc.outputs[0], inst.inputs["Scale"])
     setmat = node("GeometryNodeSetMaterial", (1060, 200))
@@ -185,10 +237,14 @@ def build_tree():
     sw = node("GeometryNodeSwitch", (1060, -60))
     if hasattr(sw, "input_type"):
         sw.input_type = "GEOMETRY"
-    L.new(gi.outputs["Keep Liquid"], sw.inputs[0])
-    L.new(gi.outputs["Geometry"], sw.inputs[2] if len(sw.inputs) > 2 else sw.inputs["True"])
+    # pick sockets by type: Blender < 4.1 keeps one False/True/Output pair per data type
+    sw_in = [s for s in sw.inputs if s.type == "GEOMETRY" and s.enabled]
+    sw_out = [s for s in sw.outputs if s.type == "GEOMETRY" and s.enabled][0]
+    sw_bool = [s for s in sw.inputs if s.name == "Switch" and s.enabled][0]
+    L.new(gi.outputs["Keep Liquid"], sw_bool)
+    L.new(gi.outputs["Geometry"], [s for s in sw_in if s.name == "True"][0])
     join = node("GeometryNodeJoinGeometry", (1240, 0))
-    L.new(sw.outputs[0], join.inputs[0])
+    L.new(sw_out, join.inputs[0])
     L.new(setmat.outputs[0], join.inputs[0])
     L.new(join.outputs[0], go.inputs["Geometry"])
     return ng
@@ -219,7 +275,7 @@ def demo_liquid():
     return ob
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and not globals().get("CARBONATION_LIB"):
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     target = demo_liquid() if "--test" in argv else bpy.context.active_object
     mod = add_carbonation(target)
