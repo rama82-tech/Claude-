@@ -120,9 +120,11 @@ def liquid_mat(name):
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (0.92, 0.42, 0.02, 1)
-    b.inputs["Roughness"].default_value = 0.015
+    b.inputs["Roughness"].default_value = 0.0
     b.inputs["IOR"].default_value = 1.34
-    b.inputs["Specular IOR Level"].default_value = 0.65
+    b.inputs["Specular IOR Level"].default_value = 1.0
+    b.inputs["Coat Weight"].default_value = 1.0
+    b.inputs["Coat Roughness"].default_value = 0.0
     b.inputs["Subsurface Weight"].default_value = 0.8
     b.inputs["Subsurface Radius"].default_value = (1.0, 0.42, 0.08)
     b.inputs["Subsurface Scale"].default_value = 0.012
@@ -130,10 +132,39 @@ def liquid_mat(name):
     lw = nt.nodes.new("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.35
     cr = nt.nodes.new("ShaderNodeValToRGB")
-    cr.color_ramp.elements[0].color = (1.0, 0.58, 0.06, 1)
-    cr.color_ramp.elements[1].color = (0.40, 0.10, 0.0, 1)
-    nt.links.new(lw.outputs["Facing"], cr.inputs["Fac"])
+    cr.color_ramp.elements[0].color = (1.0, 0.62, 0.10, 1)
+    cr.color_ramp.elements[1].color = (0.28, 0.06, 0.0, 1)
+    # richer molten look: swirling density (noise) + deeper colour toward the bottom of the column
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 18.0
+    nz.inputs["Detail"].default_value = 4.0
+    nz.inputs["Distortion"].default_value = 1.5
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    mix1 = nt.nodes.new("ShaderNodeMath")
+    mix1.operation = "MULTIPLY_ADD"          # facing*0.6 + noise*0.35
+    nt.links.new(lw.outputs["Facing"], mix1.inputs[0])
+    mix1.inputs[1].default_value = 0.6
+    mix2 = nt.nodes.new("ShaderNodeMath")
+    mix2.operation = "MULTIPLY"
+    nt.links.new(nz.outputs["Fac"], mix2.inputs[0])
+    mix2.inputs[1].default_value = 0.35
+    nt.links.new(mix2.outputs[0], mix1.inputs[2])
+    mix3 = nt.nodes.new("ShaderNodeMath")
+    mix3.operation = "MULTIPLY_ADD"          # + (1 - height) * 0.25
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1.0
+    nt.links.new(sep.outputs["Z"], inv.inputs[1])
+    nt.links.new(inv.outputs[0], mix3.inputs[0])
+    mix3.inputs[1].default_value = 0.25
+    nt.links.new(mix1.outputs[0], mix3.inputs[2])
+    nt.links.new(mix3.outputs[0], cr.inputs["Fac"])
+    cr.color_ramp.elements.new(0.45).color = (0.85, 0.36, 0.02, 1)
     nt.links.new(cr.outputs["Color"], b.inputs["Emission Color"])
+    nt.links.new(cr.outputs["Color"], b.inputs["Base Color"])
     b.inputs["Emission Strength"].default_value = 0.42
     m.use_sss_translucency = True
     m.shadow_method = "HASHED"
@@ -149,7 +180,7 @@ def glass_mat(name):
     b.inputs["Roughness"].default_value = 0.0
     b.inputs["IOR"].default_value = 1.52
     b.inputs["Transmission Weight"].default_value = 1.0
-    b.inputs["Specular IOR Level"].default_value = 0.6
+    b.inputs["Specular IOR Level"].default_value = 0.42
     m.use_screen_refraction = True
     m.refraction_depth = 0.0025          # wall thickness
     m.blend_method = "OPAQUE"
@@ -185,6 +216,35 @@ def ice_mat(name):
     b.inputs["Emission Strength"].default_value = 0.30
     m.use_sss_translucency = True
     return m
+
+
+def lathe(name, prof, cx=0.0, cy=0.0, N=128, mat=None, coll=None):
+    """revolve an (r, z) profile around a vertical axis at (cx, cy); r == 0 rows become poles"""
+    import bmesh
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    rings = []
+    for r, z in prof:
+        rings.append([bm.verts.new((cx + r * math.cos(2 * math.pi * j / N), cy + r * math.sin(2 * math.pi * j / N), z))
+                      for j in range(N)] if r > 0 else [bm.verts.new((cx, cy, z))])
+    for a, b_ in zip(rings, rings[1:]):
+        for j in range(N):
+            j2 = (j + 1) % N
+            if len(a) == 1:
+                f = bm.faces.new([a[0], b_[j], b_[j2]])
+            elif len(b_) == 1:
+                f = bm.faces.new([a[j], a[j2], b_[0]])
+            else:
+                f = bm.faces.new([a[j], a[j2], b_[j2], b_[j]])
+            f.smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    (coll or COL_FX).objects.link(ob)
+    if mat:
+        me.materials.append(mat)
+    return ob
 
 
 def opening_disc(can):
@@ -248,52 +308,37 @@ if SHOTV == "vB":
     import bmesh
     can = cans[0]
     GX = 0.05                         # glass centre x
-    R_O, R_I, GH, GB = 0.034, 0.0315, 0.105, 0.008
-    # glass (thin transparent shell with crisp reflections)
-    prof = [(0.0, 0.0), (R_O - 0.002, 0.0), (R_O, 0.002), (R_O, GH - 0.001), (R_O - 0.0012, GH),
-            (R_I, GH - 0.0006), (R_I, GB + 0.002), (R_I - 0.003, GB), (0.0, GB)]
-    me = bpy.data.meshes.new("SM_Glass")
-    bm = bmesh.new()
-    rings = []
-    N = 128
-    for r, z in prof:
-        rings.append([bm.verts.new((GX + r * math.cos(2 * math.pi * j / N), r * math.sin(2 * math.pi * j / N), z))
-                      for j in range(N)] if r > 0 else [bm.verts.new((GX, 0, z))])
-    for a, b_ in zip(rings, rings[1:]):
-        for j in range(N):
-            j2 = (j + 1) % N
-            if len(a) == 1:
-                f = bm.faces.new([a[0], b_[j], b_[j2]])
-            elif len(b_) == 1:
-                f = bm.faces.new([a[j], a[j2], b_[0]])
-            else:
-                f = bm.faces.new([a[j], a[j2], b_[j2], b_[j]])
-            f.smooth = True
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(me)
-    bm.free()
-    glass = bpy.data.objects.new("SM_Glass", me)
-    COL_FX.objects.link(glass)
-    me.materials.append(glass_mat("MAT_Glass"))
+    GH, GB = 0.115, 0.012                       # glass height, inner floor (thick base)
+    RO0, RO1 = 0.0305, 0.0360                   # outer radius at foot / lip
+    WALL = 0.0026
+    r_out = lambda z: RO0 + (RO1 - RO0) * z / GH
+    r_in = lambda z: r_out(z) - WALL
+    R_O, R_I = RO1, r_in(GH)
+    prof = [(0.0, 0.0), (RO0 - 0.0025, 0.0), (RO0 - 0.0006, 0.0006), (RO0, 0.003), (r_out(GH - 0.0015), GH - 0.0015),
+            (r_out(GH) - 0.0004, GH - 0.0002), (r_out(GH) - WALL * 0.5, GH + 0.0001), (r_in(GH) + 0.0003, GH - 0.0003),
+            (r_in(GH - 0.002), GH - 0.002), (r_in(GB + 0.004), GB + 0.004), (r_in(GB) - 0.0035, GB + 0.0002),
+            (r_in(GB) - 0.009, GB - 0.0006), (0.0, GB - 0.0012)]
+    glass = lathe("SM_Glass", prof, GX, 0, mat=glass_mat("MAT_Glass"))
 
-    # liquid column (origin at the inner bottom, scaled in z = fill level)
-    liq = bpy.data.objects.new("SM_Drink", sphere_mesh("ME_tmp", 1, 1))
-    bpy.data.objects.remove(liq)
-    me = bpy.data.meshes.new("SM_Drink")
-    bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=96, radius1=R_I - 0.0004, radius2=R_I - 0.0004, depth=1.0)
-    bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, 0.5))
-    bm.to_mesh(me)
-    bm.free()
-    liq = bpy.data.objects.new("SM_Drink", me)
-    COL_FX.objects.link(liq)
-    liq.location = (GX, 0, GB)
+    # liquid: a cone from the inner floor to the level; a shape key carries it from low to full, so its
+    # top ring always sits on the tapered wall
+    import bmesh
+    L0, L1 = 0.022, 0.080
+    def liquid_ring_prof(L):
+        return [(0.0, GB + 0.0002), (r_in(GB) - 0.0004, GB + 0.0002), (r_in(GB + L) - 0.0004, GB + L), (0.0, GB + L)]
+    liq = lathe("SM_Drink", liquid_ring_prof(L0), GX, 0, N=96)
+    liq.shape_key_add(name="Basis")
+    sk = liq.shape_key_add(name="Full")
+    full = lathe("TMP_Full", liquid_ring_prof(L1), GX, 0, N=96)
+    for v, w in zip(sk.data, full.data.vertices):
+        v.co = w.co
+    bpy.data.objects.remove(full)
     MAT_LIQ = liquid_mat("MAT_EnergyDrink")
-    me.materials.append(MAT_LIQ)
-    level = lambda f: 0.022 + 0.058 * ease((f - 1) / (LEN - 1)) ** 0.9   # liquid height above GB
+    liq.data.materials.append(MAT_LIQ)
+    level = lambda f: L0 + (L1 - L0) * ease((f - 1) / (LEN - 1)) ** 0.9   # liquid height above GB
     for f in range(1, LEN + 1, 4):
-        liq.scale = (1, 1, level(f))
-        liq.keyframe_insert("scale", index=2, frame=f)
+        sk.value = (level(f) - L0) / (L1 - L0)
+        sk.keyframe_insert("value", frame=f)
     # foam head: a crowd of small bubbles on the surface, thicker toward the glass wall
     import bmesh as _bmf
     fm = bpy.data.meshes.new("SM_Foam")
@@ -318,7 +363,8 @@ if SHOTV == "vB":
     for f in range(1, LEN + 1, 4):
         foam.location = (GX, 0, GB + level(f))
         sc_ = 0.6 + 0.4 * f / LEN
-        foam.scale = (1, 1, sc_)
+        k_ = r_in(GB + level(f)) / R_I
+        foam.scale = (k_, k_, sc_)
         foam.keyframe_insert("location", frame=f)
         foam.keyframe_insert("scale", frame=f)
     # condensation beads on the chilled glass
@@ -333,7 +379,7 @@ if SHOTV == "vB":
         nrm = Vector((math.cos(a_), math.sin(a_), 0))
         for v in res["verts"]:
             d = v.co.copy()
-            v.co = Vector((GX, 0, z)) + nrm * (R_O + br * 0.2) + nrm * d.dot(nrm) * br * 0.45 + \
+            v.co = Vector((GX, 0, z)) + nrm * (r_out(z) + br * 0.2) + nrm * d.dot(nrm) * br * 0.45 + \
                 (d - nrm * d.dot(nrm)) * br * Vector((1, 1, 1.25))
     for f in bm.faces:
         f.smooth = True
@@ -372,7 +418,7 @@ if SHOTV == "vB":
         if not o.data.materials:
             o.data.materials.append(bub_mat)
         a = rng.uniform(0, 2 * math.pi)
-        rr = math.sqrt(rng.random()) * (R_I - 0.003)
+        rr = math.sqrt(rng.random()) * (r_in(GB) - 0.003)
         x, y = GX + rr * math.cos(a), rr * math.sin(a)
         sp = rng.uniform(0.03, 0.06)        # m/s
         ph = rng.uniform(0, 1)

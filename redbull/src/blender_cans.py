@@ -345,7 +345,24 @@ def area(name, loc, size, energy, color, target=(0, 0, 0.065), shape="RECTANGLE"
             nt.nodes.remove(n)
         e = nt.nodes.new("ShaderNodeEmission")
         e.inputs["Color"].default_value = (*color, 1)
-        e.inputs["Strength"].default_value = energy / max(size * (size_y or size), 1e-4) * 0.06
+        # soft edges across the card's width, like a real diffused softbox
+        tcg = nt.nodes.new("ShaderNodeTexCoord")
+        sxy = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tcg.outputs["Generated"], sxy.inputs["Vector"])
+        mr_ = nt.nodes.new("ShaderNodeMapRange")
+        mr_.interpolation_type = "SMOOTHSTEP"
+        mr_.inputs["From Min"].default_value = 0.0
+        mr_.inputs["From Max"].default_value = 0.5
+        pp = nt.nodes.new("ShaderNodeMath")
+        pp.operation = "PINGPONG"
+        pp.inputs[1].default_value = 0.5
+        nt.links.new(sxy.outputs["X"], pp.inputs[0])
+        nt.links.new(pp.outputs[0], mr_.inputs["Value"])
+        mul_ = nt.nodes.new("ShaderNodeMath")
+        mul_.operation = "MULTIPLY"
+        mul_.inputs[1].default_value = energy / max(size * (size_y or size), 1e-4) * 0.06
+        nt.links.new(mr_.outputs["Result"], mul_.inputs[0])
+        nt.links.new(mul_.outputs[0], e.inputs["Strength"])
         o = nt.nodes.new("ShaderNodeOutputMaterial")
         # seen by reflections and the probe, invisible to the camera
         lp = nt.nodes.new("ShaderNodeLightPath")
