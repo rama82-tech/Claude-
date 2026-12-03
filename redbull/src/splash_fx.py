@@ -268,7 +268,7 @@ def back_glow():
     me.uv_layers.new()
     ob = bpy.data.objects.new("SM_BackGlow", me)
     ob.location = (0, 0.40, 0.17)
-    ob.scale = (0.95, 1, 0.42)
+    ob.scale = (0.62, 1, 0.34)
     COL_FX.objects.link(ob)
     m = bpy.data.materials.new("MAT_BackGlow")
     m.use_nodes = True
@@ -288,11 +288,12 @@ def back_glow():
     cr = nt.nodes.new("ShaderNodeValToRGB")
     cr.color_ramp.elements[0].position = 0.0
     cr.color_ramp.elements[0].color = (0, 0, 0, 1)
-    cr.color_ramp.elements[1].position = 0.85
-    cr.color_ramp.elements[1].color = (0.32, 0.55, 1.0, 1)
+    cr.color_ramp.elements[0].position = 0.35
+    cr.color_ramp.elements[1].position = 1.0
+    cr.color_ramp.elements[1].color = (0.22, 0.42, 1.0, 1)
     nt.links.new(gr.outputs["Fac"], cr.inputs["Fac"])
     em = nt.nodes.new("ShaderNodeEmission")
-    em.inputs["Strength"].default_value = 1.6
+    em.inputs["Strength"].default_value = 0.55
     nt.links.new(cr.outputs["Color"], em.inputs["Color"])
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     nt.links.new(em.outputs[0], out.inputs["Surface"])
@@ -300,10 +301,19 @@ def back_glow():
     me.materials.append(m)
 
 
+# backdrop: matte and near-black in this shot so it cannot mirror the rim softboxes
+pbs = bpy.data.materials["MAT_Cyc"].node_tree.nodes["Principled BSDF"]
+pbs.inputs["Roughness"].default_value = 0.65
+pbs.inputs["Base Color"].default_value = (0.002, 0.0025, 0.004, 1)
+import time as _t
+_t0 = _t.time()
 pool()
+print("t pool", round(_t.time() - _t0, 1)); sys.stdout.flush()
 for i, c in enumerate(cans):
     condensation(c, 100 + i)
+print("t condensation", round(_t.time() - _t0, 1)); sys.stdout.flush()
 splash()
+print("t splash", round(_t.time() - _t0, 1)); sys.stdout.flush()
 meniscus()
 back_glow()
 

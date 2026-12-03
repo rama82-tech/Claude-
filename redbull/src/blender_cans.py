@@ -450,9 +450,14 @@ sc.render.filepath = OUT
 sc.frame_set(1)
 if "--nobake" not in argv:
     print("baking light cache"); sys.stdout.flush()
+    import time as _t
+    _t1 = _t.time()
     bpy.ops.scene.light_cache_bake()
-    print("baked"); sys.stdout.flush()
+    print("baked", round(_t.time() - _t1, 1)); sys.stdout.flush()
+    _t1 = _t.time()
 if BLEND:
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
+import time as _t
+_t2 = _t.time()
 bpy.ops.render.render(write_still=True)
-print("done", SHOT, OUT)
+print("done", SHOT, OUT, "render s", round(_t.time() - _t2, 1))
