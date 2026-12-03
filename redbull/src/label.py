@@ -3,7 +3,7 @@
 The brand mark is the supplied SVG file, rasterised as is: never redrawn, recoloured or distorted.
 Writes three maps that share one UV layout (u = angle around the can, v = height):
   label_color.png   base colour
-  label_metal.png   metallic (bare aluminium 1.0, inks over metal ~0.55, white base coat 0)
+  label_metal.png   metallic (bare aluminium 1.0, inks over metal 0.88, white base coat 0)
   label_rough.png   roughness
 Front centre of the can is u = 0.75 (faces the camera, -Y in Blender).
 """
@@ -62,6 +62,9 @@ def text_centered(d, u, z, s, f, fill, spacing=0, stroke=0, dx=0, dy=0):
         d.text((x_of(u) + dx, y_of(z) + dy), s, anchor="ms", **kw)
 
 
+# PBR per the soda-can reference guide: printed ink over aluminium metallic 0.85-1.0 (225/255 = 0.88),
+# roughness 0.20-0.30; bare aluminium metallic 1.0 / roughness 0.20. White ink stays a non-metallic opaque coat.
+INK_M = 225
 FLAVORS = {
     # name: (descriptor, band colour, dark foot, text colour, text is white base coat?)
     "energy": ("ENERGY DRINK", NAVY, NAVY_D, WHITE, True),
@@ -86,14 +89,14 @@ def build(flavor="energy"):
         dr.rectangle([0, y0, W, y1], fill=r)
 
     # navy lower body (ink over metal), with a darker foot, and the bottom dome left bare
-    band(5.5, Z_SPLIT, BAND, 150, 78)
-    band(5.5, 14.0, BAND_D, 150, 82)
+    band(5.5, Z_SPLIT, BAND, INK_M, 66)
+    band(5.5, 14.0, BAND_D, INK_M, 70)
     # pinstripes at the split: red over thin white
-    band(Z_SPLIT - 0.2, Z_SPLIT + 1.2, RED, 30, 85)
+    band(Z_SPLIT - 0.2, Z_SPLIT + 1.2, RED, INK_M, 70)
     band(Z_SPLIT - 1.2, Z_SPLIT - 0.2, WHITE, 0, 90)
     band(14.0, 14.5, SILVER, 255, 52)
     # thin navy rule near the shoulder
-    band(108.0, 108.6, NAVY, 150, 78)
+    band(108.0, 108.6, NAVY, INK_M, 66)
 
     # vertical facet lines in the navy, an original rhythm that catches light (slightly glossier ink)
     for k in range(48):
@@ -107,8 +110,8 @@ def build(flavor="energy"):
         y = y_of(zc) - m.height // 2
         a = m.split()[3]
         col.paste(m.convert("RGB"), (x, y), a)
-        met.paste(30, (x, y, x + m.width, y + m.height), a)
-        rgh.paste(85, (x, y, x + m.width, y + m.height), a)
+        met.paste(INK_M, (x, y, x + m.width, y + m.height), a)
+        rgh.paste(70, (x, y, x + m.width, y + m.height), a)
 
     for u in (0.75, 0.25):  # front and back
         put_mark(u, 86.0, 40.0)
@@ -132,11 +135,11 @@ def build(flavor="energy"):
                 c = np.array(col, np.float32)
                 col = Image.fromarray((c * (1 - a) + ink * a).astype(np.uint8))
                 rr = np.array(rgh, np.float32)
-                rgh.paste(Image.fromarray((rr * (1 - a[..., 0]) + 110 * a[..., 0]).astype(np.uint8)))
+                rgh.paste(Image.fromarray((rr * (1 - a[..., 0]) + 72 * a[..., 0]).astype(np.uint8)))
                 mm = np.array(met, np.float32)
-                met.paste(Image.fromarray((mm * (1 - a[..., 0]) + 150 * a[..., 0]).astype(np.uint8)))
-            tm = 0 if TXT_WHITE else 150
-            for img, fill in ((col, TXT), (met, tm), (rgh, 95)):
+                met.paste(Image.fromarray((mm * (1 - a[..., 0]) + INK_M * a[..., 0]).astype(np.uint8)))
+            tm = 0 if TXT_WHITE else INK_M
+            for img, fill in ((col, TXT), (met, tm), (rgh, 72)):
                 text_centered(ImageDraw.Draw(img), u, z, s, f, fill, spacing)
             return col
 
@@ -154,7 +157,7 @@ def build(flavor="energy"):
              "", "SERVE WELL CHILLED"]
     for u0 in (0.0, 0.5):
         for i, s in enumerate(lines):
-            for img, fill in ((col, TXT), (met, 0 if TXT_WHITE else 150), (rgh, 95)):
+            for img, fill in ((col, TXT), (met, 0 if TXT_WHITE else INK_M), (rgh, 72)):
                 d = ImageDraw.Draw(img)
                 for uu in (u0, u0 + 1.0, u0 - 1.0):
                     text_centered(d, uu, 56.0 - i * 2.6, s, small if i < 2 else tiny, fill)
@@ -180,7 +183,7 @@ def build(flavor="energy"):
     rgh = Image.fromarray(np.clip(r, 0, 255).astype(np.uint8))
 
     os.makedirs(A, exist_ok=True)
-    out = os.path.join(A, "labels", flavor)
+    out = os.path.join(A, os.environ.get("LABEL_SET", "labels"), flavor)
     os.makedirs(out, exist_ok=True)
     col.save(os.path.join(out, "color.png"))
     met.save(os.path.join(out, "metal.png"))

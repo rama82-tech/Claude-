@@ -25,6 +25,7 @@ RY = int(_a[2]) if len(_a) > 2 else 1080
 SMP = int(_a[3]) if len(_a) > 3 else 64
 
 # ---------------------------------------------------------------- shared scene: chilled cans, studio, water mats
+os.environ.setdefault("RB_LABELS", "labels_v2")          # guide-matched ink PBR maps (label.py)
 sys.argv = [sys.argv[0], "--", "vF", "/dev/null", str(SMP), "100", "--norender"]
 G = {"__name__": "__main__", "__file__": os.path.join(ROOT_S, "src", "blender_cans.py")}
 try:
@@ -41,7 +42,7 @@ exec(compile(open(_cp).read(), _cp, "exec"), CARB)
 sc = bpy.context.scene
 rng = random.Random(21)
 I3 = (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)))
-CAM_D = 1.05
+CAM_D = 1.85                                    # 85 mm product lens (reference guide), pulled back
 
 # ---------------------------------------------------------------- layout (left -> right), cans face the camera
 CAN_AT = {"cola": (-0.330, 0.070), "energy": (-0.095, 0.010), "bitter_lemon": (0.095, 0.010),
@@ -284,7 +285,7 @@ if bmat:
     for n_ in list(nt.nodes):
         nt.nodes.remove(n_)
     pb_ = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    pb_.inputs["Base Color"].default_value = (0.86, 0.42, 0.03, 1)
+    pb_.inputs["Base Color"].default_value = (1.0, 0.80, 0.42, 1)    # lit bubble core, brighter than the beer
     pb_.inputs["Roughness"].default_value = 0.0
     pb_.inputs["IOR"].default_value = 1.33
     pb_.inputs["Specular IOR Level"].default_value = 1.0
@@ -298,7 +299,7 @@ if bmat:
     nt.links.new(lw_.outputs["Fresnel"], rim.inputs[0])
     sc_ = nt.nodes.new("ShaderNodeMath")
     sc_.operation = "MULTIPLY"
-    sc_.inputs[1].default_value = 2.2
+    sc_.inputs[1].default_value = 3.5
     nt.links.new(rim.outputs[0], sc_.inputs[0])
     pb_.inputs["Emission Color"].default_value = (1.0, 0.95, 0.82, 1)
     nt.links.new(sc_.outputs[0], pb_.inputs["Emission Strength"])
@@ -496,18 +497,26 @@ for n, sx in (("LGT_RimL", -1), ("LGT_RimR", 1)):
     rl.location = (sx * 0.40, 0.42, 0.60)
     rl.rotation_euler = (Vector((sx * 0.05, 0.0, 0.10)) - rl.location).to_track_quat("-Z", "Y").to_euler()
 bpy.data.objects["LGT_Wall"].data.specular_factor = 0.0
+for n in ("LGT_RimL", "LGT_RimR", "SM_Softbox_RimL", "SM_Softbox_RimR"):   # wet-floor glare source
+    if n in bpy.data.objects:
+        bpy.data.objects[n].hide_render = True
 bpy.data.objects["LGT_Key"].data.energy *= 1.3
 
 # ---------------------------------------------------------------- camera: low, wide hero framing
 cam = bpy.data.objects["CAM_Main"]
 cd = cam.data
-cd.lens = 50
-cam.location = (0.0, -CAM_D, 0.105)
+cd.lens = 85
+cam.location = (0.0, -CAM_D, 0.12)
 tgt = Vector((0.0, 0.04, 0.140))
 cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
 cd.dof.use_dof = True
 cd.dof.focus_distance = (Vector((0, -0.04, 0.09)) - cam.location).length
 cd.dof.aperture_fstop = 5.6
+if os.environ.get("RB_CLOSE"):
+    cd.lens = 50
+    cam.location = (0.02, -0.32, 0.10)
+    cam.rotation_euler = (Vector((0, -0.04, 0.085)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cd.dof.focus_distance = 0.24
 
 for n in ("SM_Softbox_Key", "SM_Softbox_Front"):          # low cards: the wet floor mirrors them into the lens
     if n in bpy.data.objects:
@@ -517,6 +526,20 @@ _dg = bpy.context.evaluated_depsgraph_get()
 sc.frame_set(30)
 _n = sum(1 for i in _dg.object_instances if i.is_instance and i.parent and i.parent.original.name.startswith("SM_Beer"))
 print("bubbles", _n)
+if os.environ.get("RB_DEBUG_ONLY"):
+    from collections import defaultdict
+    st = defaultdict(list)
+    for i in _dg.object_instances:
+        if i.is_instance and i.parent and i.parent.original.name.startswith("SM_Beer"):
+            st[i.parent.original.name].append((i.matrix_world.translation.copy(), i.matrix_world.to_scale()[0],
+                                               i.object.original.name if i.object else None))
+    for k, v in sorted(st.items()):
+        xs = [p.x for p, _, _ in v]; ys = [p.y for p, _, _ in v]; zs_ = [p.z for p, _, _ in v]; rs = [r for _, r, _ in v]
+        print(k, len(v), "x %.3f..%.3f y %.3f..%.3f z %.3f..%.3f r %.4f..%.4f" % (min(xs), max(xs), min(ys), max(ys),
+              min(zs_), max(zs_), min(rs), max(rs)), "inst", v[0][2])
+    ev = bpy.data.objects["SM_Beer2"].evaluated_get(_dg)
+    print("beer2 mats", [m.name for m in ev.data.materials], "polys", len(ev.data.polygons))
+    raise SystemExit(0)
 # softbox reflection cards from blender_cans that the camera would see directly
 from bpy_extras.object_utils import world_to_camera_view
 for ob in [o for o in bpy.data.objects if o.name.startswith("SM_Softbox_")]:

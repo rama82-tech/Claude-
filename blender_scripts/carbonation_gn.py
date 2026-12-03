@@ -255,13 +255,14 @@ def add_carbonation(obj):
         raise RuntimeError("Select the liquid mesh first (a closed mesh object).")
     if any(abs(s - 1.0) > 1e-4 for s in obj.scale):
         print("Note: %s has scale %s; apply scale so bubble sizes stay in real millimetres." % (obj.name, tuple(obj.scale)))
-    ng = build_tree()
+    # one shared tree for every liquid: rebuilding it here would orphan the modifiers already using it
+    ng = bpy.data.node_groups.get(TREE_NAME) or build_tree()
     mod = obj.modifiers.get(MOD_NAME) or obj.modifiers.new(MOD_NAME, "NODES")
     mod.node_group = ng
     # set the material input on the modifier
     for item in ng.interface.items_tree:
         if getattr(item, "in_out", "") == "INPUT" and item.name == "Material":
-            mod[item.identifier] = bubble_material()
+            mod[item.identifier] = bpy.data.materials.get("MAT_CarbonationBubble") or bubble_material()
     obj.update_tag()
     return mod
 

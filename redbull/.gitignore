@@ -1,5 +1,6 @@
 build/
 assets/labels/
+assets/labels_v2/
 __pycache__/
 out/*.png
 out/*.mp4
