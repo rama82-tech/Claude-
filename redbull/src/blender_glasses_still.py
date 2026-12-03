@@ -61,15 +61,15 @@ def blended(m):
     m.show_transparent_back = False
 
 
-def shell_mat(name, spec=0.8, rim=0.12, alpha_max=0.9, blend=0.14):
+def shell_mat(name, spec=0.8, rim=0.12, alpha_max=0.9, blend=0.14, ior=1.50, rough=0.0):
     """clear glass / water drop: black base (no milky veil), Fresnel alpha, a faint bright rim, coat for sparkle"""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (0, 0, 0, 1)
-    b.inputs["Roughness"].default_value = 0.0
-    b.inputs["IOR"].default_value = 1.52
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["IOR"].default_value = ior
     b.inputs["Specular IOR Level"].default_value = spec
     b.inputs["Coat Weight"].default_value = 0.6
     lw = nt.nodes.new("ShaderNodeLayerWeight")
@@ -94,21 +94,21 @@ GLASS_BASE.use_nodes = True
 _gb = GLASS_BASE.node_tree.nodes["Principled BSDF"]
 _gb.inputs["Base Color"].default_value = (0.94, 0.98, 0.97, 1)
 _gb.inputs["Roughness"].default_value = 0.0
-_gb.inputs["IOR"].default_value = 1.52
+_gb.inputs["IOR"].default_value = 1.50
 _gb.inputs["Transmission Weight"].default_value = 1.0
 _gb.inputs["Specular IOR Level"].default_value = 0.8
 GLASS_BASE.use_screen_refraction = True          # EEVEE Legacy: screen-space refraction ("raytraced transmission")
 GLASS_BASE.refraction_depth = 0.013               # thickness = the glass base (12-14 mm)
 GLASS_BASE.shadow_method = "NONE"
 GLASS = shell_mat("MAT_PintGlass", spec=0.9, rim=0.10, alpha_max=0.85, blend=0.12)
-DROPM = shell_mat("MAT_GlassDrop", spec=1.0, rim=0.25, alpha_max=1.0, blend=0.35)
+DROPM = shell_mat("MAT_GlassDrop", spec=1.0, rim=0.25, alpha_max=1.0, blend=0.35, ior=1.333, rough=0.01)
 
 BEER = bpy.data.materials.new("MAT_GoldenDrink")
 BEER.use_nodes = True
 bb = BEER.node_tree.nodes["Principled BSDF"]
 bb.inputs["Base Color"].default_value = (0.7835, 0.3231, 0.0052, 1)          # #E59A10 amber-gold
 bb.inputs["Roughness"].default_value = 0.01
-bb.inputs["IOR"].default_value = 1.34
+bb.inputs["IOR"].default_value = 1.333
 bb.inputs["Transmission Weight"].default_value = 1.0
 bb.inputs["Specular IOR Level"].default_value = 0.8
 # lit-through golden glow, brighter toward the top where the backlight passes through the foam line
@@ -136,7 +136,7 @@ fp.inputs["Subsurface Radius"].default_value = (1.0, 0.75, 0.45)
 fp.inputs["Subsurface Scale"].default_value = 0.003
 ftc = ft.nodes.new("ShaderNodeTexCoord")
 _prev = None
-for scale, strength, feat in ((200.0, 0.7, "F1"), (700.0, 0.4, "DISTANCE_TO_EDGE"), (2200.0, 0.25, "DISTANCE_TO_EDGE")):        # open foam cells + fine micro-bubbles
+for scale, strength, feat in ((250.0, 0.07, "DISTANCE_TO_EDGE"), (700.0, 0.05, "DISTANCE_TO_EDGE"), (2200.0, 0.04, "DISTANCE_TO_EDGE")):        # open foam cells + fine micro-bubbles
     vo = ft.nodes.new("ShaderNodeTexVoronoi")
     vo.feature = feat                       # F1 + Distance at 200: aerated bubble cells; finer layers on top
     vo.inputs["Scale"].default_value = scale
@@ -259,7 +259,7 @@ for gi_, (gx, gy, hero) in enumerate(GLASSES):
         if getattr(item, "in_out", "") != "INPUT":
             continue
         val = {"Density (bubbles/m³)": 6.0e7, "Small-Bubble Bias": 1.8, "Seed": 31 + gi_ * 7,
-               "Clump Amount": 0.25, "Min Radius": 0.0008, "Max Radius": 0.0025, "Clump Scale": 60.0, "Wall Clearance": 0.0030}.get(item.name)
+               "Clump Amount": 0.25, "Min Radius": 0.0004, "Max Radius": 0.0020, "Clump Scale": 60.0, "Wall Clearance": 0.0025}.get(item.name)
         if val is not None:
             mod[item.identifier] = val
     foam_head(f"SM_Head{gi_}", gx, gy, ri, top - 0.002, H, dome=(0.011 if hero else 0.006),
@@ -326,6 +326,9 @@ for k in range(320):
     ax = Vector((math.cos(a), math.sin(a), 0))
     pud.add(Vector((x, y, 0.0)), (ax, Vector((0, 0, 1)).cross(ax), Vector((0, 0, 1))),
             (rr, rr * rng.uniform(0.5, 0.9), min(0.0016, rr * 0.12)), hi=rr > 0.01)
+for _wm in (MAT_DROP, MAT_SPLASH):
+    _wm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.01
+    _wm.node_tree.nodes["Principled BSDF"].inputs["IOR"].default_value = 1.333
 pud.build("SM_Puddles", MAT_DROP)
 
 # ---------------------------------------------------------------- splashes: side sheets + crowns behind + spray
@@ -497,6 +500,10 @@ for n, sx in (("LGT_RimL", -1), ("LGT_RimR", 1)):
     rl.location = (sx * 0.40, 0.42, 0.60)
     rl.rotation_euler = (Vector((sx * 0.05, 0.0, 0.10)) - rl.location).to_track_quat("-Z", "Y").to_euler()
 bpy.data.objects["LGT_Wall"].data.specular_factor = 0.0
+_bk = area("LGT_Back", (0.0, 0.48, 0.42), 0.60, 34.0, (1.0, 0.93, 0.80), target=(0.0, 0.05, 0.12), size_y=0.14)
+_bk.data.specular_factor = 0.5                     # backlights the golden beer and the water; floor stays dark
+if "SM_Softbox_Back" in bpy.data.objects:
+    bpy.data.objects["SM_Softbox_Back"].hide_render = True
 for n in ("LGT_RimL", "LGT_RimR", "SM_Softbox_RimL", "SM_Softbox_RimR"):   # wet-floor glare source
     if n in bpy.data.objects:
         bpy.data.objects[n].hide_render = True
@@ -564,8 +571,18 @@ sc.use_nodes = False
 print("frame", sc.render.resolution_x, sc.render.resolution_y, "aspect", sc.render.pixel_aspect_x,
       sc.render.pixel_aspect_y, "multiview", sc.render.use_multiview, "compositor nodes", sc.use_nodes)
 sc.eevee.use_overscan = True
-sc.eevee.overscan_size = 0.08
-sc.view_settings.exposure = -0.7
+sc.eevee.overscan_size = 0.05
+sc.render.use_border = False
+sc.view_settings.view_transform = "AgX"
+for _look in ("AgX - Medium High Contrast", "Medium High Contrast"):
+    try:
+        sc.view_settings.look = _look
+        break
+    except TypeError:
+        pass
+sc.view_settings.exposure = -0.5
+sc.eevee.ssr_quality = 1.0                                       # Legacy equivalent of raytracing accuracy 1.0
+print("color", sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure)
 sc.render.filepath = OUT_S
 sc.frame_set(30)
 for n in filter(None, os.environ.get("RB_HIDE", "").split(",")):   # diagnostics: hide objects by name prefix
