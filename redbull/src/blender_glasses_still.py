@@ -88,6 +88,17 @@ def shell_mat(name, spec=0.8, rim=0.12, alpha_max=0.9, blend=0.14):
     return m
 
 
+GLASS_BASE = bpy.data.materials.new("MAT_PintGlassBase")
+GLASS_BASE.use_nodes = True
+_gb = GLASS_BASE.node_tree.nodes["Principled BSDF"]
+_gb.inputs["Base Color"].default_value = (0.94, 0.98, 0.97, 1)
+_gb.inputs["Roughness"].default_value = 0.0
+_gb.inputs["IOR"].default_value = 1.52
+_gb.inputs["Transmission Weight"].default_value = 1.0
+_gb.inputs["Specular IOR Level"].default_value = 0.8
+GLASS_BASE.use_screen_refraction = True          # EEVEE Legacy: screen-space refraction ("raytraced transmission")
+GLASS_BASE.refraction_depth = 0.013               # thickness = the glass base (12-14 mm)
+GLASS_BASE.shadow_method = "NONE"
 GLASS = shell_mat("MAT_PintGlass", spec=0.9, rim=0.10, alpha_max=0.85, blend=0.12)
 DROPM = shell_mat("MAT_GlassDrop", spec=1.0, rim=0.25, alpha_max=1.0, blend=0.35)
 
@@ -228,10 +239,15 @@ carb_mat = None
 for gi_, (gx, gy, hero) in enumerate(GLASSES):
     ro, ri, base, H = pint(hero)
     zs = [H * i / 60 for i in range(61)]
-    prof = [(0.0, 0.0), (ro(0) - 0.002, 0.0), (ro(0), 0.002)] + [(ro(z), z) for z in zs[1:]] + \
+    # walls: thin blended shell (reflections + Fresnel), from the top of the base up and back down inside
+    prof = [(ro(base), base)] + [(ro(z), z) for z in zs if z > base] + \
            [(ro(H) - 0.0015, H + 0.0008)] + [(ri(z), z) for z in reversed(zs) if z > base + 0.003] + \
-           [(ri(base) - 0.006, base), (0.0, base - 0.0015)]
+           [(ri(base) - 0.003, base + 0.0004)]
     lathe_obj(f"SM_Pint{gi_}", prof, gx, gy, GLASS)
+    # base: a solid slab of glass with real refraction through its full thickness (clear, no black trap)
+    bz = [base * i / 12 for i in range(13)]
+    bprof = [(0.0, 0.0), (ro(0) - 0.002, 0.0), (ro(0), 0.002)] + [(ro(z), z) for z in bz[1:]] + [(0.0, base)]
+    lathe_obj(f"SM_PintBase{gi_}", bprof, gx, gy, GLASS_BASE)
     # beer: fills to below the head; the head starts slightly under the beer top so they overlap cleanly
     top = H - (0.030 if hero else 0.024)
     lz = [base + 0.0005 + (top - base - 0.0005) * i / 40 for i in range(41)]
@@ -295,6 +311,7 @@ if ng:
             n.inputs["Subdivisions"].default_value = 1        # tiny beads: 80 tris is plenty, keeps EEVEE fast
 
 # ---------------------------------------------------------------- wet floor + puddles
+bpy.data.objects["SM_Cyc"].location.z = -0.001          # no coplanar faces with the glass and can bottoms
 pbs = bpy.data.materials["MAT_Cyc"].node_tree.nodes["Principled BSDF"]
 pbs.inputs["Base Color"].default_value = (0.0103, 0.0103, 0.0103, 1)     # #1A1A1A charcoal
 pbs.inputs["Roughness"].default_value = 0.20
@@ -470,8 +487,13 @@ softbox("SM_BoxUR", (0.56, 0.30, 0.42), 0.34, 0.30, (0.10, 0.0, 0.10))
 for n in ("SM_Softbox_BoxUL", "SM_Softbox_BoxUR"):     # area() adds reflection cards: the real boxes cover it
     if n in bpy.data.objects:
         bpy.data.objects[n].hide_render = True
-for n in ("LGT_RimL", "LGT_RimR"):
-    bpy.data.objects[n].data.energy = 40
+for n, sx in (("LGT_RimL", -1), ("LGT_RimR", 1)):
+    rl = bpy.data.objects[n]
+    rl.data.energy = 40
+    rl.data.specular_factor = 0.35                  # the wet floor was mirroring them into the lower frame
+    rl.location = (sx * 0.40, 0.42, 0.60)
+    rl.rotation_euler = (Vector((sx * 0.05, 0.0, 0.10)) - rl.location).to_track_quat("-Z", "Y").to_euler()
+bpy.data.objects["LGT_Wall"].data.specular_factor = 0.0
 bpy.data.objects["LGT_Key"].data.energy *= 1.3
 
 # ---------------------------------------------------------------- camera: low, wide hero framing
@@ -509,6 +531,8 @@ sc.render.resolution_percentage = 100
 sc.eevee.taa_render_samples = SMP
 sc.eevee.use_motion_blur = False
 sc.render.image_settings.color_depth = "8"
+sc.eevee.use_overscan = True
+sc.eevee.overscan_size = 0.08
 sc.view_settings.exposure = -0.7
 sc.render.filepath = OUT_S
 sc.frame_set(30)
