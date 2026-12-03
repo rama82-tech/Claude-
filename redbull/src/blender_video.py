@@ -113,19 +113,77 @@ def flat_mat(name, rgb, rough=0.2, metal=0.0, alpha=1.0, emit=None):
 
 
 def liquid_mat(name):
+    """energy drink: dense amber that glows where light passes through it. Opaque mode on purpose:
+    EEVEE's screen-space refraction only bends opaque surfaces, so this lets the glass refract the drink."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.92, 0.42, 0.02, 1)
+    b.inputs["Roughness"].default_value = 0.015
+    b.inputs["IOR"].default_value = 1.34
+    b.inputs["Specular IOR Level"].default_value = 0.65
+    b.inputs["Subsurface Weight"].default_value = 0.8
+    b.inputs["Subsurface Radius"].default_value = (1.0, 0.42, 0.08)
+    b.inputs["Subsurface Scale"].default_value = 0.012
+    # depth glow: brighter where the eye looks through more liquid (facing ratio), golden core
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.35
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].color = (1.0, 0.58, 0.06, 1)
+    cr.color_ramp.elements[1].color = (0.40, 0.10, 0.0, 1)
+    nt.links.new(lw.outputs["Facing"], cr.inputs["Fac"])
+    nt.links.new(cr.outputs["Color"], b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value = 0.42
+    m.use_sss_translucency = True
+    m.shadow_method = "HASHED"
+    return m
+
+
+def glass_mat(name):
+    """clear soda-lime glass: screen-space refraction through a thin wall, crisp Fresnel reflections"""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (1.0, 0.52, 0.03, 1)
-    b.inputs["Roughness"].default_value = 0.03
-    b.inputs["IOR"].default_value = 1.34
-    b.inputs["Transmission Weight"].default_value = 0.82
-    # a little glow so the drink reads as lit-through amber even against the dark set
-    b.inputs["Emission Color"].default_value = (1.0, 0.55, 0.05, 1)
-    b.inputs["Emission Strength"].default_value = 0.25
+    b.inputs["Base Color"].default_value = (0.97, 0.99, 1.0, 1)
+    b.inputs["Roughness"].default_value = 0.0
+    b.inputs["IOR"].default_value = 1.52
+    b.inputs["Transmission Weight"].default_value = 1.0
+    b.inputs["Specular IOR Level"].default_value = 0.6
     m.use_screen_refraction = True
-    m.refraction_depth = 0.02
+    m.refraction_depth = 0.0025          # wall thickness
+    m.blend_method = "OPAQUE"
     m.shadow_method = "NONE"
+    return m
+
+
+def ice_mat(name):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.70, 0.80, 0.92, 1)
+    b.inputs["Roughness"].default_value = 0.04
+    b.inputs["Subsurface Weight"].default_value = 0.5
+    b.inputs["Subsurface Radius"].default_value = (0.9, 0.95, 1.0)
+    b.inputs["Subsurface Scale"].default_value = 0.006
+    b.inputs["Coat Weight"].default_value = 1.0
+    b.inputs["Coat Roughness"].default_value = 0.02
+    # frozen-in cracks and air: noise in roughness and a pale core
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 260.0
+    nz.inputs["Detail"].default_value = 8.0
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["To Min"].default_value = 0.02
+    mr.inputs["To Max"].default_value = 0.35
+    nt.links.new(nz.outputs["Fac"], mr.inputs["Value"])
+    nt.links.new(mr.outputs["Result"], b.inputs["Roughness"])
+    # the drink glows through the ice
+    b.inputs["Emission Color"].default_value = (1.0, 0.6, 0.12, 1)
+    b.inputs["Emission Strength"].default_value = 0.30
+    m.use_sss_translucency = True
     return m
 
 
@@ -216,7 +274,7 @@ if SHOTV == "vB":
     bm.free()
     glass = bpy.data.objects.new("SM_Glass", me)
     COL_FX.objects.link(glass)
-    me.materials.append(flat_mat("MAT_Glass", (0.95, 0.97, 1.0), rough=0.01, alpha=0.10))
+    me.materials.append(glass_mat("MAT_Glass"))
 
     # liquid column (origin at the inner bottom, scaled in z = fill level)
     liq = bpy.data.objects.new("SM_Drink", sphere_mesh("ME_tmp", 1, 1))
@@ -236,18 +294,57 @@ if SHOTV == "vB":
     for f in range(1, LEN + 1, 4):
         liq.scale = (1, 1, level(f))
         liq.keyframe_insert("scale", index=2, frame=f)
-    # foam head riding the surface
-    foam = bpy.data.objects.new("SM_Foam", sphere_mesh("ME_Foam", 1.0, 3))
+    # foam head: a crowd of small bubbles on the surface, thicker toward the glass wall
+    import bmesh as _bmf
+    fm = bpy.data.meshes.new("SM_Foam")
+    bm = _bmf.new()
+    for k in range(900):
+        a_ = rng.uniform(0, 2 * math.pi)
+        rr = (R_I - 0.0012) * math.sqrt(rng.uniform(0.15, 1.0))
+        br = rng.uniform(0.0004, 0.0013) * (0.7 + 0.6 * rr / R_I)
+        res = _bmf.ops.create_icosphere(bm, subdivisions=1, radius=br)
+        _bmf.ops.translate(bm, verts=res["verts"], vec=(rr * math.cos(a_), rr * math.sin(a_),
+                                                         rng.uniform(-0.0003, 0.0012) * (rr / R_I) ** 2))
+    for f in bm.faces:
+        f.smooth = True
+    bm.to_mesh(fm)
+    bm.free()
+    foam = bpy.data.objects.new("SM_Foam", fm)
     COL_FX.objects.link(foam)
-    foam.data.materials.append(flat_mat("MAT_Foam", (1.0, 0.93, 0.78), rough=0.6, alpha=0.85))
+    foam_m = flat_mat("MAT_Foam", (1.0, 0.90, 0.70), rough=0.15)
+    foam_m.node_tree.nodes["Principled BSDF"].inputs["Subsurface Weight"].default_value = 0.6
+    foam_m.node_tree.nodes["Principled BSDF"].inputs["Subsurface Scale"].default_value = 0.002
+    fm.materials.append(foam_m)
     for f in range(1, LEN + 1, 4):
         foam.location = (GX, 0, GB + level(f))
-        foam.scale = (R_I - 0.0008, R_I - 0.0008, 0.0016 + 0.0016 * f / LEN)
+        sc_ = 0.6 + 0.4 * f / LEN
+        foam.scale = (1, 1, sc_)
         foam.keyframe_insert("location", frame=f)
         foam.keyframe_insert("scale", frame=f)
+    # condensation beads on the chilled glass
+    gd = bpy.data.meshes.new("SM_GlassDrops")
+    bm = _bmf.new()
+    for k in range(1100):
+        a_ = rng.uniform(0, 2 * math.pi)
+        z = rng.uniform(0.006, GH - 0.004)
+        q = rng.random()
+        br = rng.uniform(0.00012, 0.0004) if q < 0.8 else rng.uniform(0.0005, 0.0011)
+        res = _bmf.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+        nrm = Vector((math.cos(a_), math.sin(a_), 0))
+        for v in res["verts"]:
+            d = v.co.copy()
+            v.co = Vector((GX, 0, z)) + nrm * (R_O + br * 0.2) + nrm * d.dot(nrm) * br * 0.45 + \
+                (d - nrm * d.dot(nrm)) * br * Vector((1, 1, 1.25))
+    for f in bm.faces:
+        f.smooth = True
+    bm.to_mesh(gd)
+    bm.free()
+    gdo = bpy.data.objects.new("SM_GlassDrops", gd)
+    COL_FX.objects.link(gdo)
+    gd.materials.append(MAT_DROP)
     # ice cubes riding near the surface, slowly turning
     import bmesh as _bm
-    ice_mat = flat_mat("MAT_Ice", (0.86, 0.94, 1.0), rough=0.12, alpha=0.38)
+    ice_mat_ = ice_mat("MAT_Ice")
     for k, (dx, dy, rz) in enumerate(((-0.010, 0.008, 20), (0.011, -0.006, -35), (0.004, 0.014, 60))):
         me = bpy.data.meshes.new(f"SM_Ice{k}")
         bm = _bm.new()
@@ -259,7 +356,7 @@ if SHOTV == "vB":
         bm.free()
         ice = bpy.data.objects.new(f"SM_Ice{k}", me)
         COL_FX.objects.link(ice)
-        me.materials.append(ice_mat)
+        me.materials.append(ice_mat_)
         for f in range(1, LEN + 1, 4):
             ice.location = (GX + dx, dy, GB + level(f) - 0.004 + 0.0012 * math.sin(f * 0.21 + k))
             ice.rotation_euler = (math.radians(12 + 6 * math.sin(f * 0.1 + k)), math.radians(8 * k),
@@ -268,7 +365,7 @@ if SHOTV == "vB":
             ice.keyframe_insert("rotation_euler", frame=f)
     # rising bubbles inside the drink
     bub = sphere_mesh("ME_Bubble", 1.0, 1)
-    bub_mat = flat_mat("MAT_Bubble", (1.0, 0.97, 0.88), rough=0.05, alpha=0.6)
+    bub_mat = flat_mat("MAT_Bubble", (1.0, 0.95, 0.80), rough=0.02, emit=((1.0, 0.85, 0.5), 0.6))
     for k in range(140):
         o = bpy.data.objects.new(f"SM_Bub{k:03d}", bub)
         COL_FX.objects.link(o)
@@ -332,6 +429,9 @@ if SHOTV == "vB":
     # glossy black surface for the pour (no pool in this shot)
     key_cam([(1, (0.30, -0.36, 0.095), (GX - 0.012, 0, 0.088), 60),
              (96, (0.20, -0.30, 0.13), (GX - 0.008, 0, 0.098), 68)])
+    pbs_ = bpy.data.materials["MAT_Cyc"].node_tree.nodes["Principled BSDF"]
+    pbs_.inputs["Roughness"].default_value = 0.55   # grazing Fresnel would mirror the key strip
+    pbs_.inputs["Specular IOR Level"].default_value = 0.06
     cube.location = (GX * 0.5, 0, 0.09)
     grid.location = (GX * 0.5, 0, 0.09)
 
@@ -373,6 +473,20 @@ if SHOTV in ("vA", "vB"):
     bpy.data.materials["MAT_BackGlow"].node_tree.nodes["Emission"].inputs["Strength"].default_value = 0.35
     for n in ("LGT_RimL", "LGT_RimR"):
         bpy.data.objects[n].data.energy *= 0.6
+
+# softbox cards are for reflections only: hide any that the moving camera would see directly
+from bpy_extras.object_utils import world_to_camera_view
+for ob in [o for o in bpy.data.objects if o.name.startswith("SM_Softbox_")]:
+    seen = False
+    for f in range(1, LEN + 1, 8):
+        sc.frame_set(f)
+        for c in [ob.matrix_world @ Vector((x, y, 0)) for x in (-0.5, 0, 0.5) for y in (-0.5, 0, 0.5)]:
+            v = world_to_camera_view(sc, cam, c)
+            if v.z > 0 and -0.15 < v.x < 1.15 and -0.15 < v.y < 1.15:
+                seen = True
+    if seen:
+        ob.hide_render = True
+        print("hide card", ob.name)
 
 sc.frame_set(1)
 import time
