@@ -1,3 +1,4 @@
 build/
 assets/labels/
 __pycache__/
+out/*.png
