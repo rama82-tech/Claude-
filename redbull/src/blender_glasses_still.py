@@ -394,14 +394,16 @@ for side in (-1, 1):
         u = k / 43
         bx = side * (0.30 + 0.16 * u + rng.uniform(-0.01, 0.01))
         base = Vector((bx, -0.10 + 0.12 * u + rng.uniform(-0.01, 0.01), 0.0))
-        vel = Vector((side * rng.uniform(0.25, 0.75), rng.uniform(-0.15, 0.05), rng.uniform(0.9, 1.6) * (1 - 0.35 * u)))
+        vel = Vector((side * (0.30 + 0.45 * u + rng.uniform(-0.03, 0.03)), -0.06 + rng.uniform(-0.02, 0.02),
+                      (1.25 + 0.30 * math.sin(u * 7.0)) * (1 - 0.35 * u) + rng.uniform(-0.04, 0.04)))
         tendril(base, vel, rng.uniform(0.005, 0.010), rng.uniform(0.11, 0.17))
 # crowns erupting behind the lineup between the glasses
 for cx in (-0.20, 0.20):
     for k in range(26):
         u = (k + rng.uniform(-0.3, 0.3)) / 25 * 2 - 1
         base = Vector((cx + u * 0.05, 0.19 + rng.uniform(-0.01, 0.01), 0.0))
-        vel = Vector((u * rng.uniform(0.6, 0.95), rng.uniform(-0.12, -0.02), rng.uniform(1.75, 2.25) * (1 - 0.2 * abs(u))))
+        vel = Vector((u * (0.78 + rng.uniform(-0.04, 0.04)), -0.07 + rng.uniform(-0.015, 0.015),
+                      (2.0 + 0.18 * math.sin(u * 9.0)) * (1 - 0.2 * abs(u)) + rng.uniform(-0.05, 0.05)))
         tendril(base, vel, rng.uniform(0.0055, 0.009), rng.uniform(0.16, 0.21))
 # airborne droplets everywhere above and around
 for k in range(220):
@@ -490,7 +492,7 @@ for n in ("SM_Softbox_BoxUL", "SM_Softbox_BoxUR"):     # area() adds reflection 
 for n, sx in (("LGT_RimL", -1), ("LGT_RimR", 1)):
     rl = bpy.data.objects[n]
     rl.data.energy = 40
-    rl.data.specular_factor = 0.35                  # the wet floor was mirroring them into the lower frame
+    rl.data.specular_factor = 0.0                   # the wet floor mirrored them into the lower frame; panels give sparkle
     rl.location = (sx * 0.40, 0.42, 0.60)
     rl.rotation_euler = (Vector((sx * 0.05, 0.0, 0.10)) - rl.location).to_track_quat("-Z", "Y").to_euler()
 bpy.data.objects["LGT_Wall"].data.specular_factor = 0.0
