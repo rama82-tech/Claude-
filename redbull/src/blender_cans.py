@@ -83,7 +83,7 @@ def mat_label(flavor):
 
     def tex(name, non_color):
         t = nt.nodes.new("ShaderNodeTexImage")
-        t.image = bpy.data.images.load(os.path.join(LAB, flavor, name))
+        t.image = bpy.data.images.load(os.path.join(LAB, flavor, name.replace(".png", "_2k.png") if SHOT == "lineup" else name))
         if non_color:
             t.image.colorspace_settings.name = "Non-Color"
         t.interpolation = "Cubic"
@@ -253,11 +253,13 @@ def make_can(flavor, x, y, rot_deg):
 
 
 if SHOT == "lineup":
-    xs = [-0.132, -0.066, 0.0, 0.066, 0.132]
-    ys = [0.012, 0.004, -0.004, 0.004, 0.012]
+    # hero flavour pulled forward, the rest on a shallow arc, angled inward (+z turns the front to +X)
+    xs = [-0.134, -0.068, 0.0, 0.068, 0.134]
+    ys = [0.018, 0.004, -0.034, 0.004, 0.018]
+    rot = [9.0, 5.0, 0.0, -5.0, -9.0]
     order = ["cola", "ginger_ale", "energy", "bitter_lemon", "tonic"]
-    for f, x, y in zip(order, xs, ys):
-        make_can(f, x, y, -math.degrees(math.atan2(x, 0.9)) * 0.6)
+    for f, x, y, r in zip(order, xs, ys, rot):
+        make_can(f, x, y, r)
 else:
     make_can("energy", 0, 0, 14 if SHOT == "hero" else 0)
 
@@ -288,7 +290,7 @@ mcyc = bpy.data.materials.new("MAT_Cyc")
 mcyc.use_nodes = True
 pb = mcyc.node_tree.nodes["Principled BSDF"]
 pb.inputs["Base Color"].default_value = (0.004, 0.005, 0.008, 1)
-pb.inputs["Roughness"].default_value = 0.22
+pb.inputs["Roughness"].default_value = 0.07
 pb.inputs["Specular IOR Level"].default_value = 0.5
 me.materials.append(mcyc)
 
@@ -305,16 +307,39 @@ def area(name, loc, size, energy, color, target=(0, 0, 0.065), shape="RECTANGLE"
     ob.location = loc
     ob.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
     COL_STUDIO.objects.link(ob)
+    ld.use_contact_shadow = True
+    ld.contact_shadow_distance = 0.01
+    ld.contact_shadow_thickness = 0.002
+    # a matching emissive card so EEVEE's reflection probe and SSR see the softbox shape in the metal
+    if name not in ("LGT_Wall",):
+        pm = bpy.data.meshes.new("SM_Softbox_" + name[4:])
+        pm.from_pydata([(-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 0)], [], [(0, 1, 2, 3)])
+        card = bpy.data.objects.new("SM_Softbox_" + name[4:], pm)
+        COL_STUDIO.objects.link(card)
+        card.scale = (size, size_y or size, 1)
+        card.location = Vector(loc) - (Vector(target) - Vector(loc)).normalized() * 0.002
+        card.rotation_euler = ob.rotation_euler
+        em = bpy.data.materials.new("MAT_Softbox_" + name[4:])
+        em.use_nodes = True
+        nt = em.node_tree
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
+        e = nt.nodes.new("ShaderNodeEmission")
+        e.inputs["Color"].default_value = (*color, 1)
+        e.inputs["Strength"].default_value = energy / max(size * (size_y or size), 1e-4) * 0.06
+        o = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(e.outputs[0], o.inputs["Surface"])
+        card.data.materials.append(em)
     return ob
 
 
 S = 1.6 if SHOT == "lineup" else 1.0
 # narrow strips -> long crisp highlights on the cylinder, dark gaps between them show the metal
-area("LGT_Key", (-0.40 * S, -0.34 * S, 0.12), 0.06, 14 * S, (1.0, 0.96, 0.92), size_y=0.7)
+area("LGT_Key", (-0.52 * S, -0.20 * S, 0.12), 0.06, 14 * S, (1.0, 0.96, 0.92), size_y=0.7)
 area("LGT_StripL", (-0.26 * S, 0.16, 0.10), 0.03, 9 * S, (0.75, 0.85, 1.0), size_y=0.6)
 area("LGT_StripR", (0.26 * S, 0.14, 0.10), 0.03, 11 * S, (1.0, 0.55, 0.60), size_y=0.6)
 area("LGT_Top", (0.0, -0.02, 0.50), 0.30, 3.5 * S, (1, 1, 1))
-area("LGT_Front", (0.30 * S, -0.55 * S, 0.10), 0.12, 6 * S, (0.9, 0.93, 1.0), size_y=0.5)
+area("LGT_Front", (0.50 * S, -0.30 * S, 0.10), 0.12, 6 * S, (0.9, 0.93, 1.0), size_y=0.5)
 # soft glow on the back wall behind the product, for separation
 area("LGT_Wall", (0.0, 0.05, 0.03), 0.25, 3.0 * S, (0.30, 0.45, 1.0), target=(0, 0.45, 0.25))
 
@@ -345,17 +370,44 @@ cd.dof.focus_distance = (Vector(tgt) - Vector(cam.location)).length
 cd.dof.aperture_fstop = 11 if SHOT != "lid" else 8
 
 # ---------------------------------------------------------------- render
-sc.render.engine = "CYCLES"
-sc.cycles.device = "CPU"
-sc.cycles.samples = SAMPLES
-sc.cycles.use_adaptive_sampling = True
-sc.cycles.adaptive_threshold = 0.01
-sc.cycles.use_denoising = False
-sc.cycles.max_bounces = 10
-sc.cycles.glossy_bounces = 6
-sc.cycles.caustics_reflective = False
-sc.cycles.caustics_refractive = False
-sc.cycles.sample_clamp_indirect = 4.0
+SHADOW = os.environ.get("RB_SHADOW", "2048")
+sc.render.engine = "BLENDER_EEVEE"
+ee = sc.eevee
+ee.taa_render_samples = SAMPLES
+ee.use_ssr = True                 # screen-space reflections: floor + can-to-can
+ee.use_ssr_refraction = False
+ee.use_ssr_halfres = False        # full-resolution traces: smooth, not blocky
+ee.ssr_quality = 1.0
+ee.ssr_max_roughness = 0.6
+ee.ssr_thickness = 0.02
+ee.ssr_border_fade = 0.12
+ee.ssr_firefly_fac = 8.0
+ee.use_gtao = True
+ee.gtao_distance = 0.03
+ee.gtao_factor = 1.0
+ee.use_soft_shadows = True
+ee.shadow_cube_size = SHADOW
+ee.shadow_cascade_size = SHADOW
+ee.use_shadow_high_bitdepth = True
+ee.light_threshold = 0.001
+ee.use_bloom = True
+ee.bloom_threshold = 1.2
+ee.bloom_intensity = 0.02
+ee.bloom_radius = 4.0
+ee.gi_cubemap_resolution = "1024"
+ee.gi_diffuse_bounces = 2
+ee.gi_glossy_clamp = 0.0
+ee.gi_filter_quality = 3.0
+# reflection cubemap around the products + irradiance volume, baked before render
+cube = bpy.data.objects.new("LP_Cubemap", bpy.data.lightprobes.new("LP_Cubemap", "CUBE"))
+cube.location = (0, 0, 0.07)
+cube.data.influence_distance = 0.6 if SHOT == "lineup" else 0.35
+cube.data.clip_start = 0.035
+grid = bpy.data.objects.new("LP_Grid", bpy.data.lightprobes.new("LP_Grid", "GRID"))
+grid.location = (0, 0, 0.09)
+grid.scale = (0.3, 0.2, 0.1)
+for o in (cube, grid):
+    COL_STUDIO.objects.link(o)
 sc.render.resolution_x, sc.render.resolution_y = rx, ry
 sc.render.resolution_percentage = PCT
 try:
@@ -367,6 +419,11 @@ sc.view_settings.exposure = 0.0
 sc.render.image_settings.file_format = "PNG"
 sc.render.image_settings.color_depth = "16"
 sc.render.filepath = OUT
+sc.frame_set(1)
+if "--nobake" not in argv:
+    print("baking light cache"); sys.stdout.flush()
+    bpy.ops.scene.light_cache_bake()
+    print("baked"); sys.stdout.flush()
 if BLEND:
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
 bpy.ops.render.render(write_still=True)

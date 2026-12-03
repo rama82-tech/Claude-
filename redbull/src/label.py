@@ -50,15 +50,16 @@ def mark(width_px):
     return Image.open(io.BytesIO(png)).convert("RGBA")
 
 
-def text_centered(d, u, z, s, f, fill, spacing=0):
+def text_centered(d, u, z, s, f, fill, spacing=0, stroke=0, dx=0, dy=0):
+    kw = dict(font=f, fill=fill, stroke_width=stroke, stroke_fill=fill)
     if spacing:
         w = sum(d.textlength(c, font=f) for c in s) + spacing * (len(s) - 1)
-        x = x_of(u) - w / 2
+        x = x_of(u) - w / 2 + dx
         for c in s:
-            d.text((x, y_of(z)), c, font=f, fill=fill, anchor="ls")
+            d.text((x, y_of(z) + dy), c, anchor="ls", **kw)
             x += d.textlength(c, font=f) + spacing
     else:
-        d.text((x_of(u), y_of(z)), s, font=f, fill=fill, anchor="ms")
+        d.text((x_of(u) + dx, y_of(z) + dy), s, anchor="ms", **kw)
 
 
 FLAVORS = {
@@ -114,13 +115,36 @@ def build(flavor="energy"):
 
         # typed wordmark and descriptor in white base coat (not the brand's lettering)
         def white_text(z, s, f, spacing=0):
+            # legibility under a specular streak: a thin dark keyline plus a soft drop shadow,
+            # printed as dark ink (non-white, lower gloss) under the light lettering
+            if TXT_WHITE:
+                nonlocal col
+                k = max(2, int(0.16 * PX))
+                m = Image.new("L", (W, HP), 0)
+                dm_ = ImageDraw.Draw(m)
+                sh = Image.new("L", (W, HP), 0)
+                ds_ = ImageDraw.Draw(sh)
+                text_centered(dm_, u, z, s, f, 255, spacing, stroke=k)
+                text_centered(ds_, u, z, s, f, 255, spacing, stroke=k, dx=int(0.30 * PX), dy=int(0.38 * PX))
+                sh = sh.filter(ImageFilter.GaussianBlur(0.35 * PX)).point(lambda v: int(v * 0.75))
+                a = np.maximum(np.array(m, np.float32), np.array(sh, np.float32))[..., None] / 255.0
+                ink = np.array(BAND_D, np.float32) * 0.35
+                c = np.array(col, np.float32)
+                col = Image.fromarray((c * (1 - a) + ink * a).astype(np.uint8))
+                rr = np.array(rgh, np.float32)
+                rgh.paste(Image.fromarray((rr * (1 - a[..., 0]) + 110 * a[..., 0]).astype(np.uint8)))
+                mm = np.array(met, np.float32)
+                met.paste(Image.fromarray((mm * (1 - a[..., 0]) + 150 * a[..., 0]).astype(np.uint8)))
             tm = 0 if TXT_WHITE else 150
             for img, fill in ((col, TXT), (met, tm), (rgh, 95)):
                 text_centered(ImageDraw.Draw(img), u, z, s, f, fill, spacing)
+            return col
 
-        white_text(44.0, "Red Bull", font("Inter-ExtraBold.otf", 9.0))
-        white_text(34.5, desc, font("Inter-Bold.otf", 3.4), spacing=int(0.9 * PX))
-        white_text(18.0, "250 ml", font("Inter-Medium.otf", 3.0))
+        col = white_text(44.0, "Red Bull", font("Inter-ExtraBold.otf", 9.0))
+        dc = ImageDraw.Draw(col)
+        col = white_text(34.5, desc, font("Inter-Bold.otf", 3.4), spacing=int(0.9 * PX))
+        col = white_text(18.0, "250 ml", font("Inter-Medium.otf", 3.0))
+        dc = ImageDraw.Draw(col)
 
     # side panels (u = 0 / 0.5): small print, all in white over navy
     small = font("Inter-Medium.otf", 1.45)
