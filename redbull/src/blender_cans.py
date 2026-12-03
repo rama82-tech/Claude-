@@ -14,8 +14,11 @@ from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 SHOT = argv[0]
-LINEUP = SHOT in ("lineup", "splash")
-SPLASH = SHOT == "splash"
+LINEUP = SHOT in ("lineup", "splash", "vC")
+SPLASH = SHOT in ("splash", "vA", "vB", "vC")   # chilled look + water FX
+FX_SPLASH = SHOT in ("splash", "vC")
+POOL = SHOT != "vB"
+NORENDER = "--norender" in sys.argv
 OUT = argv[1]
 SAMPLES = int(argv[2]) if len(argv) > 2 else 256
 PCT = int(argv[3]) if len(argv) > 3 else 100
@@ -422,7 +425,7 @@ ee.use_bloom = False
 ee.bloom_threshold = 1.2
 ee.bloom_intensity = 0.02
 ee.bloom_radius = 4.0
-ee.gi_cubemap_resolution = "1024"
+ee.gi_cubemap_resolution = os.environ.get("RB_CUBE", "1024")
 ee.gi_diffuse_bounces = 2
 ee.gi_glossy_clamp = 0.0
 ee.gi_filter_quality = 3.0
@@ -434,6 +437,9 @@ cube.data.clip_start = 0.035
 grid = bpy.data.objects.new("LP_Grid", bpy.data.lightprobes.new("LP_Grid", "GRID"))
 grid.location = (0, 0, 0.09)
 grid.scale = (0.3, 0.2, 0.1)
+if os.environ.get("RB_FASTBAKE"):
+    grid.data.grid_resolution_x = grid.data.grid_resolution_y = grid.data.grid_resolution_z = 2
+    ee.gi_diffuse_bounces = 1
 for o in (cube, grid):
     COL_STUDIO.objects.link(o)
 sc.render.resolution_x, sc.render.resolution_y = rx, ry
@@ -447,6 +453,8 @@ sc.view_settings.exposure = 0.0
 sc.render.image_settings.file_format = "PNG"
 sc.render.image_settings.color_depth = "16"
 sc.render.filepath = OUT
+if NORENDER:
+    raise SystemExit("__built__")
 sc.frame_set(1)
 if "--nobake" not in argv:
     print("baking light cache"); sys.stdout.flush()

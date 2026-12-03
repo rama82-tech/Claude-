@@ -279,11 +279,10 @@ def back_glow():
     gr = nt.nodes.new("ShaderNodeTexGradient")
     gr.gradient_type = "SPHERICAL"
     mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Location"].default_value = (0.5, 0.5, 0)
-    mp.inputs["Scale"].default_value = (2.0, 2.0, 1)
-    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
-    # mapping: centre the sphere gradient on the card
-    mp.vector_type = "TEXTURE"
+    # object space of the card spans -0.5..0.5 in x and z: scale to -1..1 for a radial falloff
+    mp.vector_type = "POINT"
+    mp.inputs["Scale"].default_value = (2.0, 2.0, 2.0)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
     nt.links.new(mp.outputs["Vector"], gr.inputs["Vector"])
     cr = nt.nodes.new("ShaderNodeValToRGB")
     cr.color_ramp.elements[0].position = 0.0
@@ -303,20 +302,24 @@ def back_glow():
 
 # backdrop: matte and near-black in this shot so it cannot mirror the rim softboxes
 pbs = bpy.data.materials["MAT_Cyc"].node_tree.nodes["Principled BSDF"]
-pbs.inputs["Roughness"].default_value = 0.65
+pbs.inputs["Roughness"].default_value = 0.30 if POOL else 0.2
+pbs.inputs["Specular IOR Level"].default_value = 0.12 if POOL else 0.25
 pbs.inputs["Base Color"].default_value = (0.002, 0.0025, 0.004, 1)
 import time as _t
 _t0 = _t.time()
-pool()
+if POOL:
+    pool()
 print("t pool", round(_t.time() - _t0, 1)); sys.stdout.flush()
 for i, c in enumerate(cans):
     condensation(c, 100 + i)
 print("t condensation", round(_t.time() - _t0, 1)); sys.stdout.flush()
-splash()
+if FX_SPLASH:
+    splash()
 print("t splash", round(_t.time() - _t0, 1)); sys.stdout.flush()
-meniscus()
+if POOL:
+    meniscus()
 back_glow()
 
 # rim lights: strong, high and behind, cool white; light the splash and the can edges
-area("LGT_RimL", (-0.40, 0.42, 0.34), 0.10, 70, (0.88, 0.94, 1.0), target=(-0.05, 0.0, 0.09), size_y=0.5)
-area("LGT_RimR", (0.40, 0.42, 0.34), 0.10, 70, (0.88, 0.94, 1.0), target=(0.05, 0.0, 0.09), size_y=0.5)
+area("LGT_RimL", (-0.40, 0.42, 0.34), 0.10, 32, (0.88, 0.94, 1.0), target=(-0.05, 0.0, 0.09), size_y=0.5)
+area("LGT_RimR", (0.40, 0.42, 0.34), 0.10, 32, (0.88, 0.94, 1.0), target=(0.05, 0.0, 0.09), size_y=0.5)
