@@ -4,6 +4,8 @@ rings ripple out from its base, condensation beads on the can, fine spray hangs 
 LD_PRELOAD=build/manta_shim.so xvfb-run -a blender -b -P src/blender_can_splash_burst.py -- bake [res]
 xvfb-run -a blender -b -P src/blender_can_splash_burst.py -- preview 12,16,20 [res]          (Workbench frames)
 xvfb-run -a blender -b -P src/blender_can_splash_burst.py -- render <frame> <out.png> [W H samples] [res]
+    env BURST_VIEW=macro (bull/condensation close-up), BURST_NOCAN=1 (clean plate), BURST_PASSES=<dir> (writes
+    depth_####.png = normalised inverse depth, mask1/2/3_####.png = can / water / pool, for compose_burst_video.py)
 
 The burst: sixteen small inflow emitters just behind the can, fanned out radially (with jitter) in the XZ plane (velocity given
 explicitly, slightly away from camera so the label stays clear), on for frames 7-8 only; domain time scale 0.25;
@@ -270,5 +272,64 @@ sc.render.resolution_percentage = 100
 sc.render.filepath = OUT_S
 sc.frame_set(FRAME)
 load_liquid(FRAME)
+
+# ---------------------------------------------------------------- plates for the 2.5D video (compose_burst_video.py)
+VIEW = os.environ.get("BURST_VIEW", "main")
+if VIEW == "macro":                               # bull mark + condensation, shallow focus, arch as bokeh
+    cam.data.lens = 100
+    cam.location = (0.014, -0.215, 0.090)
+    mt = Vector((0.003, -R_CAN, 0.085))
+    cam.rotation_euler = (mt - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.dof.focus_distance = (mt - cam.location).length
+    cam.data.dof.aperture_fstop = 2.8
+can_objs = list(G["COL_CAN"].all_objects) + [bpy.data.objects["SM_Condensation"]]
+if os.environ.get("BURST_NOCAN"):                 # clean plate: everything but the can (and its beads)
+    for ob in can_objs:
+        ob.hide_render = True
+PASSES = os.environ.get("BURST_PASSES")
+if PASSES:
+    for ob in can_objs:
+        ob.pass_index = 1
+    for n in ("LIQ_Burst", "SM_Spray"):
+        bpy.data.objects[n].pass_index = 2
+    pool.pass_index = 3
+    vl = sc.view_layers[0]
+    vl.use_pass_z = True
+    vl.use_pass_object_index = True
+    sc.use_nodes = True
+    sc.render.use_compositing = True
+    ct = sc.node_tree
+    ct.nodes.clear()
+    rl = ct.nodes.new("CompositorNodeRLayers")
+    co = ct.nodes.new("CompositorNodeComposite")
+    ct.links.new(rl.outputs["Image"], co.inputs["Image"])
+    fo = ct.nodes.new("CompositorNodeOutputFile")
+    fo.base_path = PASSES
+    fo.format.file_format = "PNG"
+    fo.format.color_mode = "BW"
+    fo.format.color_depth = "16"
+    fo.file_slots.clear()
+    # inverse depth, 0 at 1/ZFAR .. 1 at 1/ZNEAR
+    znear, zfar = (0.12, 3.0) if VIEW == "macro" else (0.5, 4.0)
+    inv = ct.nodes.new("CompositorNodeMath")
+    inv.operation = "DIVIDE"
+    inv.inputs[0].default_value = 1.0
+    ct.links.new(rl.outputs["Depth"], inv.inputs[1])
+    mr = ct.nodes.new("CompositorNodeMapRange")
+    mr.inputs["From Min"].default_value = 1 / zfar
+    mr.inputs["From Max"].default_value = 1 / znear
+    mr.inputs["To Min"].default_value = 0.0
+    mr.inputs["To Max"].default_value = 1.0
+    mr.use_clamp = True
+    ct.links.new(inv.outputs[0], mr.inputs["Value"])
+    fo.file_slots.new("depth_")
+    ct.links.new(mr.outputs[0], fo.inputs["depth_"])
+    for idx in (1, 2, 3):
+        im = ct.nodes.new("CompositorNodeIDMask")
+        im.index = idx
+        im.use_antialiasing = True
+        ct.links.new(rl.outputs["IndexOB"], im.inputs["ID value"])
+        fo.file_slots.new(f"mask{idx}_")
+        ct.links.new(im.outputs["Alpha"], fo.inputs[f"mask{idx}_"])
 bpy.ops.render.render(write_still=True)
 print("done", OUT_S)
