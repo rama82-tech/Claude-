@@ -141,7 +141,7 @@ def mat_metal(name, rgb, rough, aniso=0.0):
 
 
 MAT_LID = mat_metal("MAT_Lid_Aluminium", (0.80, 0.81, 0.83), 0.24, aniso=0.5)
-MAT_TAB = mat_metal("MAT_Tab_Aluminium", (0.84, 0.85, 0.87), 0.18)
+MAT_TAB = mat_metal("MAT_Tab_Aluminium", (0.84, 0.85, 0.87), 0.22)        # guide: bare aluminium, 0.18-0.25
 MAT_SCORE = mat_metal("MAT_Score", (0.45, 0.46, 0.48), 0.45)
 
 
@@ -388,6 +388,25 @@ area("LGT_Front", (0.50 * S, -0.30 * S, 0.10), 0.12, 6 * S, (0.9, 0.93, 1.0), si
 # soft glow on the back wall behind the product, for separation
 area("LGT_Wall", (0.0, 0.05, 0.03), 0.25, 3.0 * S, (0.30, 0.45, 1.0), target=(0, 0.45, 0.25))
 
+if SHOT in ("hero", "lid"):
+    # single-can product shots: a broad soft reflector above and behind, so the flat tab and lid read as
+    # bright brushed aluminium instead of mirroring the dark studio ceiling
+    area("LGT_TopBack", (0.0, 0.42, 0.40), 0.40, 0.7, (1.0, 0.99, 0.97), target=(0, 0, 0.13), size_y=0.16)
+    # backdrop: keep the floor glossy (crisp can reflection) but make the curved wall matte, so it shows a
+    # soft gradient instead of hard mirrored softbox bars
+    _ct = mcyc.node_tree
+    _g = _ct.nodes.new("ShaderNodeNewGeometry")
+    _sz = _ct.nodes.new("ShaderNodeSeparateXYZ")
+    _ct.links.new(_g.outputs["Position"], _sz.inputs["Vector"])
+    for _sock, lo, hi in (("Roughness", 0.07, 0.50), ("Specular IOR Level", 0.5, 0.08)):
+        _m = _ct.nodes.new("ShaderNodeMapRange")
+        _m.inputs["From Min"].default_value = 0.004
+        _m.inputs["From Max"].default_value = 0.05
+        _m.inputs["To Min"].default_value = lo
+        _m.inputs["To Max"].default_value = hi
+        _ct.links.new(_sz.outputs["Z"], _m.inputs["Value"])
+        _ct.links.new(_m.outputs["Result"], pb.inputs[_sock])
+
 if SPLASH:
     exec(open(os.path.join(ROOT, "src", "splash_fx.py")).read(), globals())
 
@@ -459,6 +478,8 @@ if os.environ.get("RB_FASTBAKE"):
     ee.gi_diffuse_bounces = 1
 for o in (cube, grid):
     COL_STUDIO.objects.link(o)
+if os.environ.get("RB_RES"):
+    rx, ry = (int(v) for v in os.environ["RB_RES"].split("x"))
 sc.render.resolution_x, sc.render.resolution_y = rx, ry
 sc.render.resolution_percentage = PCT
 try:
