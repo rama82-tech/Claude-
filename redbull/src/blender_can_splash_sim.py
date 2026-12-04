@@ -1,6 +1,9 @@
 """Hero can hit by a Mantaflow liquid splash (blender_scripts/mantaflow_splash.py), rendered in Cycles.
 
-xvfb-run -a blender -b -P src/blender_can_splash_sim.py -- bake [resolution]
+xvfb-run -a blender -b -P src/blender_can_splash_sim.py -- save [resolution]      (scene .blend for the baker)
+~/bpy42/bin/python src/manta_bake_42.py build/splash_sim_<res>.blend build/manta_mesh_<res>
+xvfb-run -a blender -b -P src/blender_can_splash_sim.py -- bake [resolution]      (in-process; needs a Blender
+                                                                                    whose Python is <= 3.11)
 xvfb-run -a blender -b -P src/blender_can_splash_sim.py -- preview 10,14,18,22 [resolution]     (Workbench strip)
 xvfb-run -a blender -b -P src/blender_can_splash_sim.py -- render <frame> <out.png> [W H samples] [resolution]
 
@@ -17,7 +20,7 @@ from mathutils import Vector
 ROOT_S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 MODE = _a[0] if _a else "bake"
-if MODE == "bake":
+if MODE in ("bake", "save"):
     RES = int(_a[1]) if len(_a) > 1 else 128
 elif MODE == "preview":
     FRAMES = [int(f) for f in _a[1].split(",")]
@@ -45,6 +48,7 @@ can = bpy.data.objects["SM_Can_energy"]
 # clear water: transmission 1, IOR 1.333, roughness 0.01
 water = bpy.data.materials.new("MAT_Water_Sim")
 water.use_nodes = True
+water.use_fake_user = True          # kept in the saved .blend for the external baker
 pb = water.node_tree.nodes["Principled BSDF"]
 pb.inputs["Base Color"].default_value = (1, 1, 1, 1)
 pb.inputs["Transmission Weight"].default_value = 1.0
@@ -52,8 +56,7 @@ pb.inputs["IOR"].default_value = 1.333
 pb.inputs["Roughness"].default_value = 0.01
 
 CACHE = os.path.join(ROOT_S, "build", f"manta_can_{RES}")
-dom = MF["add_mantaflow_splash"](
-    colliders=[can],
+SPLASH = dict(
     bounds=((-0.12, -0.12, 0.0), (0.12, 0.11, 0.26)),
     flow_center=(0.0, 0.075, 0.035),     # plane directly behind the can
     flow_size=(0.11, 0.06),
@@ -66,8 +69,8 @@ dom = MF["add_mantaflow_splash"](
     particle_sampling=4,
     particle_radius=1.6,
     frame_end=48,
-    material=water,
 )
+COLLIDERS = ["SM_Can_energy"]
 sc.frame_start, sc.frame_end = 1, 48
 
 # a little more room around the can for the liquid: 85 mm, pulled back
@@ -79,12 +82,40 @@ cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
 cam.data.dof.focus_distance = (tgt - cam.location).length
 cam.data.dof.aperture_fstop = 11
 
+if MODE == "save":
+    # no Fluid modifiers here: evaluating one initialises Mantaflow, which aborts under Python 3.12
+    import json
+    bl = os.path.join(ROOT_S, "build", f"splash_sim_{RES}.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=bl)
+    json.dump(dict(SPLASH, colliders=COLLIDERS, material="MAT_Water_Sim"), open(bl[:-6] + ".json", "w"), indent=1)
+    raise SystemExit(0)
+
 if MODE == "bake":
     import time
+    dom = MF["add_mantaflow_splash"](colliders=[bpy.data.objects[n] for n in COLLIDERS], material=water, **SPLASH)
     t = time.time()
     MF["bake"](dom)
     print("baked", RES, "in %.0f s" % (time.time() - t))
     raise SystemExit(0)
+
+# baked liquid surface for a frame, exported by manta_bake_42.py (Mantaflow aborts under this Blender's Python 3.12)
+MESH_DIR = os.path.join(ROOT_S, "build", f"manta_mesh_{RES}")
+
+
+def load_liquid(frame):
+    import numpy as np
+    d = np.load(os.path.join(MESH_DIR, f"{frame:04d}.npz"))
+    me = bpy.data.meshes.new(f"LIQ_{frame}")
+    me.from_pydata(d["v"].tolist(), [], d["f"].tolist())
+    me.materials.append(water)
+    me.shade_smooth()
+    ob = bpy.data.objects.get("LIQ_Splash")
+    if ob is None:
+        ob = bpy.data.objects.new("LIQ_Splash", me)
+        sc.collection.objects.link(ob)
+    ob.data = me
+    print("liquid", frame, len(d["v"]), "verts")
+
 
 if MODE == "preview":
     sc.render.engine = "BLENDER_WORKBENCH"
@@ -95,6 +126,7 @@ if MODE == "preview":
     cam.data.dof.use_dof = False
     for f in FRAMES:
         sc.frame_set(f)
+        load_liquid(f)
         sc.render.filepath = os.path.join(ROOT_S, "build", f"splash_prev_{RES}_{f:03d}.png")
         bpy.ops.render.render(write_still=True)
     raise SystemExit(0)
@@ -118,5 +150,6 @@ sc.render.resolution_x, sc.render.resolution_y = RX, RY
 sc.render.resolution_percentage = 100
 sc.render.filepath = OUT_S
 sc.frame_set(FRAME)
+load_liquid(FRAME)
 bpy.ops.render.render(write_still=True)
 print("done", OUT_S)
