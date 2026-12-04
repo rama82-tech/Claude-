@@ -214,8 +214,8 @@ mul.operation = "MULTIPLY"
 L.new(wv.outputs["Fac"], mul.inputs[0])
 L.new(dec.outputs["Result"], mul.inputs[1])
 bump = nt.nodes.new("ShaderNodeBump")
-bump.inputs["Strength"].default_value = 0.55
-bump.inputs["Distance"].default_value = 0.0012
+bump.inputs["Strength"].default_value = 1.0
+bump.inputs["Distance"].default_value = 0.004
 L.new(mul.outputs["Value"], bump.inputs["Height"])
 L.new(bump.outputs["Normal"], pp.inputs["Normal"])
 pm.materials.append(mp)
