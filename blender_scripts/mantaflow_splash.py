@@ -16,6 +16,7 @@
 """
 import os
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -26,8 +27,30 @@ def _fluid(ob, kind):
     return m
 
 
-def add_mantaflow_splash(colliders, bounds, flow_center, flow_size, flow_dir, speed, cache_dir,
-                         resolution=128, time_scale=0.25, inflow_frames=(7, 8), particle_sampling=4,
+def _flow(ob, velocity, inflow_frames, frame_start, planar):
+    fs = _fluid(ob, "FLOW").flow_settings
+    fs.flow_type = "LIQUID"
+    fs.flow_behavior = "INFLOW"                        # continuous, controlled stream rather than falling blobs
+    fs.flow_source = "MESH"
+    fs.use_plane_init = planar                         # Is Planar: emit from an open plane
+    fs.surface_distance = 1.5                          # Surface Emission
+    fs.use_initial_velocity = True
+    # Blender 4.0 (headless) emitted with zero velocity from the Normal factor, so the direction is given as the
+    # explicit initial velocity instead.
+    fs.velocity_normal = 0.0
+    fs.velocity_coord = velocity
+    fs.subframes = 2
+    # emit only for a short burst so the scene does not flood
+    a, b = inflow_frames
+    for f, on in ((frame_start, False), (a - 1, False), (a, True), (b, True), (b + 1, False)):
+        fs.use_inflow = on
+        fs.keyframe_insert("use_inflow", frame=f)
+    ob.hide_render = True
+    return fs
+
+
+def add_mantaflow_splash(colliders, bounds, cache_dir, flow_center=None, flow_size=None, flow_dir=None, speed=2.0,
+                         emitters=(), resolution=128, time_scale=0.25, inflow_frames=(7, 8), particle_sampling=4,
                          particle_radius=1.6, mesh_upres=2, frame_start=1, frame_end=48, material=None,
                          open_sides=("front", "back", "left", "right", "top"), collection=None):
     col = collection or bpy.context.scene.collection
@@ -67,35 +90,30 @@ def add_mantaflow_splash(colliders, bounds, flow_center, flow_size, flow_dir, sp
     ds.cache_frame_end = frame_end
 
     # ---------------------------------------------------------------- 2. inflow plane behind the products
-    d = Vector(flow_dir).normalized()
-    w, h = flow_size
-    pm = bpy.data.meshes.new("FLOW_Splash")
-    pm.from_pydata([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [],
-                   [(0, 1, 2, 3)])
-    pm.update()
-    pm.validate()
-    flow = bpy.data.objects.new("FLOW_Splash", pm)
-    col.objects.link(flow)
-    flow.location = flow_center
-    flow.rotation_euler = d.to_track_quat("Z", "Y").to_euler()     # plane normal (+Z) along flow_dir
-    flow.hide_render = True
-    fs = _fluid(flow, "FLOW").flow_settings
-    fs.flow_type = "LIQUID"
-    fs.flow_behavior = "INFLOW"                        # continuous, controlled stream rather than falling blobs
-    fs.flow_source = "MESH"
-    fs.use_plane_init = True                           # Is Planar: emit from the open plane
-    fs.surface_distance = 1.5                          # Surface Emission
-    fs.use_initial_velocity = True
-    # shoot along the plane normal, at the products. Blender 4.0 (headless) emitted this plane's liquid with zero
-    # velocity from the Normal factor, so the same normal direction is given as the explicit initial velocity.
-    fs.velocity_normal = 0.0
-    fs.velocity_coord = d * speed
-    fs.subframes = 2
-    # emit only for a short burst so the scene does not flood
-    a, b = inflow_frames
-    for f, on in ((frame_start, False), (a - 1, False), (a, True), (b, True), (b + 1, False)):
-        fs.use_inflow = on
-        fs.keyframe_insert("use_inflow", frame=f)
+    if flow_center is not None:
+        d = Vector(flow_dir).normalized()
+        w, h = flow_size
+        pm = bpy.data.meshes.new("FLOW_Splash")
+        pm.from_pydata([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [],
+                       [(0, 1, 2, 3)])
+        pm.update()
+        flow = bpy.data.objects.new("FLOW_Splash", pm)
+        col.objects.link(flow)
+        flow.location = flow_center
+        flow.rotation_euler = d.to_track_quat("Z", "Y").to_euler()     # plane normal (+Z) along flow_dir
+        _flow(flow, d * speed, inflow_frames, frame_start, planar=True)
+    # extra closed emitters (small spheres), each with its own velocity: several overlapping ones fanned out
+    # radially make one burst sheet
+    for i, (c, r, vel) in enumerate(emitters):
+        em = bpy.data.meshes.new(f"FLOW_Burst_{i}")
+        bm_ = bmesh.new()
+        bmesh.ops.create_icosphere(bm_, subdivisions=2, radius=r)
+        bm_.to_mesh(em)
+        bm_.free()
+        ob = bpy.data.objects.new(f"FLOW_Burst_{i}", em)
+        col.objects.link(ob)
+        ob.location = c
+        _flow(ob, Vector(vel), inflow_frames, frame_start, planar=False)
 
     # ---------------------------------------------------------------- collision objects
     for ob in colliders:
