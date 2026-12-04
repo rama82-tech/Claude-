@@ -5,7 +5,8 @@ LD_PRELOAD=build/manta_shim.so xvfb-run -a blender -b -P src/blender_can_splash_
 xvfb-run -a blender -b -P src/blender_can_splash_burst.py -- preview 12,16,20 [res]          (Workbench frames)
 xvfb-run -a blender -b -P src/blender_can_splash_burst.py -- render <frame> <out.png> [W H samples] [res]
     env BURST_VIEW=macro (bull/condensation close-up), BURST_NOCAN=1 (clean plate), BURST_PASSES=<dir> (writes
-    depth_####.png = normalised inverse depth, mask1/2/3_####.png = can / water / pool, for compose_burst_video.py)
+    depth_####.png = normalised inverse depth, mask1/2/3_####.png = can / water / pool, albedo_/normal_####.hdr for
+    OpenImageDenoise), BURST_BORDER=x0,x1,y0,y1 (render a region only: the clean plate needs just the can's area)
 
 The burst: sixteen small inflow emitters just behind the can, fanned out radially (with jitter) in the XZ plane (velocity given
 explicitly, slightly away from camera so the label stays clear), on for frames 7-8 only; domain time scale 0.25;
@@ -286,6 +287,12 @@ can_objs = list(G["COL_CAN"].all_objects) + [bpy.data.objects["SM_Condensation"]
 if os.environ.get("BURST_NOCAN"):                 # clean plate: everything but the can (and its beads)
     for ob in can_objs:
         ob.hide_render = True
+if os.environ.get("BURST_BORDER"):               # render only a region (x0,x1,y0,y1 normalised, y from the bottom)
+    x0, x1, y0, y1 = (float(v) for v in os.environ["BURST_BORDER"].split(","))
+    sc.render.use_border = True
+    sc.render.use_crop_to_border = False
+    sc.render.border_min_x, sc.render.border_max_x = x0, x1
+    sc.render.border_min_y, sc.render.border_max_y = y0, y1
 PASSES = os.environ.get("BURST_PASSES")
 if PASSES:
     for ob in can_objs:
@@ -324,6 +331,24 @@ if PASSES:
     ct.links.new(inv.outputs[0], mr.inputs["Value"])
     fo.file_slots.new("depth_")
     ct.links.new(mr.outputs[0], fo.inputs["depth_"])
+    # Albedo + Normal for OpenImageDenoise (denoise_plate.py), as float Radiance HDR; normal stored as n*0.5+0.5
+    sc.view_layers[0].cycles.denoising_store_passes = True
+    fa = ct.nodes.new("CompositorNodeOutputFile")
+    fa.base_path = PASSES
+    fa.format.file_format = "HDR"
+    fa.file_slots.clear()
+    fa.file_slots.new("albedo_")
+    ct.links.new(rl.outputs["Denoising Albedo"], fa.inputs["albedo_"])
+    m1 = ct.nodes.new("CompositorNodeMixRGB")
+    m1.blend_type = "MULTIPLY"
+    m1.inputs[2].default_value = (0.5, 0.5, 0.5, 1)
+    ct.links.new(rl.outputs["Denoising Normal"], m1.inputs[1])
+    m2 = ct.nodes.new("CompositorNodeMixRGB")
+    m2.blend_type = "ADD"
+    m2.inputs[2].default_value = (0.5, 0.5, 0.5, 1)
+    ct.links.new(m1.outputs[0], m2.inputs[1])
+    fa.file_slots.new("normal_")
+    ct.links.new(m2.outputs[0], fa.inputs["normal_"])
     for idx in (1, 2, 3):
         im = ct.nodes.new("CompositorNodeIDMask")
         im.index = idx

@@ -45,7 +45,8 @@ def rd(name, flag=cv2.IMREAD_UNCHANGED):
 
 
 def rgb(name):
-    return cv2.cvtColor(rd(name, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+    a = rd(name)
+    return cv2.cvtColor(a, cv2.COLOR_BGR2RGB).astype(np.float32) / (65535.0 if a.dtype == np.uint16 else 255.0)
 
 
 def gray16(name):
@@ -81,14 +82,30 @@ def noise_field(h, w, cells, seed):
 
 # ---------------------------------------------------------------- plates
 main = rgb("main.png")
-clean = rgb("clean.png")
 macro = rgb("macro.png")
 Hm, Wm = main.shape[:2]
 inv_main = gray16("main/depth_0011.png")
-inv_bg = gray16("clean/depth_0011.png")
 m_can = gray16("main/mask1_0011.png")
-m_spl = gray16("clean/mask2_0011.png")
-m_pool = gray16("clean/mask3_0011.png")
+# the clean plate (no can) is rendered only inside CLEAN_BORDER (x0, x1, y0, y1, normalised, y from the bottom; must
+# match render_burst_plates.sh); outside it, it is identical to the main plate
+CLEAN_BORDER = (0.34, 0.66, 0.0, 0.67)
+_yy, _xx = np.mgrid[0:Hm, 0:Wm].astype(np.float32)
+_bx0, _bx1 = CLEAN_BORDER[0] * Wm, CLEAN_BORDER[1] * Wm
+_by0, _by1 = (1 - CLEAN_BORDER[3]) * Hm, (1 - CLEAN_BORDER[2]) * Hm
+_fe = 24.0 * Wm / 2160
+WB = (np.clip((_xx - _bx0) / _fe, 0, 1) * np.clip((_bx1 - _xx) / _fe, 0, 1) *
+      np.clip((_yy - _by0) / _fe, 0, 1) * np.clip((_by1 - _yy) / _fe + (_by1 >= Hm - 1), 0, 1)).astype(np.float32)
+
+
+def merged(a_main, a_clean):
+    w = WB if a_main.ndim == 2 else WB[..., None]
+    return a_main * (1 - w) + a_clean * w
+
+
+clean = merged(main, rgb("clean.png"))
+inv_bg = merged(inv_main, gray16("clean/depth_0011.png"))
+m_spl = merged(gray16("main/mask2_0011.png"), gray16("clean/mask2_0011.png"))
+m_pool = merged(gray16("main/mask3_0011.png"), gray16("clean/mask3_0011.png"))
 m_can_macro = gray16("macro/mask1_0011.png")
 Hc, Wc = macro.shape[:2]
 SC = Wm / 2160.0                                   # pixel constants below are tuned for the 2160-wide master
@@ -98,6 +115,7 @@ CAN_X, CAN_TOP, CAN_BASE = float(xs.mean()), float(ys.min()), float(ys.max())
 CAN_HW = float(xs.max() - xs.min()) / 2
 INV_CAN = float(np.median(inv_main[m_can > 0.5]))
 BURST = (CAN_X, CAN_BASE - (0.078 / 0.134) * (CAN_BASE - CAN_TOP))
+DMAX = float(np.abs(inv_bg - INV_CAN).max())                   # largest inverse-depth difference to the focus
 print("can x %.0f top %.0f base %.0f  inv %.3f" % (CAN_X, CAN_TOP, CAN_BASE, INV_CAN))
 
 # can layer = can + its reflection in the pool (where the full render differs from the can-free one)
@@ -112,7 +130,7 @@ NZ = [noise_field(Hm, Wm, (18, 32), s) for s in (1, 2, 3, 4)]      # slow refrac
 NZH = [noise_field(Hm, Wm, (90, 160), s) for s in (5, 6)]          # sparkle
 
 
-def remap(src, x, y, border=cv2.BORDER_REPLICATE):
+def remap(src, x, y, border=cv2.BORDER_REFLECT_101):
     return cv2.remap(src, np.asarray(x, np.float32), np.asarray(y, np.float32), cv2.INTER_LINEAR,
                      borderMode=border, borderValue=0)
 
@@ -173,9 +191,10 @@ def camera(t, aspect):
         return z, c, par, 0.0, smooth(0.2, 1.6, t), 0.0, 1.0
     if t < 6.0:                                     # can slides in, slow push-in with parallax
         u = (t - 2.0) / 4.0
-        z = lerp(1.15, 1.32, ease_in_out(u))
+        z = lerp(1.24, 1.38, ease_in_out(u))
         c = (0.5, lerp(0.53, 0.505, u)) if not sq else (0.5, lerp(0.47, 0.455, u))
-        par = (lerp(-900, 500, ease_in_out(u)), lerp(-80, 40, u))
+        # parallax sized to the window's margin (DMAX * |par| <= margin), so nothing is sampled past the plate
+        par = (lerp(-380, 320, ease_in_out(u)), lerp(-60, 30, u))
         slide = lerp(1500.0, 0.0, ease_out((t - 2.0) / 2.6, 3))
         return z, c, par, slide, 1.0, 0.0, 0.8
     if t < 10.0:                                    # macro (separate plate)
@@ -220,6 +239,13 @@ def wide_frame(t, aspect, W, H):
     mx = cxp + (u[None, :] - W / 2) * s + np.zeros((H, 1), np.float32)
     my = cyp + (v[:, None] - H / 2) * s + np.zeros((1, W), np.float32)
     S = lambda a: remap(a, mx, my)
+    # keep every parallax shift inside the plate: scale the offset down where the window has no margin left
+    # (sampling past the plate edge is what smears edge pixels into horizontal streaks)
+    mxa, mya = cxp - W / 2 * s, cyp - H / 2 * s
+    marg_x = max(0.0, min(mxa, Wm - (mxa + W * s)) - 2)
+    marg_y = max(0.0, min(mya, Hm - (mya + H * s)) - 2)
+    par = (par[0] * min(1.0, marg_x / max(DMAX * abs(par[0]), 1e-6)),
+           par[1] * min(1.0, marg_y / max(DMAX * abs(par[1]), 1e-6)))
     invd = S(inv_bg)
     pool = S(m_pool)
     spl = S(m_spl)
