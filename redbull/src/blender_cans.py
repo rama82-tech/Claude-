@@ -391,7 +391,7 @@ area("LGT_Wall", (0.0, 0.05, 0.03), 0.25, 3.0 * S, (0.30, 0.45, 1.0), target=(0,
 if SHOT in ("hero", "lid"):
     # single-can product shots: a broad soft reflector above and behind, so the flat tab and lid read as
     # bright brushed aluminium instead of mirroring the dark studio ceiling
-    area("LGT_TopBack", (0.0, 0.42, 0.40), 0.40, 0.7, (1.0, 0.99, 0.97), target=(0, 0, 0.13), size_y=0.16)
+    area("LGT_TopBack", (0.0, 0.42, 0.40), 0.40, float(os.environ.get("RB_TOPBACK", "0.3")), (1.0, 0.99, 0.97), target=(0, 0, 0.13), size_y=0.16)
     # backdrop: keep the floor glossy (crisp can reflection) but make the curved wall matte, so it shows a
     # soft gradient instead of hard mirrored softbox bars
     _ct = mcyc.node_tree
