@@ -54,12 +54,28 @@ mat = SW["build_worn_material"](
     split_z=0.064,                     # object Z in metres: the label's 64 mm split
     dirt=(0.035, 0.022, 0.012),        # darker brownish crevice grime
     bare_metal=(0.32, 0.32, 0.34),     # medium-dark gray exposed aluminium
-    edge_width=0.0015,
+    edge_width=0.004,
+    edge_from=0.975,                   # a little wider scuffing at the shoulder and chime
+    curv_stops=(0.53, 0.58),           # SEG-192 cylinder wall sits near 0.51: only shoulders/rims highlight
+    paint_rough=(0.26, 0.48),          # glossy can enamel, rougher in the grime
     decal_image=decal,
     decal_threshold=0.10,
     seed=4.0,
 )
 can.data.materials[0] = mat
+if os.environ.get("RB_WORN_DEBUG"):
+    # masks as emission: R curvature, G edge (bare metal), B AO dirt
+    nt = mat.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    edge = bsdf.inputs["Metallic"].links[0].from_socket
+    aom = [n for n in nt.nodes if n.type == "BUMP"][0].inputs["Height"].links[0].from_socket
+    curv = [n for n in nt.nodes if n.type == "MATH" and n.operation == "MULTIPLY"][0].outputs[0]
+    cc = nt.nodes.new("ShaderNodeCombineColor")
+    for i, so in enumerate((curv, edge, aom)):
+        nt.links.new(so, cc.inputs[i])
+    em = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(cc.outputs[0], em.inputs[0])
+    nt.links.new(em.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
 
 # ---------------------------------------------------------------- Cycles (Pointiness, Bevel, AO need it)
 sc.render.engine = "CYCLES"

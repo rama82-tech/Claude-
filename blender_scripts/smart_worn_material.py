@@ -73,7 +73,8 @@ def _tint(rgb, k):
 
 def build_worn_material(name, top=(0.95, 0.55, 0.12), bottom=(0.32, 0.38, 0.46), split_z=0.5,
                         dirt=(0.16, 0.10, 0.05), bare_metal=(0.30, 0.30, 0.31), edge_width=0.004,
-                        decal_image=None, decal_threshold=0.12, seed=0.0):
+                        decal_image=None, decal_threshold=0.12, seed=0.0, curv_stops=(0.48, 0.56), edge_from=0.985,
+                        paint_rough=(0.45, 0.78)):
     """split_z is in the object's own Z units (object coordinates)."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -95,7 +96,7 @@ def build_worn_material(name, top=(0.95, 0.55, 0.12), bottom=(0.32, 0.38, 0.46),
 
     # ---------------------------------------------------------------- 2A. curvature (surface highlights)
     geo = _n(nt, "ShaderNodeNewGeometry", -1600, 100)
-    curv_r = _ramp(nt, -1400, 100, [(0.48, (0, 0, 0)), (0.56, (1, 1, 1))])        # tight stops: contrast
+    curv_r = _ramp(nt, -1400, 100, [(curv_stops[0], (0, 0, 0)), (curv_stops[1], (1, 1, 1))])        # tight stops: contrast
     L.new(geo.outputs["Pointiness"], curv_r.inputs["Fac"])
     gam = _n(nt, "ShaderNodeGamma", -1150, 100)
     gam.inputs["Gamma"].default_value = 1.6
@@ -120,7 +121,7 @@ def build_worn_material(name, top=(0.95, 0.55, 0.12), bottom=(0.32, 0.38, 0.46),
     L.new(bev.outputs["Normal"], dot.inputs[0])
     L.new(geo.outputs["Normal"], dot.inputs[1])
     edge = _n(nt, "ShaderNodeMapRange", -800, -300)                # inverted: sharp angles -> 1
-    edge.inputs["From Min"].default_value = 0.985
+    edge.inputs["From Min"].default_value = edge_from
     edge.inputs["From Max"].default_value = 1.0
     edge.inputs["To Min"].default_value = 1.0
     edge.inputs["To Max"].default_value = 0.0
@@ -170,7 +171,7 @@ def build_worn_material(name, top=(0.95, 0.55, 0.12), bottom=(0.32, 0.38, 0.46),
     L.new(edge.outputs["Result"], bsdf.inputs["Metallic"])                             # only scraped edges
     e_r = _ramp(nt, 900, -200, [(0.0, (0, 0, 0)), (0.25, (1, 1, 1))])                  # white slid left
     L.new(edge.outputs["Result"], e_r.inputs["Fac"])
-    ao_rough = _ramp(nt, 900, -450, [(0.0, (0.45, 0.45, 0.45)), (1.0, (0.78, 0.78, 0.78))])
+    ao_rough = _ramp(nt, 900, -450, [(0.0, (paint_rough[0],) * 3), (1.0, (paint_rough[1],) * 3)])
     L.new(aom, ao_rough.inputs["Fac"])
     rmix = _mix(nt, 1200, -300, e_r.outputs["Color"], ao_rough.outputs["Color"], (0.08, 0.08, 0.08))
     rn = _noise(nt, 1200, -550, 120.0, 2.0, seed + 11.0)
