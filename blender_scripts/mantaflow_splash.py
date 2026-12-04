@@ -8,7 +8,7 @@
 
 1  Domain     cube around the colliders, Fluid > Domain > Liquid, viewport display Bounds
 2  Flow       a Plane behind the cans (not a closed volume): Fluid > Flow > Liquid, behaviour Inflow, Is Planar +
-              Surface Emission, Initial Velocity along the plane Normal so it shoots at the cans
+              Surface Emission, Initial Velocity along the plane's normal so it shoots at the cans
 3  Timing     domain Time Scale 0.2-0.3 (slow motion); the inflow is keyframed on only for a short burst (frames 7-8)
 4  Density    Particle Sampling 4 (particles per cell) for a denser, more cohesive body
 5  Mesh       Bake Data + Bake Mesh (cache type All); Mesh Particle Radius sets how tightly the surface wraps the
@@ -61,6 +61,7 @@ def add_mantaflow_splash(colliders, bounds, flow_center, flow_size, flow_dir, sp
     for side in ("front", "back", "left", "right", "top", "bottom"):
         setattr(ds, f"use_collision_border_{side}", side not in open_sides)   # liquid leaves through open sides
     ds.cache_type = "ALL"
+    ds.export_manta_script = bool(os.environ.get("MANTA_EXPORT"))   # debug: write the generated script
     ds.cache_directory = cache_dir
     ds.cache_frame_start = frame_start
     ds.cache_frame_end = frame_end
@@ -71,6 +72,8 @@ def add_mantaflow_splash(colliders, bounds, flow_center, flow_size, flow_dir, sp
     pm = bpy.data.meshes.new("FLOW_Splash")
     pm.from_pydata([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [],
                    [(0, 1, 2, 3)])
+    pm.update()
+    pm.validate()
     flow = bpy.data.objects.new("FLOW_Splash", pm)
     col.objects.link(flow)
     flow.location = flow_center
@@ -83,7 +86,10 @@ def add_mantaflow_splash(colliders, bounds, flow_center, flow_size, flow_dir, sp
     fs.use_plane_init = True                           # Is Planar: emit from the open plane
     fs.surface_distance = 1.5                          # Surface Emission
     fs.use_initial_velocity = True
-    fs.velocity_normal = speed                         # shoot along the plane normal, at the products
+    # shoot along the plane normal, at the products. Blender 4.0 (headless) emitted this plane's liquid with zero
+    # velocity from the Normal factor, so the same normal direction is given as the explicit initial velocity.
+    fs.velocity_normal = 0.0
+    fs.velocity_coord = d * speed
     fs.subframes = 2
     # emit only for a short burst so the scene does not flood
     a, b = inflow_frames
