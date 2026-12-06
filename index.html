@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Floor Plan → 3D Walkthrough (PlayCanvas)</title>
+<title>Kavini Villa — Floor Plan → 3D Walkthrough</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;font:14px system-ui,sans-serif;background:#1c1f26;color:#eee}
   #bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#12141a;border-bottom:1px solid #333}
@@ -20,7 +20,8 @@
 </head>
 <body>
 <div id="bar">
-  <b>Floor plan → 3D</b><div class="sep"></div>
+  <b>Kavini Villa · Plan → 3D</b><div class="sep"></div>
+  <span id="lvls"></span><div class="sep"></div>
   <span id="tools2d">
     <button data-tool="wall" class="on">Wall</button>
     <button data-tool="door">Door</button>
@@ -33,14 +34,18 @@
   <span>px/m <input id="ppm" type="number" value="40" min="1" title="How many image pixels equal 1 metre"></span>
   <span>opacity <input id="op" type="range" min="0" max="1" step="0.05" value="0.5"></span></span>
   <div class="sep"></div>
+  <button id="villa">Kavini Villa</button>
   <button id="sample">Sample house</button>
   <button id="clear">Clear</button>
   <button id="go" class="go">Walk through in 3D ▶</button>
   <button id="back" style="display:none">◀ Back to plan</button>
+  <button id="gal">Reference renders</button>
 </div>
 <canvas id="ed"></canvas>
 <canvas id="view"></canvas>
 <div id="hint"></div>
+<div id="hud" style="position:fixed;right:12px;bottom:10px;z-index:10;background:#000a;padding:6px 10px;border-radius:6px;display:none"></div>
+<div id="modal" style="display:none;position:fixed;inset:49px 0 0 0;z-index:20;background:#000d;overflow:auto;padding:16px"><div id="modalbody" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px"></div></div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>
