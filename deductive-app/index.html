@@ -2,15 +2,15 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Deductive Reasoner</title>
 <style>
-body{-webkit-text-size-adjust:100%;font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:1rem auto;padding:0 1rem;color:#1d1d1f;background:#fafafa}
+body{font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1d1d1f;background:#fafafa}
 h1{font-size:1.5rem}label{display:block;margin:1rem 0 .25rem;font-weight:600}
 input,textarea{width:100%;box-sizing:border-box;padding:.6rem;border:1px solid #bbb;border-radius:6px;font:inherit}
-textarea{min-height:90px}button{width:100%;margin-top:1rem;padding:.9rem 1.4rem;font:inherit;font-weight:600;border:0;border-radius:6px;background:#2c5fd8;color:#fff;cursor:pointer}
-button:disabled{opacity:.5}#out{overflow-wrap:anywhere;white-space:pre-wrap;background:#fff;border:1px solid #ddd;border-radius:6px;padding:1rem;margin-top:1.5rem;display:none}
+textarea{min-height:90px}button{margin-top:1rem;padding:.6rem 1.4rem;font:inherit;font-weight:600;border:0;border-radius:6px;background:#2c5fd8;color:#fff;cursor:pointer}
+button:disabled{opacity:.5}#out{white-space:pre-wrap;background:#fff;border:1px solid #ddd;border-radius:6px;padding:1rem;margin-top:1.5rem;display:none}
 .err{color:#b00020}small{color:#555}
 </style></head><body>
 <h1>Deductive Reasoner</h1>
-<small>Folder path is on the computer running the server. Gathers evidence, lists facts, tests hypotheses, reports a conclusion with confidence.</small>
+<small>Gathers evidence, lists facts, tests hypotheses, reports a conclusion with confidence.</small>
 <label for="q">Question</label><textarea id="q" placeholder="Why did the build start failing last week?"></textarea>
 <label for="f">Folder the agent may explore (read-only)</label><input id="f" placeholder="/path/to/project">
 <label for="n">Extra evidence (paste logs, emails, notes)</label><textarea id="n"></textarea>
@@ -21,7 +21,7 @@ const $=id=>document.getElementById(id);
 $('go').onclick=async()=>{
   const b=$('go'),o=$('out');b.disabled=true;b.textContent='Reasoning...';o.style.display='block';o.className='';o.textContent='Working...';
   try{
-    const r=await fetch('/api/investigate'+location.search,{method:'POST',headers:{'content-type':'application/json'},
+    const r=await fetch('/api/investigate',{method:'POST',headers:{'content-type':'application/json'},
       body:JSON.stringify({question:$('q').value,folder:$('f').value,notes:$('n').value})});
     const d=await r.json();
     if(!r.ok){o.className='err';o.textContent=d.error;}
