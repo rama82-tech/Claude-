@@ -96,6 +96,9 @@ MAT = {
     'label': principled('Label', (0.02, 0.02, 0.02), 1.0),
 }
 
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'realism.py')).read())
+upgrade_materials()
+
 # ------------------------------------------------------------------ geometry accumulator
 ACC = {}  # (collection, material) -> (verts, faces)
 
@@ -227,6 +230,7 @@ def hip_roof(coll, r, base, rise, over):
     me = bpy.data.meshes.new('Roof'); bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new('Roof', me); ob.data.materials.append(MAT['tile']); COLL[coll].objects.link(ob)
     sol = ob.modifiers.new('Thick', 'SOLIDIFY'); sol.thickness = 0.12; sol.offset = -1
+    roof_extras(coll, E, Rg, ey, top, w >= d)
 
 # ------------------------------------------------------------------ construct
 levels = plan['levels']
@@ -245,7 +249,7 @@ xs = [p[0] for lv in levels for w in lv['walls'] for p in (w['a'], w['b'])]
 ys = [p[1] for lv in levels for w in lv['walls'] for p in (w['a'], w['b'])]
 cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
 add_box('Site', 'lawn', cx, -cy, -0.06, 140, 140, 0.12)
-add_box('Site', 'road', cx, -(max(ys) + 5.5), -0.02, 140, 6.0, 0.04)
+add_box('Site', 'road', cx, -(max(ys) + 5.5), 0.0, 140, 6.0, 0.05)
 if plan.get('plinth'):
     add_rect('Site', 'stone', plan['plinth']['r'], 0, plan['plinth']['h'])
 for a in plan.get('areas', []):
@@ -262,7 +266,9 @@ for rp in plan.get('ramps', []):
             lo = rp['h0']
             add_box('L0_Walls', 'wood', (rp['x0'] + rp['x1']) / 2, -(ya + yb) / 2, (lo + h) / 2, rp['x1'] - rp['x0'], abs(yb - ya), h - lo)
             add_box('L0_Cut', 'cut', (rp['x0'] + rp['x1']) / 2, -(ya + yb) / 2, (lo + h) / 2, rp['x1'] - rp['x0'], abs(yb - ya), h - lo)
+columns_all(); beams_and_ceilings(); furniture()
 flush()
+finish_objects()
 
 # trees (placeholders): simple trunk + canopy
 random.seed(7)
@@ -274,8 +280,7 @@ def tree(x, y, h=5.0):
         b = bpy.context.object; b.data.materials.append(MAT['leaf']); b.scale.z = 0.75
         for o in (b,): COLL['Trees'].objects.link(o); bpy.context.scene.collection.objects.unlink(o)
     COLL['Trees'].objects.link(t); bpy.context.scene.collection.objects.unlink(t)
-for (x, y) in [(8.5, 4), (9, 14), (12, 17), (30, 3.5), (34, 7), (35, 13), (29, 17), (36, 3), (7.5, 9), (24, 2.8)]:
-    tree(x, y, random.uniform(4.5, 6.5))
+nature()
 
 # lights
 for (x, z, li) in plan.get('lights', []):
@@ -285,12 +290,13 @@ for (x, z, li) in plan.get('lights', []):
     COLL['Lights'].objects.link(ob)
 
 # sun + sky
-sun_d = bpy.data.lights.new('Sun', 'SUN'); sun_d.energy = 2.2; sun_d.angle = math.radians(2.0); sun_d.color = (1.0, 0.93, 0.82)
+SUN_E = 3.6
+sun_d = bpy.data.lights.new('Sun', 'SUN'); sun_d.energy = SUN_E; sun_d.angle = math.radians(2.5); sun_d.color = (1.0, 0.78, 0.55)
 sun = bpy.data.objects.new('Sun', sun_d); COLL['Lights'].objects.link(sun)
-sun.rotation_mode = 'QUATERNION'; sun.rotation_quaternion = Vector((0.5, 0.45, -0.7)).to_track_quat('-Z', 'Y')
+sun.rotation_mode = 'QUATERNION'; sun.rotation_quaternion = Vector((0.6, 0.55, -0.36)).to_track_quat('-Z', 'Y')
 world = bpy.data.worlds.new('Sky'); scene.world = world; world.use_nodes = True
 nt = world.node_tree; bg = nt.nodes['Background']; sky = nt.nodes.new('ShaderNodeTexSky')
-sky.sky_type = 'MULTIPLE_SCATTERING'; sky.sun_elevation = math.radians(38); sky.sun_rotation = math.radians(210); sky.sun_disc = False
+sky.sky_type = 'MULTIPLE_SCATTERING'; sky.sun_elevation = math.radians(24); sky.sun_rotation = math.radians(210); sky.sun_disc = False
 sky.air_density = 1.0
 nt.links.new(sky.outputs['Color'], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.55
 
@@ -349,7 +355,7 @@ def vis(show):
         hide = n not in show
         c.hide_render = hide; c.hide_viewport = hide
 
-EXT_ALL = {'Site', 'Trees', 'Lights', 'Cameras', 'L0_Walls', 'L0_Slabs', 'L0_Roofs', 'L1_Walls', 'L1_Slabs', 'L1_Roofs'}
+EXT_ALL = {'Site', 'Trees', 'Lights', 'Cameras', 'L0_Walls', 'L0_Slabs', 'L0_Roofs', 'L1_Walls', 'L1_Slabs', 'L1_Roofs', 'Furniture', 'Props'}
 VIEWS = {
     'front': EXT_ALL, 'aerial': EXT_ALL, 'aerial_nw': EXT_ALL,
     'facade': EXT_ALL, 'living': EXT_ALL, 'master': EXT_ALL, 'portico': EXT_ALL, 'terrace': EXT_ALL,
@@ -373,7 +379,7 @@ if want:
                 if ob.name in swap: ob.material_slots[0].material = MAT[swap[ob.name]]
         else:
             world.node_tree.links.new(sky.outputs['Color'], bgn.inputs['Color']); bgn.inputs['Strength'].default_value = 0.55
-            sun_d.energy = 2.2; scene.render.resolution_y = round(A.res * 9 / 16)
+            sun_d.energy = SUN_E; scene.render.resolution_y = round(A.res * 9 / 16)
         scene.render.filepath = os.path.join(A.out, f'{name}.png')
         bpy.ops.render.render(write_still=True); print('rendered', name, flush=True)
         orig = {'Site_stone': 'stone', 'Site_lawn': 'lawn', 'Site_paving': 'paving', 'Site_road': 'road'}
