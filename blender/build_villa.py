@@ -88,7 +88,7 @@ MAT = {
     'stone': principled('Stone', (0.2, 0.2, 0.2), 0.45, nodes_fn=lambda nt, b: noise_color(nt, b, (0.10, 0.10, 0.10), (0.26, 0.25, 0.24), 25, 6, 0.05)),
     'paving': principled('Paving', (0.5, 0.5, 0.48), 0.8, nodes_fn=lambda nt, b: noise_color(nt, b, (0.35, 0.34, 0.32), (0.58, 0.56, 0.52), 40, 6, 0.05)),
     'lawn': principled('Lawn', (0.15, 0.30, 0.10), 0.95, nodes_fn=lambda nt, b: noise_color(nt, b, (0.07, 0.20, 0.05), (0.22, 0.38, 0.12), 80, 8, 0.2)),
-    'road': principled('Asphalt', (0.16, 0.16, 0.17), 0.75),
+    'road': principled('Asphalt', (0.30, 0.30, 0.31), 0.8),
     'water': principled('PoolWater', (0.05, 0.55, 0.55), 0.03, transmission_weight=0.85, ior=1.33),
     'tile': principled('RoofTile', (0.5, 0.18, 0.08), 0.55, nodes_fn=tile_roof),
     'leaf': principled('Leaf', (0.08, 0.25, 0.06), 0.8),
