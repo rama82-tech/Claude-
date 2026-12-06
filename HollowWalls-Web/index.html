@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hollow Walls</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{margin:0;height:100%;background:#14182a;color:#f2e6c9;font-family:system-ui,sans-serif;overflow:hidden}
+canvas{display:block;position:fixed;inset:0}
+.box{background:rgba(20,24,34,.78);border-radius:8px;padding:6px 10px}
+#status{position:fixed;left:8px;top:8px;font-weight:700;color:#ffb02e;max-width:60vw;font-size:clamp(12px,2.4vw,18px)}
+#bars{position:fixed;left:8px;top:48px;width:min(260px,45vw)}
+.bar{height:12px;background:rgba(20,24,34,.8);border-radius:6px;margin-bottom:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%}
+#msg{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);width:min(680px,90vw);text-align:center;display:none;font-size:clamp(13px,2.6vw,17px)}
+#prompt{position:fixed;left:50%;top:56%;transform:translateX(-50%);display:none;font-size:15px;text-align:center}
+#prompt b{display:block;height:5px;background:#ffb02e;width:0;margin-top:4px;border-radius:3px}
+#hint{position:fixed;left:8px;bottom:6px;font-size:11px;opacity:.7}
+.btn{position:fixed;border-radius:50%;background:rgba(255,176,46,.22);border:2px solid rgba(255,176,46,.8);color:#ffb02e;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px;text-align:center}
+.btn:active,.btn.on{background:rgba(255,176,46,.55)}
+#bSlash{right:18px;bottom:30px;width:84px;height:84px;font-size:15px}
+#bDash{right:116px;bottom:24px;width:58px;height:58px}
+#bJump{right:18px;bottom:128px;width:58px;height:58px}
+#bUse{right:100px;bottom:96px;width:62px;height:62px}
+#bBook{right:8px;top:8px;border-radius:8px;width:auto;height:auto;padding:8px 12px}
+#stick{position:fixed;left:24px;bottom:34px;width:120px;height:120px;border-radius:50%;border:2px solid rgba(242,230,201,.35);background:rgba(20,24,34,.25)}
+#nub{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:rgba(242,230,201,.5)}
+#book{position:fixed;inset:4% 5%;display:none;overflow:auto;background:rgba(20,24,34,.95);border-radius:12px;padding:12px;touch-action:pan-y}
+#book h3{color:#ffb02e;margin:6px 0}
+#book button,#start button{display:block;width:100%;text-align:left;margin:4px 0;padding:10px;border-radius:8px;border:0;background:#2b3148;color:#f2e6c9;font-size:15px}
+#book button.sel{background:#6a4a10;color:#ffb02e}
+#cols{display:flex;gap:12px;flex-wrap:wrap}#cols>div{flex:1 1 260px}
+#acc{background:#782822!important;text-align:center!important;width:48%!important;display:inline-block!important}
+#cls{background:#2b3148;text-align:center!important;width:48%!important;display:inline-block!important}
+#detail{min-height:48px;margin:8px 0;color:#ffb02e}
+#start{position:fixed;inset:0;background:rgba(10,12,22,.92);display:flex;align-items:center;justify-content:center;z-index:9}
+#start>div{width:min(520px,92vw);font-size:15px;line-height:1.45}
+#start h1{color:#ffb02e;margin:0 0 6px}
+#start button{background:#ffb02e;color:#14182a;text-align:center;font-weight:700;font-size:18px}
+</style></head><body>
+<div id="status" class="box"></div>
+<div id="bars"><div class="bar"><i id="wallF" style="background:#ffb02e"></i></div><div class="bar"><i id="hpF" style="background:#ff5a4a"></i></div><div id="wallT" style="font-size:12px"></div></div>
+<div id="msg" class="box"></div>
+<div id="prompt" class="box"></div>
+<div id="hint">WASD move · Space jump · drag to look · click/F slash · Q dash · hold E use · N notebook</div>
+<div id="stick"><div id="nub"></div></div>
+<div id="bSlash" class="btn">SLASH</div><div id="bDash" class="btn">DASH</div><div id="bJump" class="btn">JUMP</div><div id="bUse" class="btn">USE</div>
+<div id="bBook" class="btn box" style="color:#ffb02e">Notebook</div>
+<div id="book"><h3>Notebook: pick a suspect and 3 clues that point at them</h3>
+<div id="cols"><div><h3>Suspects (tap to read alibi)</h3><div id="sus"></div></div><div><h3>Clues you have found</h3><div id="clu"></div></div></div>
+<div id="detail"></div><button id="acc">Accuse</button> <button id="cls">Close</button></div>
+<div id="start"><div class="box" style="padding:20px"><h1>Hollow Walls</h1>
+One of the eight villagers is a hidden killer. Each night giants attack the wall and someone dies.<br><br>
+<b>Day:</b> talk to villagers, read alibis.<br><b>Night:</b> kill giants — slash them from <b>behind</b>, on the glowing weak point (40 damage, front hits only 10).<br>
+<b>Dawn:</b> search the glowing spot by the victim's house for clues, then open the Notebook and accuse the killer with 3 clues that point at the same person. Wrong accusations bring more giants. Defeat the transformed killer to win.<br><br>
+<button id="go">Play</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+// ================= RULES (ported 1:1 from the Luau) =================
+const CFG={DAY:90,WALL:100,WRONG:2,R:160,BREACH:330,GS:5,BS:8,GW:9,BW:14,GWD:1.2,GPD:15,BPD:30,SLASH_CD:.35,REACH:9,DASH_S:110,DASH_T:.18,DASH_CD:1.5,RESTART:20,SPEED:16};
+const NAMES=["Ilse Varga","Tomas Reed","Mara Quill","Oskar Lund","Edda Fenn","Corin Hale","Nell Brandt","Petra Saal"];
+const WORK=["mill","wall gate","chapel","bakery","watchtower","ferry","forge","market"];
+const DETAILS=["the gate bell rang twice","the chapel lamps were lit all night","the ferry was moored on the far bank","the forge fire was still burning","rain fell before midnight","the market well was locked"];
+const CLUE_NAMES={BurntPage:"Burnt page",ScarredHand:"Scarred hand print",MuddyBoots:"Muddy boot prints",TornCloth:"Torn cloth",AshOnSleeve:"Ash on a sleeve",FalseAlibi:"Alibi contradiction"};
+const GENUINE=["BurntPage","ScarredHand","AshOnSleeve","MuddyBoots","TornCloth"];
+const NIGHTS=5,NEED=3,MODp=2147483647;
+class Mystery{
+  constructor(seed){let st=Math.floor(Math.abs(seed))%MODp;if(!st)st=1;this.rand=n=>{st=(st*48271)%MODp;return(st%n)+1};
+    const n=8,r=this.rand;this.killer=r(n);this.decoy=((this.killer+r(n-1)-1)%n)+1;const li=r(DETAILS.length);this.lie=DETAILS[li-1];
+    this.exposed=false;this.victims={};this.clues=[];this.v=[];
+    for(let i=1;i<=n;i++){const d=i===this.killer?this.lie:DETAILS[(li+(i%(DETAILS.length-1)))%DETAILS.length];
+      this.v.push({id:i,name:NAMES[i-1],alive:true,alibi:"I was at the "+WORK[i-1]+" all evening, and I'm sure "+d+"."});}}
+  get(id){return this.v[id-1]}
+  pickDecoy(){if(this.decoy&&this.get(this.decoy).alive)return this.decoy;this.decoy=0;for(const x of this.v)if(x.alive&&x.id!==this.killer){this.decoy=x.id;break}return this.decoy}
+  victimForNight(night){if(night<1||night>NIGHTS)return 0;if(this.victims[night])return this.victims[night];
+    let decoy=this.pickDecoy();let pool=this.v.filter(x=>x.alive&&x.id!==this.killer&&x.id!==decoy).map(x=>x.id);
+    if(!pool.length)pool=this.v.filter(x=>x.alive&&x.id!==this.killer).map(x=>x.id);if(!pool.length)return 0;
+    const victim=pool[this.rand(pool.length)-1];this.get(victim).alive=false;this.victims[night]=victim;decoy=this.pickDecoy();
+    const add=(kind,who,g)=>this.clues.push({id:this.clues.length+1,kind,pointsTo:who,genuine:g,night});
+    const first=(night%2===1)?"FalseAlibi":GENUINE[this.rand(GENUINE.length)-1];
+    add(first,this.killer,true);add(GENUINE[this.rand(GENUINE.length)-1],this.killer,true);
+    if(decoy)add(GENUINE[this.rand(GENUINE.length)-1],decoy,false);return victim}
+  cluesFor(n){return this.clues.filter(c=>c.night===n)}
+  accuse(id,ids){const t=this.get(id);if(!t||!t.alive)return"TargetDead";const u=[...new Set(ids)].filter(i=>this.clues[i-1]);
+    if(u.length<NEED)return"NotEnoughClues";for(const i of u)if(this.clues[i-1].pointsTo!==id)return"MixedClues";
+    if(id===this.killer){this.exposed=true;return"Correct"}t.alive=false;return"Wrong"}
+}
+class Round{
+  constructor(seed){this.m=new Mystery(seed);this.phase="Day";this.night=1;this.dayLeft=CFG.DAY;this.wall=CFG.WALL;this.wrong=0;this.insp=new Set()}
+  waveSize(){return 1+this.night+this.wrong*CFG.WRONG}
+  tick(dt){if(this.phase!=="Day")return null;this.dayLeft-=Math.max(0,dt);if(this.dayLeft<=0){this.dayLeft=0;this.phase="Night";return{startNight:true,waveSize:this.waveSize(),night:this.night}}return null}
+  giantsCleared(){if(this.phase!=="Night")return null;const victim=this.m.victimForNight(this.night),night=this.night;this.night++;
+    if(this.night>NIGHTS&&!this.m.exposed){this.phase="Boss";return{transform:this.m.killer,victim,sceneNight:night}}
+    this.phase="Day";this.dayLeft=CFG.DAY;return{dawn:true,victim,sceneNight:night}}
+  inspect(n){if(n>=this.night||this.insp.has(n)||!this.m.victims[n])return[];this.insp.add(n);return this.m.cluesFor(n)}
+  found(){const o=[];for(let n=1;n<this.night;n++)if(this.insp.has(n))o.push(...this.m.cluesFor(n));return o}
+  accuse(id,ids){if(this.phase!=="Day"&&this.phase!=="Night")return["NotNow"];const f=new Set(this.found().map(c=>c.id));
+    const r=this.m.accuse(id,ids.filter(i=>f.has(i)));if(r==="Correct"){this.phase="Boss";return[r,{transform:this.m.killer}]}if(r==="Wrong")this.wrong++;return[r]}
+  damageWall(a){if(this.phase==="Won"||this.phase==="Lost"||a<=0)return null;this.wall=Math.max(0,this.wall-a);if(this.wall<=0){this.phase="Lost";return{lost:true}}return null}
+  bossDefeated(){if(this.phase!=="Boss")return null;this.phase="Won";return{won:true}}
+}
+const norm=(x,z)=>{const l=Math.hypot(x,z);return l<1e-6?[0,0,0]:[x/l,z/l,l]};
+function slashMath(p,pl,g,gl,reach){const[tx,tz,d]=norm(g.x-p.x,g.z-p.z);if(d>reach)return[0,false];const[lx,lz]=norm(pl.x,pl.z);
+  if(d>2&&lx*tx+lz*tz<0.2)return[0,false];const[gx,gz]=norm(gl.x,gl.z);const weak=lx*gx+lz*gz>0.5;return[weak?40:10,weak]}
+function inCone(g,gl,t,reach){const[tx,tz,d]=norm(t.x-g.x,t.z-g.z);if(d>reach)return false;const[gx,gz]=norm(gl.x,gl.z);return d<2||gx*tx+gz*tz>0.3}
+
+// ================= WORLD =================
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(70,1,.3,2500);
+const hemi=new THREE.HemisphereLight(0xffffff,0x445533,.8),sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(100,200,60);scene.add(hemi,sun);
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener("resize",resize);resize();
+const matCache={};const mat=(c,glow)=>{const k=c+(glow?"g":"");return matCache[k]||(matCache[k]=glow?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshLambertMaterial({color:c}))};
+const AMBER=0xffb02e;
+function box(w,h,d,c,x,y,z,parent,glow){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c,glow));m.position.set(x,y,z);(parent||scene).add(m);return m}
+let world=null;
+function figure(shirt,skin,pants){const g=new THREE.Group();const limb=(x,y,w,h,d,c)=>{const p=new THREE.Group();p.position.set(x,y,0);const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.y=-h/2;p.add(m);g.add(p);return p};
+  g.legL=limb(-.5,2,.9,2,1,pants);g.legR=limb(.5,2,.9,2,1,pants);g.armL=limb(-1.4,3.9,.8,1.8,.8,skin);g.armR=limb(1.4,3.9,.8,1.8,.8,skin);
+  box(2,2,1,shirt,0,3,0,g);const h=new THREE.Mesh(new THREE.SphereGeometry(.6,12,10),mat(skin));h.position.y=4.7;g.add(h);g.walking=false;g.ph=0;g.swing=0;return g}
+function weakPoint(g){if(g.weak)return;g.weak=box(.9,.6,.3,AMBER,0,3.8,-.6,g,true)}
+function paint(g,c){g.traverse(o=>{if(o.isMesh&&o!==g.weak)o.material=mat(c)})}
+function animFig(g,dt){let t=0;if(g.walking){g.ph+=dt*(g.scale.x>2?4:8);t=Math.sin(g.ph)*.6}
+  g.legL.rotation.x=t;g.legR.rotation.x=-t;g.armL.rotation.x=-t;if(g.swing>0){g.swing-=dt;g.armR.rotation.x=-2*(g.swing/.25)}else g.armR.rotation.x=t}
+function turnTo(o,dx,dz,rate,dt){const a=Math.atan2(dx,dz);let d=a-o.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));o.rotation.y+=d*Math.min(1,rate*dt)}
+const fwd=o=>({x:Math.sin(o.rotation.y),z:Math.cos(o.rotation.y)});
+
+function buildWorld(seed){
+  if(world)scene.remove(world);world=new THREE.Group();scene.add(world);
+  const rnd=(()=>{let s=seed*9301+49297;return()=>{s=(s*9301+49297)%233280;return s/233280}})();
+  const ground=new THREE.Mesh(new THREE.CircleGeometry(900,48),mat(0x4a6238));ground.rotation.x=-Math.PI/2;world.add(ground);
+  const ring=new THREE.Mesh(new THREE.CircleGeometry(CFG.R+30,64),mat(0x6e5a44));ring.rotation.x=-Math.PI/2;ring.position.y=.05;world.add(ring);
+  const plaza=new THREE.Mesh(new THREE.CircleGeometry(CFG.R-8,64),mat(0x78746c));plaza.rotation.x=-Math.PI/2;plaza.position.y=.1;world.add(plaza);
+  const STONE=0x6b6358,WOOD=0x6e4e34,w=2*Math.PI*CFG.R/72+1;
+  for(let i=0;i<72;i++){const a=i*2*Math.PI/72,gate=i%18===0;const s=new THREE.Group();s.position.set(Math.cos(a)*CFG.R,0,Math.sin(a)*CFG.R);s.rotation.y=Math.atan2(-s.position.x,-s.position.z);world.add(s);
+    if(gate){box(w,14,9,STONE,0,43,0,s);box(3,36,9,STONE,-w/2+1.5,18,0,s);box(3,36,9,STONE,w/2-1.5,18,0,s)}else box(w,50,8,STONE,0,25,0,s)}
+  box(22,26,30,STONE,0,13,-60,world);box(10,50,10,STONE,0,25,-78,world);box(3,3,3,AMBER,0,46,-73,world,true);
+  for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*30,z=Math.sin(a)*30+20;box(8,4,5,WOOD,x,2,z,world);box(9,.5,6,i%2?0xc8aa6e:0x8c3c32,x,8,z,world)}
+  for(let i=0;i<110;i++){const a=rnd()*6.283,r=CFG.R+45+rnd()*330,x=Math.cos(a)*r,z=Math.sin(a)*r,t=12+rnd()*8,s=10+rnd()*6;
+    const tr=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.4,t,6),mat(0x4a3a2a));tr.position.set(x,t/2,z);world.add(tr);
+    const lv=new THREE.Mesh(new THREE.SphereGeometry(s/2,8,6),mat(0x2f3d2a));lv.position.set(x,t+s*.3,z);world.add(lv)}
+  const doors=[];
+  for(let i=0;i<8;i++){const a=i*Math.PI/4+.2,x=Math.cos(a)*110,z=Math.sin(a)*110;const h=new THREE.Group();h.position.set(x,0,z);h.rotation.y=Math.atan2(-x,-z);world.add(h);
+    box(18,12,14,WOOD,0,6,0,h);const r1=box(18.4,.6,8.6,0x46322d,0,14.6,3.4,h);r1.rotation.x=.61;const r2=box(18.4,.6,8.6,0x46322d,0,14.6,-3.4,h);r2.rotation.x=-.61;
+    box(4,7,.4,0x3c281c,0,3.5,7.1,h);const d=new THREE.Vector3(0,0,11);h.localToWorld(d);doors.push({x:d.x,z:d.z})}
+  return doors}
+
+// ================= GAME =================
+const keys={},ui={book:false};let round,doors,villagers=[],giants=[],scenes=[],spark=[],interacts=[],token=0,restartAt=-1,nightDir=0,boss=null;
+const SHIRTS=[0x8c6d46,0x5d6b4a,0x7a5a6a,0x4f5f78,0x8a7a4a,0x5a7a72,0x6a4a3a,0x76688a],SKINS=[0xeac09e,0xc69670,0x8d6346,0xf5d2b4];
+const player={g:figure(0x3c6ebe,0xeac09e,0x322e2a),vy:0,hp:100,dead:false,respawn:0,lastHit:-99,lastSlash:-9,dashEnd:0,dashReady:0,dash:{x:0,z:0},yaw:0,pitch:.3,blade:null};
+player.blade=box(.3,.3,4.2,0xd8d8e0,0,-1.9,1.6,player.g.armR);scene.add(player.g);
+const $=id=>document.getElementById(id);
+let msgT=0;function say(t,s=6){const m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(msgT);msgT=setTimeout(()=>m.style.display="none",s*1000)}
+function burst(pos,color,n,size,speed){for(let i=0;i<n;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(size,size,size),mat(color,true));m.position.copy(pos);scene.add(m);
+  const v=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(speed*(.5+Math.random()*.5));spark.push({m,v,life:.4+Math.random()*.8,age:0,size})}}
+const FX={slash:[0xf2e6c9,10,.6,18],hit:[0xe6dcc8,18,1.2,25],weak_hit:[AMBER,45,2,40],giant_fall:[0xc8c8c8,60,6,20],transform:[0xff783c,120,5,35]};
+const effect=(n,p)=>{const f=FX[n];burst(p,f[0],f[1],f[2],f[3])};
+function setMood(p){const M={Day:[0x96b4cd,.85,1.1,0.0014],Night:[0x0e1224,.35,.35,.0024]}[p]||[0x6e322a,.6,.8,.0027];
+  scene.background=new THREE.Color(M[0]);scene.fog=new THREE.FogExp2(M[0],M[3]);hemi.intensity=M[1];sun.intensity=M[2];sun.color.set(p==="Night"?0x96a5ff:p==="Day"?0xfff5e6:0xff9678)}
+
+function startRound(){
+  token++;restartAt=-1;[...villagers,...giants].forEach(o=>scene.remove(o.g));scenes.forEach(s=>scene.remove(s.m));villagers=[];giants=[];scenes=[];interacts=[];boss=null;ui.book=false;$("book").style.display="none";
+  const seed=(Date.now()/1000|0)%100000+token;round=new Round(seed);doors=buildWorld(seed);
+  round.m.v.forEach((v,i)=>{const g=figure(SHIRTS[i],SKINS[(i+1)%4],0x322e2a),d=doors[i],a=i*Math.PI/4+1.3;g.position.set(d.x,0,d.z);scene.add(g);
+    villagers.push({id:v.id,g,home:{x:d.x,z:d.z},work:{x:Math.cos(a)*40,z:Math.sin(a)*40+10},goWork:true,wait:Math.random()*4,arrived:false,name:v.name});
+    interacts.push({get pos(){return g.position},action:"Talk",obj:v.name,hold:0,dead:false,fn:()=>{if(round.m.get(v.id).alive)say(v.name+': "'+v.alibi+'"',9)},vid:v.id})});
+  setMood("Day");respawn();refreshBook();say("Night 1 approaches. Talk to the townsfolk, defend the wall, find the killer among them.",8)}
+function respawn(){player.dead=false;player.hp=100;player.vy=0;player.g.position.set(0,0,0);player.g.visible=true}
+function removeVillager(id){const i=villagers.findIndex(v=>v.id===id);if(i<0)return;scene.remove(villagers[i].g);interacts=interacts.filter(x=>x.vid!==id);villagers.splice(i,1)}
+function endRound(won){setMood(won?"Day":"Boss");say(won?"The killer has fallen. The walls hold. You win!":"The wall has fallen. Game over.",CFG.RESTART);restartAt=performance.now()/1000+CFG.RESTART}
+function startBoss(id){const i=villagers.findIndex(v=>v.id===id);if(i<0)return;const v=villagers[i];villagers.splice(i,1);interacts=interacts.filter(x=>x.vid!==id);
+  say(v.name+" smiles... and begins to grow.",8);setMood("Boss");weakPoint(v.g);effect("transform",v.g.position.clone().setY(3));boss={g:v.g,t:0}}
+function placeScene(night,vid){const v=villagers.find(x=>x.id===vid);const h=v?v.home:null;if(!h)return;
+  const m=box(1,1.6,1,AMBER,h.x,.8,h.z,scene,true);const s={m};scenes.push(s);
+  interacts.push({get pos(){return m.position},action:"Search the scene",obj:"Night "+night,hold:1.5,dead:false,fn(){const f=round.inspect(night);if(!f.length){say("Nothing more to find here.",4);return}
+    say("You searched the scene: "+f.map(c=>CLUE_NAMES[c.kind]+" (points to "+round.m.get(c.pointsTo).name+")").join("; "),10);scene.remove(m);this.dead=true;refreshBook()}})}
+function giantDown(isBoss){if(isBoss){if(round.bossDefeated())endRound(true);return}
+  if(giants.filter(g=>!g.dying).length||round.phase!=="Night")return;const ev=round.giantsCleared();if(!ev)return;
+  if(ev.victim){placeScene(ev.sceneNight,ev.victim);removeVillager(ev.victim)}villagers.forEach(v=>v.night=false);
+  if(ev.transform){say("Dawn. Someone else is gone... and the killer can no longer hide.",8);startBoss(ev.transform)}
+  else{setMood("Day");const v=ev.victim&&round.m.get(ev.victim);say(v?"Dawn. "+v.name+" was found dead. Search the glowing spot by their house.":"Dawn.",9)}refreshBook()}
+function spawnWave(n,ang){for(let i=1;i<=n;i++){const a=ang+(i-(n+1)/2)*.12,x=Math.cos(a)*CFG.BREACH,z=Math.sin(a)*CFG.BREACH;
+  const g=figure(0xa8846e,0xa8846e,0xa8846e);weakPoint(g);g.scale.setScalar(CFG.GS);g.position.set(x,0,z);g.rotation.y=Math.atan2(-x,-z);scene.add(g);
+  const wr=CFG.R+14;giants.push({g,boss:false,scale:CFG.GS,hp:60,tx:Math.cos(a)*wr,tz:Math.sin(a)*wr})}}
+function slash(){const now=performance.now()/1000;if(player.dead||ui.book||now<player.lastSlash+CFG.SLASH_CD)return;player.lastSlash=now;
+  player.g.rotation.y=player.yaw;player.g.swing=.25;const f=fwd(player.g);effect("slash",player.g.position.clone().add(new THREE.Vector3(f.x*3,3,f.z*3)));
+  for(let i=giants.length-1;i>=0;i--){const g=giants[i];if(g.dying)continue;const[d,weak]=slashMath(player.g.position,f,g.g.position,fwd(g.g),g.scale*1.2+CFG.REACH);if(!d)continue;
+    effect(weak?"weak_hit":"hit",weak&&g.g.weak?g.g.weak.getWorldPosition(new THREE.Vector3()):g.g.position.clone().setY(g.scale*2.5));g.hp-=d;
+    if(g.hp<=0){g.dying=.01;g.g.walking=false;effect("giant_fall",g.g.position.clone());giantDown(g.boss)}}}
+function dash(){const now=performance.now()/1000;if(player.dead||now<player.dashReady)return;player.dashReady=now+CFG.DASH_CD;player.dashEnd=now+CFG.DASH_T;
+  const m=moveVec();player.dash=(m.x||m.z)?norm(m.x,m.z):[Math.sin(player.yaw),Math.cos(player.yaw)];player.dash={x:player.dash[0],z:player.dash[1]}}
+function accuse(id,ids){const v=round.m.get(id),name=v?v.name:"?";const[r,ev]=round.accuse(id,ids);
+  if(r==="Correct"){say("You accused "+name+".",6);startBoss(ev.transform)}else if(r==="Wrong"){say("You accused "+name+", who was innocent. They were driven out of town, and the walls feel weaker.",9);removeVillager(id)}
+  return({NotEnoughClues:"You need 3 found clues that point at them.",MixedClues:"Those clues point at different people.",TargetDead:"They are no longer in town.",NotNow:"There is no time for that now.",Correct:"You were right. Now survive what comes next.",Wrong:name+" was innocent."})[r]}
+
+// ================= INPUT =================
+let stick={x:0,y:0,id:null},lookId=null,lastLook=null,holdE=false;
+addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyN")toggleBook();if(e.code==="Space"&&!ui.book)jump();if(e.code==="KeyQ")dash();if(e.code==="KeyF")slash();if(e.code==="KeyE")holdE=true;if(e.code==="Escape"){ui.book=false;$("book").style.display="none"}});
+addEventListener("keyup",e=>{keys[e.code]=false;if(e.code==="KeyE")holdE=false});
+const cv=renderer.domElement;
+let dragDist=0;
+cv.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"){lookId="m";lastLook={x:e.clientX,y:e.clientY};dragDist=0}
+  else if(lookId===null&&e.clientX>innerWidth*.35){lookId=e.pointerId;lastLook={x:e.clientX,y:e.clientY}}});
+addEventListener("pointermove",e=>{const mine=lookId==="m"?e.pointerType==="mouse":e.pointerId===lookId;if(lookId===null||!mine||!lastLook)return;
+  const dx=e.clientX-lastLook.x,dy=e.clientY-lastLook.y;lastLook={x:e.clientX,y:e.clientY};dragDist+=Math.abs(dx)+Math.abs(dy);player.yaw-=dx*.006;player.pitch=Math.max(-.2,Math.min(1.1,player.pitch+dy*.005))});
+addEventListener("pointerup",e=>{if(lookId==="m"&&e.pointerType==="mouse"){if(dragDist<6&&e.target===cv)slash();lookId=null}else if(e.pointerId===lookId)lookId=null;
+  if(e.pointerId===stick.id){stick={x:0,y:0,id:null};$("nub").style.left="40px";$("nub").style.top="40px"}});
+const st=$("stick");st.addEventListener("pointerdown",e=>{stick.id=e.pointerId;st.setPointerCapture(e.pointerId);moveStick(e)});st.addEventListener("pointermove",e=>{if(e.pointerId===stick.id)moveStick(e)});
+function moveStick(e){const r=st.getBoundingClientRect();let x=(e.clientX-r.left-60)/40,y=(e.clientY-r.top-60)/40;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}stick.x=x;stick.y=y;$("nub").style.left=40+x*40+"px";$("nub").style.top=40+y*40+"px"}
+const press=(id,fn)=>$(id).addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();fn()});
+press("bSlash",slash);press("bDash",dash);press("bJump",()=>jump());press("bBook",toggleBook);
+$("bUse").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();holdE=true});addEventListener("pointerup",()=>{if(!keys.KeyE)holdE=false});
+function jump(){if(player.g.position.y<=.01&&!player.dead)player.vy=50}
+function toggleBook(){ui.book=!ui.book;$("book").style.display=ui.book?"block":"none";if(ui.book)refreshBook()}
+function moveVec(){let f=-stick.y,r=stick.x;if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD||keys.ArrowRight)r+=1;if(keys.KeyA||keys.ArrowLeft)r-=1;
+  const l=Math.hypot(f,r);if(l>1){f/=l;r/=l}const s=Math.sin(player.yaw),c=Math.cos(player.yaw);return{x:s*f-c*r,z:c*f+s*r}}
+
+// ================= NOTEBOOK =================
+let chosen=0,chosenClues=new Set();
+function refreshBook(){if(!round)return;const sus=$("sus"),clu=$("clu");sus.innerHTML="";clu.innerHTML="";
+  if(chosen&&!round.m.get(chosen).alive)chosen=0;const found=round.found();chosenClues=new Set([...chosenClues].filter(i=>found.some(c=>c.id===i)));
+  for(const v of round.m.v){if(!v.alive)continue;const b=document.createElement("button");b.textContent=(chosen===v.id?"> ":"")+v.name;if(chosen===v.id)b.className="sel";
+    b.onclick=()=>{chosen=chosen===v.id?0:v.id;$("detail").textContent=v.name+': "'+v.alibi+'"';refreshBook()};sus.appendChild(b)}
+  if(!found.length)clu.innerHTML='<div style="padding:6px">None yet. After each night, search the glowing spot by the victim\'s house.</div>';
+  for(const c of found){const on=chosenClues.has(c.id),b=document.createElement("button");b.textContent="["+(on?"x":" ")+"] Night "+c.night+": "+CLUE_NAMES[c.kind]+", points to "+round.m.get(c.pointsTo).name;if(on)b.className="sel";
+    b.onclick=()=>{on?chosenClues.delete(c.id):chosenClues.add(c.id);refreshBook()};clu.appendChild(b)}}
+$("acc").onclick=()=>{if(!chosen){$("detail").textContent="Pick a suspect first.";return}$("detail").textContent=accuse(chosen,[...chosenClues]);chosen=0;chosenClues.clear();refreshBook()};
+$("cls").onclick=toggleBook;
+
+// ================= LOOP =================
+const clock=new THREE.Clock();let holdT=0,holdTarget=null,started=false,prevE=false;
+function groundClamp(p){const r=Math.hypot(p.x,p.z);if(Math.abs(r-CFG.R)<5){const a=Math.atan2(p.z,p.x);let gate=false;for(let k=0;k<4;k++){let d=Math.abs(Math.atan2(Math.sin(a-k*Math.PI/2),Math.cos(a-k*Math.PI/2)));if(d<.035)gate=true}
+  if(!gate){const rr=r<CFG.R?CFG.R-5:CFG.R+5;p.x*=rr/r;p.z*=rr/r}}}
+function update(dt){
+  if(!started||!round)return;const now=performance.now()/1000;
+  const ev=round.tick(dt);if(ev&&ev.startNight){setMood("Night");villagers.forEach(v=>v.night=true);const ang=Math.random()*6.283;spawnWave(ev.waveSize,ang);
+    const c=["east","south-east","south","south-west","west","north-west","north","north-east"];say("Night "+ev.night+": "+ev.waveSize+" giants approach from the "+c[(Math.floor(ang/(Math.PI/4)+.5))%8]+"!",8)}
+  // player
+  const p=player;if(p.dead){if(now>=p.respawn)respawn()}else{
+    if(now-p.lastHit>3&&p.hp<100)p.hp=Math.min(100,p.hp+dt);
+    const m=ui.book?{x:0,z:0}:moveVec();let vx=m.x*CFG.SPEED,vz=m.z*CFG.SPEED;if(now<p.dashEnd){vx=p.dash.x*CFG.DASH_S;vz=p.dash.z*CFG.DASH_S}
+    p.g.position.x+=vx*dt;p.g.position.z+=vz*dt;groundClamp(p.g.position);p.vy-=196*dt;p.g.position.y=Math.max(0,p.g.position.y+p.vy*dt);if(p.g.position.y===0&&p.vy<0)p.vy=0;
+    if((m.x||m.z)&&now>=p.dashEnd)turnTo(p.g,m.x,m.z,12,dt);p.g.walking=!!(m.x||m.z)&&p.g.position.y<.1;animFig(p.g,dt)}
+  // villagers
+  for(const v of villagers){const night=v.night;if(v.wait>0&&!night){v.wait-=dt;v.g.walking=false;animFig(v.g,dt);continue}
+    const t=(night||!v.goWork)?v.home:v.work,dx=t.x-v.g.position.x,dz=t.z-v.g.position.z,d=Math.hypot(dx,dz);
+    if(d<1.5){v.g.walking=false;if(!v.arrived){v.arrived=true;v.goWork=!v.goWork;v.wait=6+Math.random()*6}}else{v.arrived=false;v.g.position.x+=dx/d*7*dt;v.g.position.z+=dz/d*7*dt;turnTo(v.g,dx,dz,8,dt);v.g.walking=true}animFig(v.g,dt)}
+  // boss transformation
+  if(boss){boss.t+=dt;boss.g.walking=false;boss.g.scale.setScalar(1+(CFG.BS-1)*Math.min(1,boss.t/3));if(!boss.painted&&boss.t>1.5){boss.painted=true;paint(boss.g,0x7a2a22)}
+    if(boss.t>=3){giants.push({g:boss.g,boss:true,scale:CFG.BS,hp:400});boss=null}}
+  // giants
+  if(round.phase==="Night"||round.phase==="Boss")for(let i=giants.length-1;i>=0;i--){const g=giants[i];
+    if(g.dying){g.dying+=dt;g.g.rotation.x=-Math.min(1.57,g.dying*g.dying*1.6);if(g.dying>3){scene.remove(g.g);giants.splice(i,1)}continue}
+    const pos=g.g.position,reach=g.scale*1.6+4;let tx,tz,has=false;
+    if(g.boss&&!p.dead){tx=p.g.position.x;tz=p.g.position.z;has=true}else if(!g.boss){tx=g.tx;tz=g.tz;has=true}
+    let walk=false;if(has){const dx=tx-pos.x,dz=tz-pos.z,d=Math.hypot(dx,dz);
+      if(d>reach*.8){const s=g.boss?CFG.BW:CFG.GW;pos.x+=dx/d*s*dt;pos.z+=dz/d*s*dt;turnTo(g.g,dx,dz,3,dt);walk=true}
+      else if(!g.boss){const e=round.damageWall(CFG.GWD*dt);if(e&&e.lost)endRound(false)}}
+    g.g.walking=walk;animFig(g.g,dt);
+    if(!p.dead&&inCone(pos,fwd(g.g),p.g.position,reach)){p.hp-=(g.boss?CFG.BPD:CFG.GPD)*dt;p.lastHit=now;if(p.hp<=0){p.hp=0;p.dead=true;p.respawn=now+3;p.g.visible=false;burst(p.g.position.clone().setY(2),0xbe3c32,40,1.2,25)}}}
+  // sparks
+  for(let i=spark.length-1;i>=0;i--){const s=spark[i];s.age+=dt;if(s.age>=s.life){scene.remove(s.m);spark.splice(i,1);continue}s.m.position.addScaledVector(s.v,dt);s.v.multiplyScalar(1-dt*2);s.m.scale.setScalar(1-s.age/s.life)}
+  // interaction
+  let best=null,bd=12;interacts=interacts.filter(x=>!x.dead);for(const x of interacts){const d=Math.hypot(x.pos.x-p.g.position.x,x.pos.z-p.g.position.z);if(d<bd){bd=d;best=x}}
+  const pr=$("prompt");if(best&&!ui.book&&!p.dead){pr.style.display="block";pr.innerHTML="[E / USE] "+best.action+" - "+best.obj+(best.hold?"<b style='width:"+Math.min(100,holdT/best.hold*100)+"%'></b>":"");
+    if(holdTarget!==best){holdTarget=best;holdT=0}
+    if(best.hold){if(holdE){holdT+=dt;if(holdT>=best.hold){holdT=0;best.fn()}}else holdT=0}else if(holdE&&!prevE)best.fn()}else{pr.style.display="none";holdT=0}
+  prevE=holdE;
+  if(restartAt>0&&now>=restartAt)startRound();
+  // camera
+  const pv=p.g.position.clone();pv.y+=4.5;const cp=p.pitch;camera.position.set(pv.x-Math.sin(p.yaw)*Math.cos(cp)*16,Math.max(1,pv.y+Math.sin(cp)*16),pv.z-Math.cos(p.yaw)*Math.cos(cp)*16);camera.lookAt(pv);
+  // hud
+  const nn=Math.min(round.night,NIGHTS);let t;const ph=round.phase;
+  if(ph==="Day")t=`Night ${nn} of ${NIGHTS} | Day | Giants in ${Math.ceil(round.dayLeft)}s`;else if(ph==="Night")t=`Night ${nn} of ${NIGHTS} | Giants left: ${giants.filter(g=>!g.dying).length}`;
+  else if(ph==="Boss")t="The killer has transformed! Strike its glowing weak point.";else t=ph==="Won"?"Victory. The walls hold.":"The wall has fallen.";
+  $("status").textContent=t;$("status").style.color=(ph==="Day"||ph==="Won")?"#ffb02e":"#ff5a4a";$("wallF").style.width=round.wall+"%";$("hpF").style.width=p.hp+"%";$("wallT").textContent="Wall "+Math.ceil(round.wall)+(p.dead?"  — you fell, respawning...":"")}
+function loop(){requestAnimationFrame(loop);const dt=Math.min(.05,clock.getDelta());update(dt);renderer.render(scene,camera)}
+$("go").onclick=()=>{$("start").style.display="none";started=true;startRound()};
+setMood("Day");loop();
+// tiny dev hook for automated checks
+window.__hw={player,get round(){return round},giants:()=>giants,villagers:()=>villagers,scene,startRound,slash};
+</script></body></html>
