@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Floor Plan → 3D Walkthrough (PlayCanvas)</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font:14px system-ui,sans-serif;background:#1c1f26;color:#eee}
+  #bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#12141a;border-bottom:1px solid #333}
+  button,label.btn{background:#2b303b;color:#eee;border:1px solid #444;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}
+  button.on{background:#3b82f6;border-color:#3b82f6}
+  button.go{background:#16a34a;border-color:#16a34a;font-weight:600}
+  input[type=number]{width:60px;background:#222;color:#eee;border:1px solid #444;border-radius:4px;padding:4px}
+  input[type=range]{width:90px}
+  .sep{width:1px;height:24px;background:#444;margin:0 4px}
+  #ed,#view{position:fixed;left:0;right:0;bottom:0;top:49px;width:100%;height:calc(100% - 49px)}
+  #view{display:none}
+  #hint{position:fixed;left:12px;bottom:10px;z-index:10;background:#000a;padding:6px 10px;border-radius:6px;font-size:13px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="bar">
+  <b>Floor plan → 3D</b><div class="sep"></div>
+  <span id="tools2d">
+    <button data-tool="wall" class="on">Wall</button>
+    <button data-tool="door">Door</button>
+    <button data-tool="window">Window</button>
+    <button data-tool="start">Start point</button>
+    <button data-tool="erase">Erase</button>
+  </span>
+  <div class="sep"></div>
+  <span id="imgctl"><label class="btn">Load plan image<input id="img" type="file" accept="image/*" hidden></label>
+  <span>px/m <input id="ppm" type="number" value="40" min="1" title="How many image pixels equal 1 metre"></span>
+  <span>opacity <input id="op" type="range" min="0" max="1" step="0.05" value="0.5"></span></span>
+  <div class="sep"></div>
+  <button id="sample">Sample house</button>
+  <button id="clear">Clear</button>
+  <button id="go" class="go">Walk through in 3D ▶</button>
+  <button id="back" style="display:none">◀ Back to plan</button>
+</div>
+<canvas id="ed"></canvas>
+<canvas id="view"></canvas>
+<div id="hint"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
