@@ -133,4 +133,22 @@ for o in sc.objects:
         wv.inputs['Phase Offset'].default_value = 3; wv.inputs['Phase Offset'].keyframe_insert('default_value', frame=444)
         o.data.materials.clear(); o.data.materials.append(am)
 
+
+# ---------- 7. FAST MOVEMENT: bigger camera travel, expo ease-out snaps, motion blur, every frame
+AMP = {'C01': 1.2, 'C02': 1.6, 'C03': 1.4, 'C04': 1.4, 'C05': 1.6, 'C06': 1.4, 'C07': 1.6, 'C08': 1.15, 'C09': 1.3, 'C10': 1.3, 'C11': 1.5}
+for o in sc.objects:
+    nm = o.name.replace('_t', '')
+    if nm not in AMP or not o.animation_data: continue
+    for fc in fcurves(o):
+        if fc.data_path != 'location': continue
+        kps = sorted(fc.keyframe_points, key=lambda k: k.co[0])
+        if len(kps) < 2: continue
+        v0 = kps[0].co[1]; v1 = kps[-1].co[1]; amp = 1.0 if o.name.endswith('_t') else AMP[nm]
+        for k in kps:
+            k.co[1] = v0 + (k.co[1]-v0)*amp; k.handle_left[1] = v0+(k.handle_left[1]-v0)*amp; k.handle_right[1] = v0+(k.handle_right[1]-v0)*amp
+        if nm != 'C09': kps[0].interpolation = 'EXPO'; kps[0].easing = 'EASE_OUT'
+        fc.update()
+sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .5
+if os.environ.get('FULL'): FR = list(range(1, 476))
+
 exec(compile("sc.frame_start, sc.frame_end = 1, 475" + tail, 'build2.py', 'exec'))
