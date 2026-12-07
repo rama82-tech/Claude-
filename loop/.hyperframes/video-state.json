@@ -1,7 +1,7 @@
 {
   "version": 1,
   "historyId": "c4647baf-d473-4429-9a62-12076dc16eff",
-  "currentRevision": "725d903d-8284-4725-b5d2-2c3d3491529e",
+  "currentRevision": "cbbcb8f2-7f46-4047-ac74-6685c5501a73",
   "pendingChanges": false,
   "files": {
     "assets/fonts/geist-mono-latin-400-normal.woff2": {
@@ -65,8 +65,8 @@
       "content": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/67/6723db0e6fbba70c56505ae6f9d32c02887c3a3c0dbb2d0cae0b210f92c1965c"
     },
     "scenes.js": {
-      "hash": "550353d3dfff7c3d0cae6f516c91b010e83ddc270e3366dd8cb5f37db902e832",
-      "content": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/55/550353d3dfff7c3d0cae6f516c91b010e83ddc270e3366dd8cb5f37db902e832"
+      "hash": "b6c168fb31f42103b24ab1d00273c9c32c54fd8c1b746f9013ff93c99ef2139f",
+      "content": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/b6/b6c168fb31f42103b24ab1d00273c9c32c54fd8c1b746f9013ff93c99ef2139f"
     },
     "tools/dbg.mjs": {
       "hash": "0711dd6bcc639bc3c268b3a302263fc3234d46a83ecbffe316e6bac6980c1653",
@@ -91,6 +91,10 @@
     "tools/finish.sh": {
       "hash": "2d1e308d315a7d08a66b03d908b02f2832927a414bab927568b394dc32eaa7a8",
       "content": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/2d/2d1e308d315a7d08a66b03d908b02f2832927a414bab927568b394dc32eaa7a8"
+    },
+    "tools/render2.sh": {
+      "hash": "fa3ce01c8716632c4e0656d443f3d8694551dbc39db9571bfb0937c7b9737265",
+      "content": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/fa/fa3ce01c8716632c4e0656d443f3d8694551dbc39db9571bfb0937c7b9737265"
     }
   },
   "revisions": {
@@ -155,6 +159,40 @@
           "after": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/55/550353d3dfff7c3d0cae6f516c91b010e83ddc270e3366dd8cb5f37db902e832"
         }
       }
+    },
+    "17fb323f-4d7e-401b-b1a4-34880c4b2c18": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796653733437,
+      "endedAt": 1796653733438,
+      "files": {
+        "scenes.js": {
+          "before": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/55/550353d3dfff7c3d0cae6f516c91b010e83ddc270e3366dd8cb5f37db902e832",
+          "after": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/d1/d1e0a0328b132744e939d88ba2f7f537e1cdeb12088b890331c44d838a8c791d"
+        }
+      }
+    },
+    "cbbcb8f2-7f46-4047-ac74-6685c5501a73": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796654675934,
+      "endedAt": 1796654675937,
+      "files": {
+        "scenes.js": {
+          "before": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/d1/d1e0a0328b132744e939d88ba2f7f537e1cdeb12088b890331c44d838a8c791d",
+          "after": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/b6/b6c168fb31f42103b24ab1d00273c9c32c54fd8c1b746f9013ff93c99ef2139f"
+        },
+        "tools/render2.sh": {
+          "before": null,
+          "after": "/root/.cache/hyperframes/history/c4647baf-d473-4429-9a62-12076dc16eff/blobs/fa/fa3ce01c8716632c4e0656d443f3d8694551dbc39db9571bfb0937c7b9737265"
+        }
+      }
     }
   },
   "checks": {
@@ -208,15 +246,15 @@
   },
   "renders": {
     "latest": {
-      "id": "919936c3-b079-4730-a813-68630762b5a3",
-      "completedAt": 1796653477251,
-      "output": "/home/user/Claude-/loop/build/r3_240.mp4",
+      "id": "eb8e3ed4-f5d1-4ec5-bd87-0628c4239cac",
+      "completedAt": 1796655290272,
+      "output": "/home/user/Claude-/loop/build/A_240.mp4",
       "status": "completed",
-      "revision": "725d903d-8284-4725-b5d2-2c3d3491529e"
+      "revision": null
     },
     "retainedRevisions": [
-      "725d903d-8284-4725-b5d2-2c3d3491529e",
-      "a8726fab-4225-42d1-b21f-2ce760049649"
+      "17fb323f-4d7e-401b-b1a4-34880c4b2c18",
+      "725d903d-8284-4725-b5d2-2c3d3491529e"
     ]
   },
   "pendingArtifactCleanup": []

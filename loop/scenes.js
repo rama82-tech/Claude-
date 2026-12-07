@@ -126,8 +126,8 @@
   const stats = mk({ w: 1500, h: 120, cam: "main", y: 268, html: `<div class="stats"><span class="lab mono">Written</span><span class="num" id="nW">0</span><span class="sep"></span><span class="lab mono">Reopened</span><span class="num" id="nR">6</span></div>` });
   const nW = stats.e.querySelector("#nW");
   const FRAGS = [
-    ["buy oat milk", -780, -330, -420, 0.5], ["idea: onboarding", 520, -380, -640, 0.62], ["call dentist", -520, 360, -380, 0.74],
-    ["pricing?", 780, 190, -520, 0.86], ["book flights", -880, 30, -700, 0.98], ["gift for Sam", 650, 380, -380, 1.1],
+    ["buy oat milk", -780, -330, -420, -0.15], ["idea: onboarding", 520, -380, -640, -0.05], ["call dentist", -520, 360, -380, 0.08],
+    ["pricing?", 780, 190, -520, 0.2], ["book flights", -880, 30, -700, 0.98], ["gift for Sam", 650, 380, -380, 1.1],
     ["read later", 140, -450, -900, 1.22], ["fix login bug", -320, 450, -760, 1.34], ["tax docs", 920, -150, -800, 1.46],
     ["Q3 goals", -700, -140, -1000, 1.58], ["ask Maya", 330, 450, -980, 1.7], ["birthday list", -130, -480, -480, 1.82],
     ["ramen place", 840, -300, -1100, 1.94], ["meeting notes", -950, 260, -900, 2.06], ["podcast idea", 430, -200, -1200, 2.18], ["packing list", -430, -250, -1100, 2.3],
@@ -654,7 +654,7 @@
   }
 
   window.__renderAt = renderAt;
-  window.addEventListener("hf-seek", (e) => renderAt(e.detail.time));
+  window.addEventListener("hf-seek", (e) => renderAt(e.detail.time + (window.__TOFF || 0)));
 
   // timeline stub so the runtime knows the film length
   window.__timelines = window.__timelines || {};
