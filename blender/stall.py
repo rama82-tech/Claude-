@@ -314,7 +314,7 @@ def _cobble():
     col = mix(nt, 0.55, base.outputs[0], ramp(nt, n1.outputs['Fac'], [(0.3, (0.55, 0.55, 0.55, 1)), (0.7, (1.1, 1.1, 1.1, 1))]).outputs[0], 'MULTIPLY')
     mask = patch_mask(nt)
     wet = math_(nt, 'SUBTRACT', 1.0, mask)
-    col = mix(nt, math_(nt, 'MULTIPLY', wet, 0.6), col, (0.55, 0.56, 0.62, 1), 'MULTIPLY')
+    col = mix(nt, math_(nt, 'MULTIPLY', wet, 0.45), col, (0.6, 0.62, 0.68, 1), 'MULTIPLY')
     b = principled(nt, Roughness=0.78, Specular_IOR_Level=0.4)
     lk(nt, col, b.inputs['Base Color'])
     lk(nt, math_(nt, 'SUBTRACT', 0.8, math_(nt, 'MULTIPLY', wet, 0.58)), b.inputs['Roughness'])
@@ -367,7 +367,7 @@ def _paint_white():
 def _flake():
     m, nt, out = newmat('Flake')
     lw = nt.nodes.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.5
-    fade = math_(nt, 'POWER', lw.outputs['Facing'], 1.6)
+    fade = math_(nt, 'POWER', math_(nt, 'SUBTRACT', 1.0, lw.outputs['Facing'], True), 0.9)
     e = nd(nt, 'ShaderNodeEmission', Color=(0.8, 0.88, 1.0, 1), Strength=2.2)
     d = principled(nt, Base_Color=(0.9, 0.93, 1.0, 1), Roughness=0.9)
     sh = mix_shader(nt, 0.55, d, e)
@@ -1077,11 +1077,11 @@ def build_flakes():
         if c.z < 0.12: continue
         rad = (0.0035 + 0.0035 * r.random()) * (1.0 + 0.5 * max(0.0, 1.0 - d / 6.0)) * (1.0 + d * 0.035)
         add(c, rad, 6, 4); n += 1
-    for i in range(110):    # big, soft flakes near the lens
+    for i in range(70):    # big, soft flakes near the lens
         d = r.uniform(0.7, 2.6); u = r.uniform(-1.0, 1.0) * 0.6 * d; vv = r.uniform(-1.0, 1.0) * 1.067 * d
         c = CAM_POS + CAM_F * d + CAM_R * u + CAM_U * vv
         if c.z < 0.2: continue
-        add(c, r.uniform(0.010, 0.028), 8, 5); n += 1
+        add(c, r.uniform(0.008, 0.022), 8, 5); n += 1
     bag.build('Snowfall', smooth=True)
     return n
 
@@ -1095,7 +1095,7 @@ def lights_and_world():
         nt, out = world_sky((0.62, 0.66, 0.72), (0.72, 0.75, 0.80), 1.15)
         return
     # blue hour: deep blue sky that still gives a cool fill
-    nt, out = world_sky((0.012, 0.035, 0.12), (0.09, 0.17, 0.34), 1.0)
+    nt, out = world_sky((0.014, 0.04, 0.14), (0.20, 0.33, 0.58), 1.0)
     for ob in list(COL.objects): pass
     # a very soft cool sky fill from above on top of the world light
     fill = bpy.data.lights.new('SkyFill', 'AREA'); fill.shape = 'DISK'; fill.size = 30.0; fill.energy = 1400.0; fill.color = (0.35, 0.5, 1.0)
