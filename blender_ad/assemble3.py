@@ -127,11 +127,11 @@ def fx(im, f):
     return im
 def bloom(im):
     a = np.asarray(im).astype(np.float32)/255
-    br = np.clip(a.max(2, keepdims=True)-.55, 0, 1)/.45 * a
+    br = np.clip(a.max(2, keepdims=True)-.72, 0, 1)/.28 * a
     small = Image.fromarray((br*255).astype('uint8')).resize((W//4, H//4), Image.BILINEAR)
     g1 = np.asarray(small.filter(ImageFilter.GaussianBlur(4)).resize((W, H), Image.BILINEAR)).astype(np.float32)/255
     g2 = np.asarray(small.filter(ImageFilter.GaussianBlur(14)).resize((W, H), Image.BILINEAR)).astype(np.float32)/255
-    return np.clip(a + .55*g1 + .65*g2, 0, 1)
+    return np.clip(a + .3*g1 + .45*g2, 0, 1)
 for f in range(1, TOT+1):
     if f <= 475:
         src = f
@@ -166,8 +166,8 @@ au *= np.minimum(1, (T-t)/1.5); au /= np.abs(au).max()*1.15
 wv = wave.open('audio.wav', 'wb'); wv.setnchannels(1); wv.setsampwidth(2); wv.setframerate(SR)
 wv.writeframes((au*32767).astype('<i2').tobytes()); wv.close()
 run = lambda c: subprocess.run(c, shell=True, check=True)
-run('ffmpeg -y -loglevel error -framerate 24 -i final/f_%04d.png -i audio.wav -af loudnorm=I=-14:TP=-1.5 '
-    '-vf scale=1920:1080:flags=lanczos -c:v libx264 -pix_fmt yuv420p -crf 18 -c:a aac -b:a 160k -shortest blender_ad_fast_16x9.mp4')
+run('ffmpeg -y -loglevel error -framerate 24 -i final/f_%04d.png -i audio.wav -af loudnorm=I=-14:TP=-1.0:LRA=7,volume=1.6dB,alimiter=limit=0.89 '
+    '-vf scale=1920:1080:flags=lanczos -c:v libx264 -preset slow -pix_fmt yuv420p -crf 22 -c:a aac -b:a 160k -shortest blender_ad_fast_16x9.mp4')
 run('ffmpeg -y -loglevel error -i blender_ad_fast_16x9.mp4 -vf "crop=608:1080:656:0,scale=1080:1920:flags=lanczos" -c:a copy blender_ad_fast_9x16.mp4')
 run('ffmpeg -y -loglevel error -i blender_ad_fast_16x9.mp4 -vf "crop=1080:1080:420:0" -c:a copy blender_ad_fast_1x1.mp4')
 print('ok')
