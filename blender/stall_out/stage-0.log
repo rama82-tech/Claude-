@@ -5,3 +5,5 @@
 00:00.418  cycles           | WARNING CUEW initialization failed: Error opening the library
 00:00.419  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
 [stall] stage 0: built in 0.0s, objects 5
+04:50.126  render           | Saved: 'stall_out/stage-0.png'
+[stall] stage 0: render 289.7s -> stall_out/stage-0.png

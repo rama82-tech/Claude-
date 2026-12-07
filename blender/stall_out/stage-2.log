@@ -1,0 +1,7 @@
+/home/user/Claude-/blender/stall.py:92: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree
+/home/user/Claude-/blender/stall.py:600: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new('W'); scene.world = w; w.use_nodes = True; nt = w.node_tree
+00:01.199  cycles           | WARNING CUEW initialization failed: Error opening the library
+00:01.199  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+[stall] stage 2: built in 0.9s, objects 480
