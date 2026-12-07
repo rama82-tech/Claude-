@@ -1,0 +1,7 @@
+/home/user/Claude-/blender/villa.py:97: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree
+/home/user/Claude-/blender/villa.py:1082: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new('W'); scene.world = w; w.use_nodes = True; nt = w.node_tree
+00:00.493  cycles           | WARNING CUEW initialization failed: Error opening the library
+00:00.494  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+[villa] stage 0: built in 0.0s, objects 3, lights 1
