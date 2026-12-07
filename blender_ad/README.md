@@ -12,6 +12,8 @@ storyboard → question sticky notes → sky answers → starter-project folder 
 | `models_lineup.png`, `laptop_closeup.png` | Preview renders of the models |
 | `build2.py` | Builds the 11 3D shots (cameras bound to markers) and renders frames |
 | `blender_ad_scene.blend` | The full animated ad scene (frames 1–475, 24 fps) |
+| `build3.py` | **Luminous restyle** (from OpenMotion's "Luminous product announcement" motion.md): near-black base, drifting glass panes with bright edges, green light sweeps, aurora, white light type. Runs build2's scene, remaps materials, renders |
+| `assemble2.py` | Luminous finish: dark glass UI, sweep-revealed type, end card, bloom, grain, score, MP4 exports |
 | `assemble.py` | Adds the 2D UI, kinetic type and end card, letterbox, grain and vignette, synthesizes the music, and exports 16:9 / 9:16 / 1:1 MP4s mastered to -14 LUFS |
 
 ## Rebuild
@@ -19,5 +21,6 @@ storyboard → question sticky notes → sky answers → starter-project folder 
 pip install bpy            # Blender 5.3 as a Python module
 python3 showcase.py 32     # models.blend + previews
 python3 build2.py -- r 960 10 all blender_ad_scene.blend   # 3D frames on twos into r/
-python3 assemble.py        # final MP4s
+python3 assemble.py        # final MP4s (pastel version)
+python3 build3.py -- r 960 8 all blender_ad_scene.blend && python3 assemble2.py   # luminous version
 ```
