@@ -95,6 +95,43 @@ def upgrade_materials():
     MAT['gold'] = principled('Brass', (0.8, 0.55, 0.2), 0.3, metallic=0.9)
     MAT['stonegrey'] = principled('StoneGrey', (0.22, 0.22, 0.22), 0.6)
 
+    # ---- Poly Haven PBR image textures (CC0), 1k, triplanar so merged box meshes need no UVs
+    TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tex')
+    def pbr(name, key, size, uv=False, tint=(1, 1, 1), nstr=1.0, rmul=1.0, **kw):
+        m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
+        for k, v in kw.items():
+            if k in b.inputs: b.inputs[k].default_value = v
+        tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping')
+        mp.inputs['Scale'].default_value = (1 / size,) * 3
+        nt.links.new(tc.outputs['UV' if uv else 'Object'], mp.inputs['Vector'])
+        def img(kind, cs):
+            t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(TEX, f'{key}_{kind}.jpg'), check_existing=True)
+            t.image.colorspace_settings.name = cs; t.interpolation = 'Smart' if False else 'Linear'
+            if not uv: t.projection = 'BOX'; t.projection_blend = 0.25
+            nt.links.new(mp.outputs[0], t.inputs['Vector']); return t
+        d = img('Diffuse', 'sRGB'); ro = img('Rough', 'Non-Color'); n = img('nor_gl', 'Non-Color')
+        if tint != (1, 1, 1):
+            mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1.0
+            mx.inputs[7].default_value = (*tint, 1); nt.links.new(d.outputs['Color'], mx.inputs[6]); nt.links.new(mx.outputs[2], b.inputs['Base Color'])
+        else: nt.links.new(d.outputs['Color'], b.inputs['Base Color'])
+        if rmul != 1.0:
+            mt = nt.nodes.new('ShaderNodeMath'); mt.operation = 'MULTIPLY'; mt.inputs[1].default_value = rmul
+            nt.links.new(ro.outputs['Color'], mt.inputs[0]); nt.links.new(mt.outputs[0], b.inputs['Roughness'])
+        else: nt.links.new(ro.outputs['Color'], b.inputs['Roughness'])
+        nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = nstr
+        nt.links.new(n.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], b.inputs['Normal'])
+        return m
+    MAT['plaster'] = pbr('PlasterPBR', 'plaster', 2.0, tint=(3.4, 3.8, 5.2), nstr=0.7)
+    MAT['floorstone'] = pbr('SlateFloor', 'floor', 1.6, tint=(4.0, 4.0, 4.0), rmul=1.6, specular_ior_level=0.4)
+    MAT['stone'] = MAT['floorstone']
+    MAT['plank'] = pbr('CeilPlank', 'ceil', 1.5, tint=(0.9, 0.75, 0.6)); MAT['ceil'] = MAT['plank']
+    MAT['wood'] = pbr('TeakPBR', 'teak', 1.0, tint=(1.0, 0.85, 0.7)); MAT['frame'] = MAT['wood']; MAT['doorleaf'] = MAT['wood']; MAT['beam'] = MAT['wood']
+    MAT['tile'] = pbr('RoofPBR', 'roof', 0.9, uv=True, nstr=1.2)
+    MAT['lawn'] = pbr('LawnPBR', 'grass', 3.0, tint=(0.35, 0.95, 0.45), nstr=0.8)
+    MAT['trunk'] = pbr('PalmBark', 'bark', 1.5)
+    MAT['road'] = pbr('AsphaltPBR', 'road', 3.0, tint=(0.9, 0.9, 0.9))
+    MAT['paving'] = pbr('PavingPBR', 'paving', 2.0)
+
 for _k in ('Furniture', 'Props'):
     if _k not in COLL: COLL[_k] = new_coll(_k)
 
