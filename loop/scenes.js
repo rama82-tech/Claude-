@@ -236,14 +236,15 @@
     p.x = c[0]; p.y = c[1]; p.z = c[2]; p.rx = pose.rx; p.ry = pose.ry; p.rz = pose.rz; p.s = pose.s;
   }
   const FREE = {
-    A: { x: -590, y: -218, z: -150, rx: 3, ry: 10, rz: -1.2, t0: 7.5, t1: C.cardLand.A },
-    B: { x: 600, y: -198, z: -260, rx: 3, ry: -10, rz: 1.0, t0: 7.55, t1: C.cardLand.B },
-    D: { x: 590, y: 252, z: -120, rx: -3, ry: -10, rz: -0.8, t0: 7.6, t1: C.cardLand.D },
-    C: { x: -570, y: 264, z: -300, rx: -3, ry: 10, rz: 1.0, t0: 7.65, t1: C.cardLand.C },
+    A: { x: -590, y: -185, z: -150, rx: 3, ry: 10, rz: -1.2, t0: 7.5, t1: C.cardLand.A },
+    B: { x: 600, y: -165, z: -260, rx: 3, ry: -10, rz: 1.0, t0: 7.55, t1: C.cardLand.B },
+    D: { x: 590, y: 270, z: -120, rx: -3, ry: -10, rz: -0.8, t0: 7.6, t1: C.cardLand.D },
+    C: { x: -570, y: 282, z: -300, rx: -3, ry: 10, rz: 1.0, t0: 7.65, t1: C.cardLand.C },
   };
   const HERO = { x: 0, y: 22, z: 0, s: 0.6 };
   const RING = { cx: 0, cy: 110, r: 370 };
-  const HERO_RES = { x: 0, y: RING.cy, z: 0, s: 0.68 };
+  const RES_PH = 350;
+  const HERO_RES = { x: 0, y: RING.cy, z: 0, s: 0.72 };
 
   function hlStyle(el, k) {
     const key = k.toFixed(2); if (el._k === key) return; el._k = key;
@@ -290,13 +291,13 @@
       const a = { x: 0, y: 0, z: 0 };
       const ca = winPt(pose, lx + lw / 2, ly + lh / 2, 4);
       const px = (k) => lerp(ca[k], k === 0 ? f.x : k === 1 ? f.y : f.z, u);
-      r.x = px(0); r.y = px(1); r.z = lerp(ca[2], f.z, u) + 300 * Math.sin(Math.PI * u) * (1 - u * 0.4);
+      r.x = px(0); r.y = px(1); r.z = lerp(ca[2], f.z, u) + 120 * Math.sin(Math.PI * u) * (1 - u * 0.4);
       r.rx = lerp(pose.rx, f.rx, u); r.ry = lerp(pose.ry, f.ry, u); r.rz = lerp(pose.rz, f.rz, u); r.s = 1;
-      r.w = lerp(lw, 500, E.out3(u)); r.h = lerp(lh, 214, E.out3(u));
+      const gu = E.inOut3(prog(u, 0.4, 1)); r.w = lerp(lw, 500, gu); r.h = lerp(lh, 214, gu);
       setStyle(r, "width", r.w.toFixed(1) + "px"); setStyle(r, "height", r.h.toFixed(1) + "px");
       r.px = r.w / 2; r.py = r.h / 2;
       r.sh = lerp(0.0, 0.7, E.out3(u));
-      r.bEl.style.opacity = E.out3(prog(u, 0.45, 1)).toFixed(3);
+      r.bEl.style.opacity = E.out3(prog(u, 0.62, 1)).toFixed(3);
       r.op = uo;
     });
     // the new note appears at the top of the list
@@ -306,7 +307,7 @@
       newRow.vis = t >= C.rowInsert[0] && t < 8.8;
       const ca = winPt(pose, lx + lw / 2, ly + lh / 2, 4);
       newRow.x = ca[0]; newRow.y = ca[1]; newRow.z = ca[2] + (1 - q) * 30; newRow.rx = pose.rx; newRow.ry = pose.ry; newRow.rz = pose.rz; newRow.s = lerp(0.94, 1, q);
-      newRow.op = q * (1 - E.in2(prog(t, 7.95, 8.7))); newRow.blur = (1 - q) * 8; newRow.sh = 0.0;
+      newRow.op = q * (1 - E.out2(prog(t, 7.5, 7.95))); newRow.blur = (1 - q) * 8; newRow.sh = 0.0;
     }
     // hero (the note itself)
     {
@@ -369,18 +370,19 @@
     paper.ry = -14 * Math.sin(Math.PI * Math.pow(flyIn, 0.8)); paper.rz = 6 * Math.sin(Math.PI * flyIn);
     paper.rx = 0;
     paper.sh = 0.85 * (1 - 0.4 * r) ;
+    { const ph = lerp(440, RES_PH, E.inOut3(prog(t, C.cardFly[0], C.cardFly[1]))); setStyle(paper, "height", ph.toFixed(1) + "px"); paper.h = ph; paper.py = ph / 2; }
     paper.op = lerp(lerp(1, 0.7, E.in2(prog(t, C.t3[0], C.t3[1]))), 1, E.out2(flyIn));
     }
     // resurfaced chips
     const a1 = E.out4(prog(t, C.resChip, C.resChip + 0.5)), a2 = E.out4(prog(t, C.resPill, C.resPill + 0.5));
-    chipTop.vis = t >= C.resChip - 0.01 && t < 16.9; chipTop.x = 0; chipTop.y = RING.cy - HERO_RES.s * 220 - 62; chipTop.z = 60; chipTop.op = a1 * (1 - E.in3(prog(t, 16.35, 16.75))); chipTop.blur = (1 - a1) * 8; chipTop.s = lerp(0.94, 1, a1);
-    pillBot.vis = t >= C.resPill - 0.01 && t < 16.9; pillBot.x = 0; pillBot.y = RING.cy + HERO_RES.s * 220 + 58; pillBot.z = 60; pillBot.op = a2 * (1 - E.in3(prog(t, 16.35, 16.75))); pillBot.blur = (1 - a2) * 8; pillBot.s = lerp(0.94, 1, a2);
+    chipTop.vis = t >= C.resChip - 0.01 && t < 16.9; chipTop.x = 0; chipTop.y = RING.cy - HERO_RES.s * RES_PH / 2 - 62; chipTop.z = 60; chipTop.op = a1 * (1 - E.in3(prog(t, 16.35, 16.75))); chipTop.blur = (1 - a1) * 8; chipTop.s = lerp(0.94, 1, a1);
+    pillBot.vis = t >= C.resPill - 0.01 && t < 16.9; pillBot.x = 0; pillBot.y = RING.cy + HERO_RES.s * RES_PH / 2 + 58; pillBot.z = 60; pillBot.op = a2 * (1 - E.in3(prog(t, 16.35, 16.75))); pillBot.blur = (1 - a2) * 8; pillBot.s = lerp(0.94, 1, a2);
     updHeadline(conH, t, C.connWords[0], C.connWords, 12.15);
     updHeadline(resH, t, C.resWords[0], C.resWords, 16.0);
   }
 
   /* ================================================================== LOGO (night) */
-  const wm = mk({ w: 1200, h: 460, layer: "dark", cam: "dark", cls: "serif wm", html: `<span class="w" id="wl">l</span><span class="w" id="wo">o</span><span class="w" id="wr" style="opacity:0;padding:0 .045em">o</span><span class="w" id="wp">p</span><span id="bl" style="display:inline-block;width:0;height:0"></span>` });
+  const wm = mk({ w: 1200, h: 460, layer: "dark", cam: "dark", cls: "serif wm", html: `<span class="w" id="wl">l</span><span class="w" id="wo">o</span><span class="w" id="wr" style="opacity:0;padding:0 .02em">o</span><span class="w" id="wp">p</span><span id="bl" style="display:inline-block;width:0;height:0"></span>` });
   wm.e.style.paddingTop = "30px"; wm.e.style.textAlign = "left";
   const tag = mk({ w: 1200, h: 110, layer: "dark", cam: "dark", cls: "serif tagline" });
   const tagS = wordSpans(tag.e, [{ t: "Notes" }, { t: "that" }, { t: "come" }, { t: "back." }]);
@@ -505,9 +507,9 @@
   const ANCH = [
     { dot: 0, f: () => [paper, 560, 0] },
     { dot: 1, f: () => [rows.A, 500, 107] },
-    { dot: 2, f: () => [rows.B, 0, 107] },
-    { via: wpt(372, 30, -170) },
-    { dot: 3, f: () => [rows.D, 0, 107] },
+    { dot: 2, f: () => [rows.B, -16, 107] },
+    { via: wpt(296, 40, -170) },
+    { dot: 3, f: () => [rows.D, -16, 107] },
     { via: wpt(10, 300, -200) },
     { dot: 4, f: () => [rows.C, 500, 107] },
   ];
@@ -572,7 +574,7 @@
   // 5. the logo loop, drawn in the wordmark's own space
   function logoGeo(t) {
     const w = wm; const pr = (x, y) => pl(w, x, y);
-    const rr = LOGO.rOuter - 11;
+    const rr = LOGO.rOuter - 5;
     return { pr, cx: LOGO.cx, cy: LOGO.cy, r: rr };
   }
   function sLogo(t) {
