@@ -1,0 +1,12 @@
+import puppeteer from "puppeteer-core"; import http from "node:http"; import fs from "node:fs"; import path from "node:path";
+const root = path.resolve(import.meta.dirname, "..");
+const mime = { ".html": "text/html", ".js": "text/javascript", ".woff2": "font/woff2", ".json": "application/json" };
+const srv = http.createServer((q, r) => { let f = path.join(root, q.url.split("?")[0]); fs.readFile(f, (e, d) => { if (e) { r.statusCode = 404; r.end(); return; } r.setHeader("content-type", mime[path.extname(f)] || "text/plain"); r.end(d); }); });
+await new Promise((r) => srv.listen(0, r));
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
+const pg = await b.newPage(); await pg.setViewport({ width: 1920, height: 1080 });
+pg.on("pageerror", (e) => console.log("[pageerror]", e.message));
+await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`); await pg.waitForFunction("window.__ready===true");
+const t = Number(process.argv[2]);
+console.log(await pg.evaluate((t) => { window.__renderAt(t); return document.getElementById("linePath").getAttribute("d").slice(0, 200) + " | w=" + document.getElementById("linePath").getAttribute("stroke-width"); }, t));
+await b.close(); srv.close();

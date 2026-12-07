@@ -1,0 +1,2641 @@
+{
+  "ok": false,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "filesScanned": 1
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": false,
+    "errorCount": 6,
+    "warningCount": 5,
+    "infoCount": 41,
+    "findings": [
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.111,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(5)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1193.19,
+          "top": 193.83,
+          "right": 1512.07,
+          "bottom": 394.11,
+          "width": 318.88,
+          "height": 200.28
+        },
+        "containerSelector": "#world > div:nth-of-type(5) > div:nth-of-type(1)",
+        "text": "down.",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1193.19,
+          "y": 193.83,
+          "width": 318.88,
+          "height": 200.28
+        },
+        "firstSeen": 0.75,
+        "lastSeen": 2.875,
+        "occurrences": 19,
+        "heldMs": 2125,
+        "times": [
+          0.75,
+          0.875,
+          1,
+          1.111,
+          1.125,
+          1.25,
+          1.375,
+          1.5,
+          1.625,
+          1.75,
+          1.875,
+          2,
+          2.125,
+          2.25,
+          2.375,
+          2.5,
+          2.625,
+          2.75,
+          2.875
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.375,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(3)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 942.19,
+          "top": 194.6,
+          "right": 1036.42,
+          "bottom": 391.88,
+          "width": 94.23,
+          "height": 197.28
+        },
+        "containerSelector": "#world > div:nth-of-type(10) > div:nth-of-type(1)",
+        "text": "it",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 942.19,
+          "y": 194.6,
+          "width": 94.23,
+          "height": 197.28
+        },
+        "firstSeen": 1.375,
+        "lastSeen": 2.875,
+        "occurrences": 13,
+        "heldMs": 1500,
+        "times": [
+          1.375,
+          1.5,
+          1.625,
+          1.75,
+          1.875,
+          2,
+          2.125,
+          2.25,
+          2.375,
+          2.5,
+          2.625,
+          2.75,
+          2.875
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.75,
+        "selector": "#world > div:nth-of-type(2) > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 386,
+          "top": 385.24,
+          "right": 667.52,
+          "bottom": 582.66,
+          "width": 281.52,
+          "height": 197.42
+        },
+        "containerSelector": "#world > div:nth-of-type(13) > div:nth-of-type(1)",
+        "text": "Then",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 386,
+          "y": 385.24,
+          "width": 281.52,
+          "height": 197.42
+        },
+        "firstSeen": 1.75,
+        "lastSeen": 3.125,
+        "occurrences": 12,
+        "heldMs": 1375,
+        "times": [
+          1.75,
+          1.875,
+          2,
+          2.125,
+          2.25,
+          2.375,
+          2.5,
+          2.625,
+          2.75,
+          2.875,
+          3,
+          3.125
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.875,
+        "selector": "#world > div:nth-of-type(2) > span:nth-of-type(4)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1221.71,
+          "top": 389.1,
+          "right": 1531.36,
+          "bottom": 588.39,
+          "width": 309.65,
+          "height": 199.29
+        },
+        "containerSelector": "#world > div:nth-of-type(12) > div:nth-of-type(1)",
+        "text": "again.",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1221.71,
+          "y": 389.1,
+          "width": 309.65,
+          "height": 199.29
+        },
+        "firstSeen": 1.875,
+        "lastSeen": 3.375,
+        "occurrences": 14,
+        "heldMs": 1500,
+        "times": [
+          1.875,
+          2,
+          2.125,
+          2.25,
+          2.375,
+          2.5,
+          2.625,
+          2.75,
+          2.875,
+          3,
+          3.125,
+          3.25,
+          3.333,
+          3.375
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 2.375,
+        "selector": "#world > div:nth-of-type(2) > span:nth-of-type(3)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 954.06,
+          "top": 372.73,
+          "right": 1198.49,
+          "bottom": 571.48,
+          "width": 244.43,
+          "height": 198.75
+        },
+        "containerSelector": "#world > div:nth-of-type(18) > div:nth-of-type(1)",
+        "text": "look",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 954.06,
+          "y": 372.73,
+          "width": 244.43,
+          "height": 198.75
+        },
+        "firstSeen": 2.375,
+        "lastSeen": 3.333,
+        "occurrences": 8,
+        "heldMs": 958.0000000000002,
+        "times": [
+          2.375,
+          2.5,
+          2.625,
+          2.75,
+          2.875,
+          3,
+          3.25,
+          3.333
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 2.75,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 603.81,
+          "top": 131.32,
+          "right": 886.17,
+          "bottom": 330.45,
+          "width": 282.36,
+          "height": 199.13
+        },
+        "containerSelector": "#world > div:nth-of-type(15) > div:nth-of-type(1)",
+        "text": "write",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 603.81,
+          "y": 131.32,
+          "width": 282.36,
+          "height": 199.13
+        },
+        "firstSeen": 2.75,
+        "lastSeen": 3.25,
+        "occurrences": 5,
+        "heldMs": 500,
+        "times": [
+          2.75,
+          2.875,
+          3,
+          3.125,
+          3.25
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 2.875,
+        "selector": "span.w.ital",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 630.44,
+          "top": 287.98,
+          "right": 947.43,
+          "bottom": 484.22,
+          "width": 316.99,
+          "height": 196.24
+        },
+        "containerSelector": "#world > div:nth-of-type(19) > div:nth-of-type(1)",
+        "text": "never",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 630.44,
+          "y": 287.98,
+          "width": 316.99,
+          "height": 196.24
+        },
+        "firstSeen": 2.875,
+        "lastSeen": 3,
+        "occurrences": 2,
+        "heldMs": 125,
+        "times": [
+          2.875,
+          3
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(6) > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 407.07,
+          "top": 589.42,
+          "right": 528.3,
+          "bottom": 615.53,
+          "width": 121.23,
+          "height": 26.11
+        },
+        "containerSelector": "#world > div:nth-of-type(21) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "text": "call dentist",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 407.07,
+          "y": 589.42,
+          "width": 121.23,
+          "height": 26.11
+        },
+        "firstSeen": 3,
+        "lastSeen": 3.5,
+        "occurrences": 6,
+        "heldMs": 500,
+        "times": [
+          3,
+          3.125,
+          3.25,
+          3.333,
+          3.375,
+          3.5
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(17) > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 249.87,
+          "top": 527.36,
+          "right": 378.43,
+          "bottom": 549.04,
+          "width": 128.56,
+          "height": 21.68
+        },
+        "containerSelector": "div.hd.mono",
+        "text": "meeting notes",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 249.87,
+          "y": 527.36,
+          "width": 128.56,
+          "height": 21.68
+        },
+        "firstSeen": 2.75,
+        "lastSeen": 3.333,
+        "occurrences": 5,
+        "heldMs": 583.0000000000002,
+        "times": [
+          2.75,
+          2.875,
+          3.125,
+          3.25,
+          3.333
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 13,
+        "selector": "#world > div:nth-of-type(21) > div:nth-of-type(1) > div:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 866.3,
+          "top": 495.76,
+          "right": 1017.22,
+          "bottom": 525.77,
+          "width": 150.92,
+          "height": 30.01
+        },
+        "containerSelector": "#tiA",
+        "text": "Annual vs monthly: which one converts better?",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 866.3,
+          "y": 495.76,
+          "width": 150.92,
+          "height": 30.01
+        },
+        "firstSeen": 12.875,
+        "lastSeen": 13.25,
+        "occurrences": 4,
+        "heldMs": 375,
+        "times": [
+          12.875,
+          13,
+          13.125,
+          13.25
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 13,
+        "selector": "#world > div:nth-of-type(22) > div:nth-of-type(1) > div:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1063.56,
+          "top": 499.73,
+          "right": 1222.23,
+          "bottom": 513.04,
+          "width": 158.67,
+          "height": 13.31
+        },
+        "containerSelector": "#tiH",
+        "text": "She asked about annual pricing.",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1063.56,
+          "y": 499.73,
+          "width": 158.67,
+          "height": 13.31
+        },
+        "firstSeen": 12.875,
+        "lastSeen": 13.125,
+        "occurrences": 3,
+        "heldMs": 250,
+        "times": [
+          12.875,
+          13,
+          13.125
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "info",
+        "time": 2.75,
+        "selector": "div.stats > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 617.23,
+          "top": 656.56,
+          "right": 730.77,
+          "bottom": 688.99,
+          "width": 113.54,
+          "height": 32.43
+        },
+        "containerSelector": "div.lbl.mono",
+        "text": "WRITTEN",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 617.23,
+          "y": 656.56,
+          "width": 113.54,
+          "height": 32.43
+        },
+        "firstSeen": 2.75,
+        "lastSeen": 2.75,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          2.75
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "info",
+        "time": 2.75,
+        "selector": "#nW",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 761.42,
+          "top": 645.25,
+          "right": 880.55,
+          "bottom": 697.61,
+          "width": 119.13,
+          "height": 52.36
+        },
+        "containerSelector": "div.lbl.mono",
+        "text": "1,284",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 761.42,
+          "y": 645.25,
+          "width": 119.13,
+          "height": 52.36
+        },
+        "firstSeen": 2.75,
+        "lastSeen": 2.75,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          2.75
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": 508.56,
+          "top": -27.06,
+          "right": 680.11,
+          "bottom": 64.58,
+          "width": 171.55,
+          "height": 91.64
+        },
+        "containerSelector": "#world",
+        "text": "You",
+        "fixHint": "Text is 172px x 92px inside 1920px x 1080px and overflows by up to 27px; increase the container height to at least ~1107px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 27.06
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 508.56,
+          "y": -27.06,
+          "width": 171.55,
+          "height": 91.64
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": 508.56,
+          "top": -59.79,
+          "right": 680.11,
+          "bottom": 101.4,
+          "width": 171.55,
+          "height": 161.19
+        },
+        "containerSelector": "#root",
+        "text": "You",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 59.79
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 508.56,
+          "y": -59.79,
+          "width": 171.55,
+          "height": 161.19
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(2)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": 679.44,
+          "top": -23.55,
+          "right": 904.62,
+          "bottom": 66.34,
+          "width": 225.18,
+          "height": 89.89
+        },
+        "containerSelector": "#world",
+        "text": "write",
+        "fixHint": "Text is 225px x 90px inside 1920px x 1080px and overflows by up to 24px; increase the container height to at least ~1104px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 23.55
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 679.44,
+          "y": -23.55,
+          "width": 225.18,
+          "height": 89.89
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(2)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": 679.44,
+          "top": -57.87,
+          "right": 904.62,
+          "bottom": 103.12,
+          "width": 225.18,
+          "height": 160.99
+        },
+        "containerSelector": "#root",
+        "text": "write",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 57.87
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 679.44,
+          "y": -57.87,
+          "width": 225.18,
+          "height": 160.99
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(3)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": 904.29,
+          "top": -21.44,
+          "right": 979.44,
+          "bottom": 67.37,
+          "width": 75.15,
+          "height": 88.81
+        },
+        "containerSelector": "#world",
+        "text": "it",
+        "fixHint": "Text is 75px x 89px inside 1920px x 1080px and overflows by up to 21px; increase the container height to at least ~1101px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 21.44
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 904.29,
+          "y": -21.44,
+          "width": 75.15,
+          "height": 88.81
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(3)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": 904.29,
+          "top": -55.35,
+          "right": 979.44,
+          "bottom": 103.7,
+          "width": 75.15,
+          "height": 159.05
+        },
+        "containerSelector": "#root",
+        "text": "it",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 55.35
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 904.29,
+          "y": -55.35,
+          "width": 75.15,
+          "height": 159.05
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(4)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": 979.23,
+          "top": -24.63,
+          "right": 1095.67,
+          "bottom": 68.25,
+          "width": 116.44,
+          "height": 92.88
+        },
+        "containerSelector": "#world",
+        "text": "all",
+        "fixHint": "Text is 116px x 93px inside 1920px x 1080px and overflows by up to 25px; increase the container height to at least ~1105px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 24.63
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 979.23,
+          "y": -24.63,
+          "width": 116.44,
+          "height": 92.88
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(4)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": 979.23,
+          "top": -54.51,
+          "right": 1095.67,
+          "bottom": 104.59,
+          "width": 116.44,
+          "height": 159.1
+        },
+        "containerSelector": "#root",
+        "text": "all",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 54.51
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 979.23,
+          "y": -54.51,
+          "width": 116.44,
+          "height": 159.1
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(5)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": 1095.63,
+          "top": -23.21,
+          "right": 1343.69,
+          "bottom": 70.01,
+          "width": 248.06,
+          "height": 93.22
+        },
+        "containerSelector": "#world",
+        "text": "down.",
+        "fixHint": "Text is 248px x 93px inside 1920px x 1080px and overflows by up to 23px; increase the container height to at least ~1103px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 23.21
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1095.63,
+          "y": -23.21,
+          "width": 248.06,
+          "height": 93.22
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1) > span:nth-of-type(5)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": 1095.63,
+          "top": -53.2,
+          "right": 1343.69,
+          "bottom": 106.49,
+          "width": 248.06,
+          "height": 159.69
+        },
+        "containerSelector": "#root",
+        "text": "down.",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 53.2
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1095.63,
+          "y": -53.2,
+          "width": 248.06,
+          "height": 159.69
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(6) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 407.07,
+          "top": 589.42,
+          "right": 528.3,
+          "bottom": 615.53,
+          "width": 121.24,
+          "height": 26.1
+        },
+        "containerSelector": "#world > div:nth-of-type(21)",
+        "text": "call dentist",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 407.07,
+          "y": 589.42,
+          "width": 121.24,
+          "height": 26.1
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(7) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 1279.46,
+          "top": 476.65,
+          "right": 1358.39,
+          "bottom": 500.66,
+          "width": 78.93,
+          "height": 24
+        },
+        "containerSelector": "div.plane.win",
+        "text": "pricing?",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1279.46,
+          "y": 476.65,
+          "width": 78.93,
+          "height": 24
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(9) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 1213.62,
+          "top": 602.19,
+          "right": 1338.23,
+          "bottom": 627.89,
+          "width": 124.61,
+          "height": 25.69
+        },
+        "containerSelector": "#world > div:nth-of-type(26)",
+        "text": "gift for Sam",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1213.62,
+          "y": 602.19,
+          "width": 124.61,
+          "height": 25.69
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(11) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 592.1,
+          "top": 634.74,
+          "right": 707.59,
+          "bottom": 657.49,
+          "width": 115.49,
+          "height": 22.75
+        },
+        "containerSelector": "div.side",
+        "text": "fix login bug",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 592.1,
+          "y": 634.74,
+          "width": 115.49,
+          "height": 22.75
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(14) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 979.04,
+          "top": 626.52,
+          "right": 1060.61,
+          "bottom": 647.38,
+          "width": 81.58,
+          "height": 20.85
+        },
+        "containerSelector": "#world > div:nth-of-type(26)",
+        "text": "ask Maya",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 979.04,
+          "y": 626.52,
+          "width": 81.58,
+          "height": 20.85
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(17) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 249.87,
+          "top": 527.36,
+          "right": 378.43,
+          "bottom": 549.04,
+          "width": 128.56,
+          "height": 21.68
+        },
+        "containerSelector": "div.side",
+        "text": "meeting notes",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.78,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 249.87,
+          "y": 527.36,
+          "width": 128.56,
+          "height": 21.68
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(1)",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": 239.01,
+          "top": -45.65,
+          "right": 1600.3,
+          "bottom": 127.42,
+          "width": 1361.29,
+          "height": 173.07
+        },
+        "containerSelector": "#world",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 45.65
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 239.01,
+          "y": -45.65,
+          "width": 1361.29,
+          "height": 173.07
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 3.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3.333
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "div.plane.win",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": 271.53,
+          "top": 402.67,
+          "right": 1622.82,
+          "bottom": 1189.44,
+          "width": 1351.29,
+          "height": 786.77
+        },
+        "containerSelector": "#world",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "bottom": 109.44
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 271.53,
+          "y": 402.67,
+          "width": 1351.29,
+          "height": 786.77
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 7.778,
+        "occurrences": 3,
+        "heldMs": 0,
+        "times": [
+          3.333,
+          5.556,
+          7.778
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(26)",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": 645.91,
+          "top": 506.31,
+          "right": 1575.64,
+          "bottom": 1156,
+          "width": 929.73,
+          "height": 649.69
+        },
+        "containerSelector": "#world",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "bottom": 76
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 645.91,
+          "y": 506.31,
+          "width": 929.73,
+          "height": 649.69
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 7.778,
+        "occurrences": 3,
+        "heldMs": 0,
+        "times": [
+          3.333,
+          5.556,
+          7.778
+        ]
+      },
+      {
+        "code": "panel_out_of_canvas",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "div.plane.win",
+        "message": "Painted panel extends outside the composition canvas.",
+        "rect": {
+          "left": 271.53,
+          "top": 402.67,
+          "right": 1622.82,
+          "bottom": 1189.44,
+          "width": 1351.29,
+          "height": 786.77
+        },
+        "containerSelector": "#root",
+        "text": "loop INBOX NOTES · 128",
+        "fixHint": "Move the panel inward, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "bottom": 109.44
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 271.53,
+          "y": 402.67,
+          "width": 1351.29,
+          "height": 786.77
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 7.778,
+        "occurrences": 3,
+        "heldMs": 0,
+        "times": [
+          3.333,
+          5.556,
+          7.778
+        ]
+      },
+      {
+        "code": "panel_out_of_canvas",
+        "severity": "info",
+        "time": 3.333,
+        "selector": "#world > div:nth-of-type(26)",
+        "message": "Painted panel extends outside the composition canvas.",
+        "rect": {
+          "left": 645.91,
+          "top": 506.31,
+          "right": 1575.64,
+          "bottom": 1156,
+          "width": 929.73,
+          "height": 649.69
+        },
+        "containerSelector": "#root",
+        "text": "NEW NOTE 0.0 s",
+        "fixHint": "Move the panel inward, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "bottom": 76
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 645.91,
+          "y": 506.31,
+          "width": 929.73,
+          "height": 649.69
+        },
+        "firstSeen": 3.333,
+        "lastSeen": 7.778,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          3.333,
+          7.778
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 7.778,
+        "selector": "span.logo.serif",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 278.48,
+          "top": 382.72,
+          "right": 342.03,
+          "bottom": 440.99,
+          "width": 63.55,
+          "height": 58.27
+        },
+        "containerSelector": "#world > div:nth-of-type(21)",
+        "text": "loop",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 278.48,
+          "y": 382.72,
+          "width": 63.55,
+          "height": 58.27
+        },
+        "firstSeen": 7.778,
+        "lastSeen": 7.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          7.778
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 7.778,
+        "selector": "div.hd.mono",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 266.86,
+          "top": 479.81,
+          "right": 444.52,
+          "bottom": 513.84,
+          "width": 177.66,
+          "height": 34.03
+        },
+        "containerSelector": "#world > div:nth-of-type(21)",
+        "text": "Notes · 128",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 266.86,
+          "y": 479.81,
+          "width": 177.66,
+          "height": 34.03
+        },
+        "firstSeen": 7.778,
+        "lastSeen": 7.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          7.778
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 7.778,
+        "selector": "#world > div:nth-of-type(21) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -3.09,
+          "top": 345.07,
+          "right": 218.79,
+          "bottom": 389.26,
+          "width": 221.88,
+          "height": 44.19
+        },
+        "containerSelector": "#root",
+        "text": "Pricing page",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 3.09
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -3.09,
+          "y": 345.07,
+          "width": 221.88,
+          "height": 44.19
+        },
+        "firstSeen": 7.778,
+        "lastSeen": 7.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          7.778
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 7.778,
+        "selector": "#bo",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 637.01,
+          "top": 705.01,
+          "right": 1007.82,
+          "bottom": 764.65,
+          "width": 370.81,
+          "height": 59.64
+        },
+        "containerSelector": "#world > div:nth-of-type(22)",
+        "text": "Two months free?",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.33,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 637.01,
+          "y": 705.01,
+          "width": 370.81,
+          "height": 59.64
+        },
+        "firstSeen": 7.778,
+        "lastSeen": 16.667,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          7.778,
+          16.667
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 7.778,
+        "selector": "#world > div:nth-of-type(21)",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": -45.06,
+          "top": 315.23,
+          "right": 524.74,
+          "bottom": 544.11,
+          "width": 569.8,
+          "height": 228.88
+        },
+        "containerSelector": "#world",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 45.06
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -45.06,
+          "y": 315.23,
+          "width": 569.8,
+          "height": 228.88
+        },
+        "firstSeen": 7.778,
+        "lastSeen": 7.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          7.778
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 7.778,
+        "selector": "#world > div:nth-of-type(24)",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": 240.27,
+          "top": 994.89,
+          "right": 602.75,
+          "bottom": 1147.43,
+          "width": 362.48,
+          "height": 152.54
+        },
+        "containerSelector": "#world",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "bottom": 67.43
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 240.27,
+          "y": 994.89,
+          "width": 362.48,
+          "height": 152.54
+        },
+        "firstSeen": 7.778,
+        "lastSeen": 12.222,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          7.778,
+          12.222
+        ]
+      },
+      {
+        "code": "panel_out_of_canvas",
+        "severity": "info",
+        "time": 7.778,
+        "selector": "#world > div:nth-of-type(21)",
+        "message": "Painted panel extends outside the composition canvas.",
+        "rect": {
+          "left": -45.06,
+          "top": 315.23,
+          "right": 524.74,
+          "bottom": 544.11,
+          "width": 569.8,
+          "height": 228.88
+        },
+        "containerSelector": "#root",
+        "text": "Pricing page Annual vs monthly: which one conver",
+        "fixHint": "Move the panel inward, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 45.06
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -45.06,
+          "y": 315.23,
+          "width": 569.8,
+          "height": 228.88
+        },
+        "firstSeen": 7.778,
+        "lastSeen": 7.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          7.778
+        ]
+      },
+      {
+        "code": "panel_out_of_canvas",
+        "severity": "info",
+        "time": 7.778,
+        "selector": "#world > div:nth-of-type(24)",
+        "message": "Painted panel extends outside the composition canvas.",
+        "rect": {
+          "left": 240.27,
+          "top": 994.89,
+          "right": 602.75,
+          "bottom": 1147.43,
+          "width": 362.48,
+          "height": 152.54
+        },
+        "containerSelector": "#root",
+        "text": "Deck checklist Pricing slide: add the annual opt",
+        "fixHint": "Move the panel inward, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "bottom": 67.43
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 240.27,
+          "y": 994.89,
+          "width": 362.48,
+          "height": 152.54
+        },
+        "firstSeen": 7.778,
+        "lastSeen": 7.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          7.778
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "info",
+        "time": 8.125,
+        "selector": "#world > div:nth-of-type(23) > div:nth-of-type(1) > div:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 76.43,
+          "top": 746.05,
+          "right": 441.44,
+          "bottom": 819.27,
+          "width": 365.01,
+          "height": 73.22
+        },
+        "containerSelector": "#world > div:nth-of-type(25) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "text": "Annual plans keep people longer.",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 76.43,
+          "y": 746.05,
+          "width": 365.01,
+          "height": 73.22
+        },
+        "firstSeen": 8.125,
+        "lastSeen": 8.125,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          8.125
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "info",
+        "time": 13,
+        "selector": "#world > div:nth-of-type(22) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1064.09,
+          "top": 476.29,
+          "right": 1145.38,
+          "bottom": 489.45,
+          "width": 81.29,
+          "height": 13.16
+        },
+        "containerSelector": "#chip",
+        "text": "Maya call recap",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1064.09,
+          "y": 476.29,
+          "width": 81.29,
+          "height": 13.16
+        },
+        "firstSeen": 13,
+        "lastSeen": 13.25,
+        "occurrences": 2,
+        "heldMs": 250,
+        "times": [
+          13,
+          13.25
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 16.667,
+        "selector": "div.lbl.mono",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 690,
+          "top": 504.78,
+          "right": 775.47,
+          "bottom": 526.19,
+          "width": 85.47,
+          "height": 21.42
+        },
+        "containerSelector": "#dark",
+        "text": "New note",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 690,
+          "y": 504.78,
+          "width": 85.47,
+          "height": 21.42
+        },
+        "firstSeen": 16.667,
+        "lastSeen": 16.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16.667
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 16.667,
+        "selector": "#chip",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 1035.65,
+          "top": 502.95,
+          "right": 1173.58,
+          "bottom": 524.49,
+          "width": 137.93,
+          "height": 21.54
+        },
+        "containerSelector": "#dark",
+        "text": "Saved · 2.5 s",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1035.65,
+          "y": 502.95,
+          "width": 137.93,
+          "height": 21.54
+        },
+        "firstSeen": 16.667,
+        "lastSeen": 16.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16.667
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 16.667,
+        "selector": "#tiA",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 689.75,
+          "top": 545.15,
+          "right": 922.3,
+          "bottom": 602.33,
+          "width": 232.56,
+          "height": 57.18
+        },
+        "containerSelector": "#dark",
+        "text": "Ask Maya about",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 689.75,
+          "y": 545.15,
+          "width": 232.56,
+          "height": 57.18
+        },
+        "firstSeen": 16.667,
+        "lastSeen": 16.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16.667
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 16.667,
+        "selector": "#tiH",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 922.11,
+          "top": 545.92,
+          "right": 1131.65,
+          "bottom": 602.92,
+          "width": 209.54,
+          "height": 56.99
+        },
+        "containerSelector": "#dark",
+        "text": "annual pricing",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 922.11,
+          "y": 545.92,
+          "width": 209.54,
+          "height": 56.99
+        },
+        "firstSeen": 16.667,
+        "lastSeen": 16.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16.667
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 16.667,
+        "selector": "#world > div:nth-of-type(34) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 795.24,
+          "top": 391.05,
+          "right": 1079.88,
+          "bottom": 428.61,
+          "width": 284.64,
+          "height": 37.56
+        },
+        "containerSelector": "#dark",
+        "text": "From 3 weeks ago",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 795.24,
+          "y": 391.05,
+          "width": 284.64,
+          "height": 37.56
+        },
+        "firstSeen": 16.667,
+        "lastSeen": 16.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16.667
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 16.667,
+        "selector": "div.pill",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 807.52,
+          "top": 805.33,
+          "right": 1168.64,
+          "bottom": 843.95,
+          "width": 361.12,
+          "height": 38.62
+        },
+        "containerSelector": "#dark",
+        "text": "Pricing review in 2 min",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 807.52,
+          "y": 805.33,
+          "width": 361.12,
+          "height": 38.62
+        },
+        "firstSeen": 16.667,
+        "lastSeen": 16.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16.667
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 16.667,
+        "selector": "div.pill > b:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 703.04,
+          "top": 802.64,
+          "right": 791.04,
+          "bottom": 847.34,
+          "width": 88,
+          "height": 44.7
+        },
+        "containerSelector": "#dark",
+        "text": "9:28",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 20
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 703.04,
+          "y": 802.64,
+          "width": 88,
+          "height": 44.7
+        },
+        "firstSeen": 16.667,
+        "lastSeen": 16.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16.667
+        ]
+      },
+      {
+        "code": "canvas_covered",
+        "severity": "info",
+        "time": 16.667,
+        "selector": "#dark",
+        "message": "An opaque element covers the canvas above every other visible clip, so the frame shows only it.",
+        "rect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "fixHint": "Move the full-frame element below the content (earlier in the DOM or a lower z-index / track), or mark a deliberate full-frame card with data-layout-allow-occlusion.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "firstSeen": 16.667,
+        "lastSeen": 16.667,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16.667
+        ]
+      }
+    ],
+    "duration": 20,
+    "samples": [
+      1.111,
+      3.333,
+      5.556,
+      7.778,
+      10,
+      12.222,
+      14.444,
+      16.667,
+      18.889
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 52,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": false,
+    "errorCount": 1,
+    "warningCount": 2,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "contrast_aa_failure",
+        "severity": "warning",
+        "message": "Contrast is 2.95:1; WCAG AA requires 3:1.",
+        "text": "Inbox",
+        "fg": "rgb(148,147,142)",
+        "bg": "rgb(251,250,246)",
+        "ratio": 2.95,
+        "requiredRatio": 3,
+        "suggestedColor": "rgb(146,145,140)",
+        "large": true,
+        "selector": "div > div:nth-of-type(1) > div:nth-of-type(20) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1513.21630859375,
+          "y": 301.14306640625,
+          "width": 104.6998291015625,
+          "height": 39.58551025390625
+        },
+        "time": 5.556,
+        "times": [
+          5.556
+        ]
+      },
+      {
+        "code": "contrast_aa_failure",
+        "severity": "warning",
+        "message": "Contrast is 2.92:1; WCAG AA requires 3:1.",
+        "text": "Notes · 128",
+        "fg": "rgb(143,141,135)",
+        "bg": "rgb(243,240,234)",
+        "ratio": 2.92,
+        "requiredRatio": 3,
+        "suggestedColor": "rgb(140,138,132)",
+        "large": true,
+        "selector": "div > div:nth-of-type(1) > div:nth-of-type(20) > div:nth-of-type(2) > div",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 282.1627502441406,
+          "y": 394.9642028808594,
+          "width": 178.67401123046875,
+          "height": 33.0531005859375
+        },
+        "time": 5.556,
+        "times": [
+          5.556
+        ]
+      },
+      {
+        "code": "contrast_aa_failure",
+        "severity": "error",
+        "message": "Contrast is 2.95:1; WCAG AA requires 3:1.",
+        "text": "New note",
+        "fg": "rgb(148,147,142)",
+        "bg": "rgb(251,250,246)",
+        "ratio": 2.95,
+        "requiredRatio": 3,
+        "suggestedColor": "rgb(146,145,140)",
+        "large": true,
+        "selector": "div > div:nth-of-type(1) > div:nth-of-type(26) > div:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 676.9150390625,
+          "y": 437.96478271484375,
+          "width": 137.71868896484375,
+          "height": 35.20855712890625
+        },
+        "time": 5.556,
+        "times": [
+          5.556,
+          10,
+          14.444
+        ]
+      }
+    ],
+    "enabled": true,
+    "samples": [
+      1.111,
+      5.556,
+      10,
+      14.444,
+      18.889
+    ],
+    "checked": 74,
+    "passed": 69
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 5,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "film_silent",
+        "severity": "warning",
+        "message": "This 20 s film has no sound source (no <audio>, no <video> with sound): add a music bed and sounds on the visible actions unless the person asked for silence; see references/sound.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"birthday list\" (2 words) is on screen 0.09 s (±0.01 s), under its 0.40 s floor: hold it about 0.5 s + 0.3 s a word (1.10 s here) before it leaves or changes; see references/motion.md.",
+        "text": "birthday list",
+        "selector": "#world > div:nth-of-type(15) > div:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 666.41,
+          "y": 146.53,
+          "width": 144.46000000000004,
+          "height": 30.28
+        },
+        "time": 2.117,
+        "words": 2,
+        "seconds": 0.086,
+        "floorSeconds": 0.4,
+        "measured": [
+          {
+            "time": 1.75,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 1.875,
+            "opacity": 0.12,
+            "heightPx": 31
+          },
+          {
+            "time": 2,
+            "opacity": 0.37,
+            "heightPx": 31
+          },
+          {
+            "time": 2.125,
+            "opacity": 0.5,
+            "heightPx": 30
+          },
+          {
+            "time": 2.25,
+            "opacity": 0.58,
+            "heightPx": 30
+          },
+          {
+            "time": 2.375,
+            "opacity": 0.61,
+            "heightPx": 29
+          },
+          {
+            "time": 2.5,
+            "opacity": 0.62,
+            "heightPx": 28
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Ask Maya about annual pricing\" (5 words) is on screen 1.37 s (±0.01 s), under its 1.50 s floor: hold it about 0.5 s + 0.3 s a word (2.00 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Ask Maya about annual pricing",
+        "selector": "#world > div:nth-of-type(25) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 220.56,
+          "y": 416.77,
+          "width": 242.82999999999998,
+          "height": 79.40999999999997
+        },
+        "time": 7.117,
+        "words": 5,
+        "seconds": 1.367,
+        "floorSeconds": 1.5,
+        "measured": [
+          {
+            "time": 6.75,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 6.875,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7.125,
+            "opacity": 0.52,
+            "heightPx": 79
+          },
+          {
+            "time": 7.25,
+            "opacity": 0.94,
+            "heightPx": 81
+          },
+          {
+            "time": 7.375,
+            "opacity": 1,
+            "heightPx": 81
+          },
+          {
+            "time": 7.5,
+            "opacity": 1,
+            "heightPx": 81
+          },
+          {
+            "time": 8,
+            "opacity": 1,
+            "heightPx": 80
+          },
+          {
+            "time": 8.125,
+            "opacity": 0.95,
+            "heightPx": 80
+          },
+          {
+            "time": 8.25,
+            "opacity": 0.84,
+            "heightPx": 82
+          },
+          {
+            "time": 8.375,
+            "opacity": 0.69,
+            "heightPx": 83
+          },
+          {
+            "time": 8.5,
+            "opacity": 0.46,
+            "heightPx": 83
+          },
+          {
+            "time": 8.625,
+            "opacity": 0.21,
+            "heightPx": 84
+          },
+          {
+            "time": 8.75,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Pricing review in 2 min\" (5 words) is on screen 1.30 s (±0.01 s), under its 1.50 s floor: hold it about 0.5 s + 0.3 s a word (2.00 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Pricing review in 2 min",
+        "selector": "div.pill",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 825.55,
+          "y": 799.42,
+          "width": 354.49,
+          "height": 39.15999999999997
+        },
+        "time": 15.391,
+        "words": 5,
+        "seconds": 1.297,
+        "floorSeconds": 1.5,
+        "measured": [
+          {
+            "time": 15.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 15.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 15.375,
+            "opacity": 0.44,
+            "heightPx": 38
+          },
+          {
+            "time": 15.5,
+            "opacity": 0.87,
+            "heightPx": 39
+          },
+          {
+            "time": 15.625,
+            "opacity": 0.98,
+            "heightPx": 39
+          },
+          {
+            "time": 15.75,
+            "opacity": 1,
+            "heightPx": 39
+          },
+          {
+            "time": 15.875,
+            "opacity": 1,
+            "heightPx": 39
+          },
+          {
+            "time": 16.25,
+            "opacity": 1,
+            "heightPx": 39
+          },
+          {
+            "time": 16.375,
+            "opacity": 1,
+            "heightPx": 39
+          },
+          {
+            "time": 16.5,
+            "opacity": 0.95,
+            "heightPx": 39
+          },
+          {
+            "time": 16.625,
+            "opacity": 0.7,
+            "heightPx": 39
+          },
+          {
+            "time": 16.75,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 16.875,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 17,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"Two months fre\" (3 words) is on screen 1.10 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends; see references/motion.md.",
+        "text": "Two months fre",
+        "selector": "#bo",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 702.88,
+          "y": 623.89,
+          "width": 215.21000000000004,
+          "height": 30.019999999999982
+        },
+        "time": 15.82,
+        "words": 3,
+        "seconds": 1.102,
+        "floorSeconds": 2,
+        "measured": [
+          {
+            "time": 15.5,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 15.625,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 15.75,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 15.875,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 16,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 16.125,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 16.25,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 16.5,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 16.625,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 16.75,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 16.875,
+            "opacity": 1,
+            "heightPx": 30
+          },
+          {
+            "time": 17,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 17.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 17.25,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 160
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 1,
+    "findings": [
+      {
+        "code": "audio_none",
+        "severity": "info",
+        "message": "The film has no sound: no clip in it plays audio.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      }
+    ]
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}
