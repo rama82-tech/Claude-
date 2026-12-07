@@ -278,7 +278,7 @@ def _stone(name, c1, c2, slab=None, rough=0.7, wet=True):
 def _pool_tile():
     m, nt, out = newmat('PoolTile')
     br = nd(nt, 'ShaderNodeTexBrick', {'offset': 0.0}, Scale=1.0, Mortar_Size=0.004, Brick_Width=0.05, Row_Height=0.05)
-    br.inputs['Color1'].default_value = (0.30, 0.58, 0.62, 1); br.inputs['Color2'].default_value = (0.42, 0.70, 0.72, 1); br.inputs['Mortar'].default_value = (0.75, 0.80, 0.80, 1)
+    br.inputs['Color1'].default_value = (0.22, 0.52, 0.68, 1); br.inputs['Color2'].default_value = (0.34, 0.64, 0.78, 1); br.inputs['Mortar'].default_value = (0.75, 0.80, 0.80, 1)
     lk(nt, planar_vec(nt), br.inputs['Vector'])
     b = principled(nt, Roughness=0.15, Specular_IOR_Level=0.5, Coat_Weight=0.5); lk(nt, br.outputs['Color'], b.inputs['Base Color'])
     bp = nd(nt, 'ShaderNodeBump', Strength=0.4, Distance=0.002); lk(nt, br.outputs['Fac'], bp.inputs['Height']); lk(nt, bp, b.inputs['Normal'])
@@ -986,8 +986,8 @@ def coconut_palm(base, H, lean_dir, lean, seed, uplight=False):
         lp = base + Vector((0.45, -0.45, 0.06))
         SOFT.cyl('iron', lp - Vector((0, 0, 0.06)), lp + Vector((0, 0, 0.02)), 0.07, seg=12)
         SOFT.cyl('em_g1', lp + Vector((0, 0, 0.02)), lp + Vector((0, 0, 0.025)), 0.05, seg=12)
-        tgt = top - Vector((0, 0, 0.8)); d = (tgt - lp).normalized()
-        light(1, 'SPOT', lp + Vector((0, 0, 0.06)), d, 260.0, 0.03, spot=24, blend=0.7, color=K3000)
+        tgt = top - Vector((0, 0, 2.2)); d = (tgt - lp).normalized()
+        light(1, 'SPOT', lp + Vector((0, 0, 0.06)), d, 700.0, 0.03, spot=34, blend=0.6, color=K3000)
 
 def banana(base, H, seed, fan=False):
     rr = random.Random(seed); base = Vector(base)
