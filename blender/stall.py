@@ -419,6 +419,7 @@ def proc(kind):
         'ice': lambda: _glass('Ice', (0.85, 0.95, 1.0), 0.12),
         'flake': _flake,
         'soil': lambda: _simple('Soil', (0.05, 0.03, 0.02), 0.95),
+        'haze': _haze,
     }
     for g in range(6):
         on = (S >= 4) and (g < LIT)
@@ -1085,10 +1086,16 @@ def build_flakes():
     bag.build('Snowfall', smooth=True)
     return n
 
+def _haze():
+    m, nt, out = newmat('Haze')
+    vs = nd(nt, 'ShaderNodeVolumeScatter', Color=(0.70, 0.78, 1.0, 1), Density=0.006, Anisotropy=0.25)
+    lk(nt, vs, out.inputs['Volume']); return m
+
 def add_volume():
-    w = scene.world; nt = w.node_tree; out = nt.nodes['World Output']
-    vs = nd(nt, 'ShaderNodeVolumeScatter', Color=(0.62, 0.72, 0.95, 1), Density=0.006, Anisotropy=0.25)
-    lk(nt, vs, out.inputs['Volume'])
+    """A very thin haze (density 0.006 /m) in a big closed box around the whole scene, so ray marching stays bounded."""
+    b = Bag(); b.box('haze', (0, 25, 18), (170, 150, 60)); ob = b.build('Haze')
+    ob.visible_shadow = False
+    return ob
 
 def lights_and_world():
     if S in (1, 2, 3):   # soft overcast: no sun
@@ -1116,7 +1123,7 @@ def finalize_render():
     cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'
     cy.max_bounces = 10; cy.diffuse_bounces = 4; cy.glossy_bounces = 4; cy.transmission_bounces = 8; cy.volume_bounces = 2
     cy.caustics_reflective = False; cy.caustics_refractive = False; cy.sample_clamp_indirect = 8.0
-    cy.volume_step_rate = 1.0; cy.volume_max_steps = 128
+    cy.volume_step_rate = 1.0; cy.volume_max_steps = 256
     cy.device = 'CPU'
     try:
         pr = bpy.context.preferences.addons['cycles'].preferences
