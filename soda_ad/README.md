@@ -30,7 +30,7 @@ You need Blender 4.2 LTS or newer, from blender.org. Linux distro packages such 
 # 1. Quick preview: 640x360, low samples, fluid resolution 64 (bake about 2 min on 4 CPU cores)
 blender -b -P build_soda_ad.py -- --out out --preview --bake
 blender -b out/soda_ad.blend -o //frames/frame_#### -F PNG -a
-ffmpeg -framerate 30 -i out/frames/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -crf 18 preview.mp4
+ffmpeg -framerate 30 -i out/frames/frame_%04d.png -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -crf 18 preview.mp4
 
 # 2. Final: 1920x1080, 256 samples, fluid resolution 160, finer liquid mesh
 blender -b -P build_soda_ad.py -- --out final --bake --render

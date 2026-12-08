@@ -652,7 +652,7 @@ def render_movie(scene, out, preview):
         mp4 = os.path.join(out, "citra_fizz_preview.mp4" if preview else "citra_fizz_ad.mp4")
         subprocess.run(["ffmpeg", "-y", "-framerate", str(FPS), "-i",
                         os.path.join(out, "frames", "frame_%04d.png"),
-                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", mp4], check=True)
+                        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", mp4], check=True)
         print("movie", mp4)
     else:
         print("ffmpeg not found: PNG frames are in", os.path.join(out, "frames"))
