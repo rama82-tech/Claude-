@@ -22,6 +22,14 @@ Options:
     --brand TEXT       end-card brand name (default NOVA COLA)
     --tagline TEXT     end-card tagline (default "Ice-cold. Pure fizz.")
     --cap HEX          cap colour, e.g. 1f4fd1 (default black)
+    --weather NAME     sky/lighting from Poly Haven: sunset (default), sunny, cloudy, night,
+                       or studio (the dark teal set, no download)
+    --surface NAME     Poly Haven PBR surface under the bottle: wood (default), marble, concrete, none
+    --hdri SLUG        any Poly Haven HDRI slug (overrides --weather), e.g. venice_sunset
+    --texture SLUG     any Poly Haven texture slug (overrides --surface), e.g. wood_table_worn
+    --ph-res RES       Poly Haven download size: 1k, 2k (default), 4k  (preview uses 1k)
+
+Poly Haven assets are CC0 (polyhaven.com). They download once into <out>/polyhaven/.
     --res N  --samples N  --scale PCT   overrides
 """
 
@@ -56,6 +64,18 @@ FONT_PATHS = [
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
 ]
 
+# Poly Haven assets (CC0). Each weather preset is a real HDRI; the sun is found
+# automatically and the sky turned so it backlights the bottle.
+WEATHER = {
+    "sunset": "kloppenheim_06_puresky",
+    "sunny": "kloofendal_48d_partly_cloudy_puresky",
+    "cloudy": "overcast_soil_puresky",
+    "night": "moonless_golf",
+}
+SURFACES = {"wood": "wood_table_001", "marble": "marble_01", "concrete": "concrete_floor_worn_001"}
+PH_API = "https://api.polyhaven.com"
+PH_UA = {"User-Agent": "blender-ad-builder/1.0"}   # Poly Haven refuses the default urllib agent
+
 # Bottle outer profile (radius, z), bottom to top.
 PROFILE = [
     (0.0, 0.07), (0.30, 0.05), (0.50, 0.0), (0.60, 0.05), (0.645, 0.22), (BOT_R, 0.40),
@@ -69,7 +89,8 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     o = {"out": None, "preview": False, "bake": False, "stills": [], "render": False, "label": None,
          "brand": "NOVA COLA", "tagline": "Ice-cold. Pure fizz.", "cap": None,
-         "res": None, "samples": None, "scale": None}
+         "res": None, "samples": None, "scale": None,
+         "weather": "sunset", "surface": "wood", "hdri": None, "texture": None, "ph_res": None}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -79,14 +100,62 @@ def parse_args():
             o["stills"] = [int(f) for f in argv[i + 1].split(",") if f]; i += 1
         elif a in ("--res", "--samples", "--scale"):
             o[a[2:]] = int(argv[i + 1]); i += 1
-        elif a in ("--out", "--label", "--brand", "--tagline", "--cap"):
-            o[a[2:]] = argv[i + 1]; i += 1
+        elif a in ("--out", "--label", "--brand", "--tagline", "--cap", "--weather", "--surface",
+                   "--hdri", "--texture", "--ph-res"):
+            o[a[2:].replace("-", "_")] = argv[i + 1]; i += 1
         i += 1
     here = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
     o["out"] = os.path.abspath(o["out"] or os.path.join(here, "cola_ad_out"))
     if o["label"]:
         o["label"] = os.path.abspath(o["label"])
+    o["ph_res"] = o["ph_res"] or ("1k" if o["preview"] else "2k")
+    if not o["hdri"] and o["weather"] != "studio":
+        o["hdri"] = WEATHER[o["weather"]]
+    if not o["texture"] and o["surface"] != "none":
+        o["texture"] = SURFACES[o["surface"]]
     return o
+
+
+# --------------------------------------------------------------------------- Poly Haven
+def ph_json(path):
+    import json
+    import urllib.request
+    req = urllib.request.Request(PH_API + path, headers=PH_UA)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)
+
+
+def ph_download(url, cache):
+    import urllib.request
+    os.makedirs(cache, exist_ok=True)
+    dest = os.path.join(cache, url.rsplit("/", 1)[-1])
+    if not os.path.exists(dest):
+        print("downloading", url)
+        req = urllib.request.Request(url, headers=PH_UA)
+        with urllib.request.urlopen(req, timeout=300) as r, open(dest + ".part", "wb") as f:
+            shutil.copyfileobj(r, f)
+        os.replace(dest + ".part", dest)
+    return dest
+
+
+def ph_hdri(slug, res, cache):
+    files = ph_json(f"/files/{slug}")["hdri"]
+    res = res if res in files else sorted(files)[0]
+    return ph_download(files[res]["hdr"]["url"], cache)
+
+
+def ph_texture(slug, res, cache):
+    """Returns ({'diff','rough','nor'} -> path, tile size in metres)."""
+    files = ph_json(f"/files/{slug}")
+    info = ph_json(f"/info/{slug}")
+    want = {"diff": "Diffuse", "rough": "Rough", "nor": "nor_gl"}
+    maps = {}
+    for key, name in want.items():
+        if name in files:
+            r = res if res in files[name] else sorted(files[name])[0]
+            maps[key] = ph_download(files[name][r]["jpg"]["url"], cache)
+    dims = info.get("dimensions") or [2000, 2000]
+    return maps, dims[0] / 1000.0
 
 
 def hex_rgba(h):
@@ -426,7 +495,7 @@ def add_condensation(obj, mats, outward_only):
     obj.modifiers.new("Condensation", "NODES").node_group = ng
 
 
-def build_world(scene, mats):
+def build_world(scene, mats, o):
     bpy.ops.mesh.primitive_plane_add(size=1, rotation=(math.radians(90), 0, 0))
     bg = bpy.context.active_object
     bg.name = "Backdrop"; bg.scale = (70, 40, 1)
@@ -434,9 +503,79 @@ def build_world(scene, mats):
     bg.visible_shadow = False
     w = bpy.data.worlds.new("World"); scene.world = w
     w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.01, 0.012, 0.016, 1)
-    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.5
+    nt = w.node_tree
+    back = nt.nodes["Background"]
+    if not o["hdri"]:
+        back.inputs["Color"].default_value = (0.01, 0.012, 0.016, 1)
+        back.inputs["Strength"].default_value = 0.5
+        return bg
+    # Poly Haven sky: lights the scene, shows in reflections and (blurred) behind the bottle.
+    bg.hide_render = True
+    bg.hide_viewport = True
+    path = ph_hdri(o["hdri"], o["ph_res"], os.path.join(o["out"], "polyhaven"))
+    img = bpy.data.images.load(path)
+    env = nt.nodes.new("ShaderNodeTexEnvironment"); env.image = img
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    nt.links.new(tc.outputs["Generated"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], env.inputs["Vector"])
+    nt.links.new(env.outputs["Color"], back.inputs["Color"])
+    back.inputs["Strength"].default_value = 1.0
+    # Find the sun (brightest pixel) and turn the sky so it sits behind the bottle, to the right,
+    # just outside the frame: a warm backlight through the cola.
+    wpx, hpx = img.size
+    px = [0.0] * (wpx * hpx * 4)
+    img.pixels.foreach_get(px)
+    best, bi, total, count = -1.0, 0, 0.0, 0
+    for i in range(0, len(px), 4 * 3):        # every third pixel is plenty
+        lum = px[i] * 0.2126 + px[i + 1] * 0.7152 + px[i + 2] * 0.0722
+        total += min(lum, 4.0); count += 1     # clamp so the sun doesn't dominate the average
+        if lum > best:
+            best, bi = lum, i // 4
+    o["sky_bright"] = total / count > 0.15
+    u = (bi % wpx + 0.5) / wpx
+    sun_angle = (0.5 - u) * math.tau            # atan2(y, x) of the sun in the image
+    target = math.atan2(1.0, 0.6)               # behind (+Y) and right (+X) of the bottle
+    mp.inputs["Rotation"].default_value[2] = sun_angle - target
+    print(f"HDRI {o['hdri']}: sun at u={u:.3f}, sky rotated {math.degrees(sun_angle - target):.1f} deg")
     return bg
+
+
+def build_surface(scene, o):
+    if not o["texture"]:
+        return None
+    maps, tile_m = ph_texture(o["texture"], o["ph_res"], os.path.join(o["out"], "polyhaven"))
+    size = 40.0
+    bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 10, 0))
+    tbl = bpy.context.active_object
+    tbl.name = "Surface"
+    mat = bpy.data.materials.new("Surface_" + o["texture"]); mat.use_nodes = True
+    nt = mat.node_tree; n, l = nt.nodes, nt.links
+    bsdf = n["Principled BSDF"]
+    tc = n.new("ShaderNodeTexCoord")
+    mp = n.new("ShaderNodeMapping")
+    rep = size / (tile_m * 20.0)                # real-world texture size at the scene's 20x scale
+    mp.inputs["Scale"].default_value = (rep, rep, 1)
+    l.new(tc.outputs["UV"], mp.inputs["Vector"])
+
+    def tex(path, non_color):
+        t = n.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(path)
+        if non_color:
+            t.image.colorspace_settings.name = "Non-Color"
+        l.new(mp.outputs["Vector"], t.inputs["Vector"])
+        return t
+    if "diff" in maps:
+        l.new(tex(maps["diff"], False).outputs["Color"], bsdf.inputs["Base Color"])
+    if "rough" in maps:
+        l.new(tex(maps["rough"], True).outputs["Color"], bsdf.inputs["Roughness"])
+    if "nor" in maps:
+        nm = n.new("ShaderNodeNormalMap")
+        l.new(tex(maps["nor"], True).outputs["Color"], nm.inputs["Color"])
+        l.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Coat Weight"].default_value = 0.25      # a light varnish catches the sky
+    tbl.data.materials.append(mat)
+    return tbl
 
 
 def area(scene, name, loc, target, sx, sy, energy, color):
@@ -448,8 +587,14 @@ def area(scene, name, loc, target, sx, sy, energy, color):
     return ob
 
 
-def build_lights(scene):
+def build_lights(scene, hdri=False, bottle=None):
     t = (0, 0, 2.0)
+    # Rim strips light only the bottle (light linking), so they don't streak across the table.
+    bottle_parts = None
+    if bottle is not None:
+        bottle_parts = bpy.data.collections.new("BottleParts")
+        for ch in bottle.children:
+            bottle_parts.objects.link(ch)
     spec = [
         ("Key", (-5.0, -6.0, 5.0), 4.0, 4.0, 1100, (1.0, 0.97, 0.94)),
         ("Fill", (6.0, -7.0, 2.0), 5.0, 5.0, 180, (0.85, 0.92, 1.0)),
@@ -458,12 +603,17 @@ def build_lights(scene):
         ("Top", (0.0, -1.0, 8.0), 2.0, 2.0, 500, (1, 1, 1)),
     ]
     for name, loc, sx, sy, e, c in spec:
+        if hdri and name in ("Key", "Fill", "Top"):
+            e *= 0.45                           # the sky does most of the lighting now
         ob = area(scene, name, loc, t, sx, sy, e, c)
+        if bottle_parts and name.startswith("Rim") and hasattr(ob, "light_linking"):
+            ob.light_linking.receiver_collection = bottle_parts
         start = e * 0.25 if name.startswith("Rim") else 0.0
         keys(ob.data, "energy", [(1, start), (24, e)])
 
 
-def build_wave(scene, mats, res, preview, cache_dir, bottle):
+def build_wave(scene, mats, res, preview, cache_dir, bottle, surface=None):
+    wave_end = FRAME_END if surface else WAVE_END   # with a surface the cola lands and stays
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0.15, 0.9, 2.45))
     dom = bpy.context.active_object
     dom.name = "WaveDomain"
@@ -479,12 +629,12 @@ def build_wave(scene, mats, res, preview, cache_dir, bottle):
     ds.cache_type = "ALL"
     ds.cache_directory = cache_dir
     ds.cache_frame_start = WAVE_START - 4
-    ds.cache_frame_end = WAVE_END
+    ds.cache_frame_end = wave_end
     for side in ("front", "back", "right", "left", "top", "bottom"):
         setattr(ds, "use_collision_border_" + side, False)
     dom.data.materials.append(mats["splash"])
     sm = dom.modifiers.new("Smooth", "SMOOTH"); sm.factor = 1.0; sm.iterations = 4
-    for f, hide in ((1, True), (WAVE_START - 1, True), (WAVE_START, False), (WAVE_END, False), (WAVE_END + 1, True)):
+    for f, hide in ((1, True), (WAVE_START - 1, True), (WAVE_START, False), (wave_end, False), (wave_end + 1, True)):
         dom.hide_render = hide
         dom.keyframe_insert("hide_render", frame=f)
     set_interp(dom, "CONSTANT")
@@ -522,16 +672,20 @@ def build_wave(scene, mats, res, preview, cache_dir, bottle):
         em.effector_settings.keyframe_insert("use_effector", frame=f)
     col.hide_render = True; col.display_type = "WIRE"
     col.parent = bottle
+    if surface:   # the cola lands and splashes on the table
+        sm2 = surface.modifiers.new("Fluid", "FLUID"); sm2.fluid_type = "EFFECTOR"
+        sm2.effector_settings.use_plane_init = True
+        sm2.effector_settings.surface_distance = 0.05
     return dom
 
 
-def build_camera(scene, backdrop):
+def build_camera(scene, backdrop, sky=False):
     rig = link(bpy.data.objects.new("CamRig", None), scene)
     rig.location = (0, 0, 2.25)
     cd = bpy.data.cameras.new("Camera")
     cd.lens = 70
     cd.dof.use_dof = True
-    cd.dof.aperture_fstop = 2.8
+    cd.dof.aperture_fstop = 0.6 if sky else 2.8   # wide open: soft sky and table bokeh
     cam = link(bpy.data.objects.new("Camera", cd), scene)
     cam.parent = rig
     cam.location = (0, -21.0, 0.3)
@@ -547,10 +701,11 @@ def build_camera(scene, backdrop):
     backdrop.location = (0, 16, -0.1)
 
 
-def animate_bottle(bottle):
+def animate_bottle(bottle, standing=False):
     keys(bottle, "rotation_euler",
          [(1, math.radians(160)), (70, math.radians(10)), (180, math.radians(-4)), (240, 0.0)], index=2)
-    keys(bottle, "location", [(1, -0.5), (60, 0.0)], index=2)
+    if not standing:   # floating set: rise into frame; on a table it just turns in place
+        keys(bottle, "location", [(1, -0.5), (60, 0.0)], index=2)
 
 
 def build_end_card(scene, mats, font, brand, tagline):
@@ -626,12 +781,19 @@ def build(o):
     mats = make_materials(o)
     font = load_font()
     bottle = build_bottle(scene, mats, o, font)
-    animate_bottle(bottle)
-    backdrop = build_world(scene, mats)
-    build_lights(scene)
+    surface = build_surface(scene, o)
+    animate_bottle(bottle, standing=surface is not None)
+    backdrop = build_world(scene, mats, o)
+    build_lights(scene, hdri=bool(o["hdri"]), bottle=bottle if surface else None)
     res = o["res"] or (64 if o["preview"] else 160)
-    dom = build_wave(scene, mats, res, o["preview"], os.path.join(o["out"], "cache"), bottle)
-    build_camera(scene, backdrop)
+    dom = build_wave(scene, mats, res, o["preview"], os.path.join(o["out"], "cache"), bottle, surface)
+    build_camera(scene, backdrop, sky=bool(o["hdri"]))
+    if o.get("sky_bright"):   # dark type reads better against a bright sky (white stays for night)
+        for key, col in (("end_title", (0.015, 0.015, 0.018, 1)), ("end_tag", (0.0, 0.16, 0.24, 1))):
+            b = mats[key].node_tree.nodes["Principled BSDF"]
+            b.inputs["Base Color"].default_value = col
+            b.inputs["Emission Strength"].default_value = 0.0
+            b.inputs["Coat Weight"].default_value = 0.6
     build_end_card(scene, mats, font, o["brand"], o["tagline"])
     setup_render(scene, o)
     scene.frame_set(1)
