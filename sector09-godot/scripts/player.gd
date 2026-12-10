@@ -10,7 +10,7 @@ const AIM_SPEED := 2.6
 const RUN_SPEED := 7.5
 const ACCEL := 10.0
 const GRAVITY := 22.0
-const MOUSE_SENS := 0.0025
+const MOUSE_SENS := 0.0025      # times GameSettings.mouse_sens
 const LOWER_BONES := ["hips", "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"]
 
 var model: Node3D
@@ -185,14 +185,17 @@ void fragment() {
 	return mi
 
 
+func apply_settings() -> void:
+	flashlight.shadow_enabled = GameSettings.shadows
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * MOUSE_SENS
-		pitch = clampf(pitch - event.relative.y * MOUSE_SENS, -1.1, 0.6)
+		var k := MOUSE_SENS * GameSettings.mouse_sens
+		yaw -= event.relative.x * k
+		pitch = clampf(pitch - event.relative.y * k, -1.1, 0.6)
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # Esc (pause menu) frees the mouse
 	if event.is_action_pressed("flashlight"):
 		flashlight.visible = not flashlight.visible
 	if event.is_action_pressed("shove") and shove_t <= 0.0 and stamina >= 25.0:
@@ -258,4 +261,5 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	pivot.global_position = global_position + Vector3(0, 1.62, 0)
 	pivot.rotation = Vector3(pitch, yaw, 0)
-	cam.fov = lerpf(cam.fov, 48.0 if Input.is_action_pressed("aim") or auto_aim else 62.0, 0.15)
+	var base_fov := GameSettings.fov
+	cam.fov = lerpf(cam.fov, base_fov * 0.78 if Input.is_action_pressed("aim") or auto_aim else base_fov, 0.15)

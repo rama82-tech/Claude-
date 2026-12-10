@@ -45,6 +45,10 @@ var street_lights: Array[OmniLight3D] = []
 var fire_light: OmniLight3D
 var fire_flame: MeshInstance3D
 var hud: Label
+var loading: CanvasLayer
+var loading_bar: ProgressBar
+var loading_text: Label
+var pause_menu: CanvasLayer
 var props: Node3D
 var _t := 0.0
 var shot_cam: Camera3D
@@ -52,6 +56,10 @@ var shot_view := ""
 
 
 func _ready() -> void:
+	GameSettings.ensure_loaded()
+	night = GameSettings.start_at_night
+	_build_loading()
+	await _progress(0.02, "Preparing the quarantine zone")
 	rng.seed = 909
 	n_detail.seed = 11; n_detail.frequency = 0.035; n_detail.fractal_octaves = 4
 	n_large.seed = 23; n_large.frequency = 0.007; n_large.fractal_octaves = 5
@@ -66,9 +74,69 @@ func _ready() -> void:
 	# Terrain3D wants a camera for its clipmap from the start; the player's camera replaces this one
 	var boot_cam := Camera3D.new(); boot_cam.position = Vector3(0, 30, 40); add_child(boot_cam); boot_cam.make_current()
 	terrain = await _create_terrain()
+	await _progress(0.86, "Placing props (Poly Haven models)")
 	_build_props()
+	await _progress(0.96, "Waking the survivor")
 	_spawn_player()
+	pause_menu = load("res://scripts/pause_menu.gd").new()
+	add_child(pause_menu)
+	pause_menu.settings_changed.connect(apply_settings)
+	apply_settings()
 	_apply_cmdline()
+	await _progress(1.0, "Ready")
+	var tw := create_tween()
+	tw.tween_property(loading.get_child(0), "modulate:a", 0.0, 0.5)
+	tw.tween_callback(loading.queue_free)
+
+
+## Loading screen shown while the terrain and props are generated.
+func _build_loading() -> void:
+	loading = CanvasLayer.new(); loading.layer = 30
+	add_child(loading)
+	var root := Control.new()
+	root.theme = UIKit.make_theme()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	loading.add_child(root)
+	var bg := ColorRect.new(); bg.color = Color(0.012, 0.016, 0.022)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(bg)
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BOTH
+	v.add_theme_constant_override("separation", 14)
+	root.add_child(v)
+	v.add_child(UIKit.label("SECTOR 09", 18, UIKit.WARM))
+	v.add_child(UIKit.label("THE QUARANTINE CROSSROAD", 40, Color.WHITE))
+	loading_bar = ProgressBar.new()
+	loading_bar.custom_minimum_size = Vector2(560, 6)
+	loading_bar.max_value = 1.0
+	loading_bar.show_percentage = false
+	v.add_child(loading_bar)
+	loading_text = UIKit.label("", 17, UIKit.DIM)
+	v.add_child(loading_text)
+	var tip := UIKit.label("Tip: sprinting drains the blue stamina ring around your feet. Shove costs a quarter of it.", 16, UIKit.DIM)
+	tip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	tip.grow_horizontal = Control.GROW_DIRECTION_BOTH; tip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tip.offset_top = -70; tip.offset_bottom = -40
+	root.add_child(tip)
+
+
+## Update the loading screen and let it draw before the next blocking step.
+func _progress(f: float, text: String) -> void:
+	if loading_bar:
+		loading_bar.value = f
+		loading_text.text = text + "…" if f < 1.0 else text
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## Settings that apply live (from the pause menu as well as at start).
+func apply_settings() -> void:
+	moon.shadow_enabled = GameSettings.shadows
+	if fire_light:
+		fire_light.shadow_enabled = GameSettings.shadows
+	if player and player.has_method("apply_settings"):
+		player.apply_settings()
 
 
 # ------------------------------------------------------------------ helpers
@@ -167,6 +235,7 @@ func _create_terrain() -> Terrain3D:
 	]
 	for i in specs.size():
 		var s: Array = specs[i]
+		await _progress(0.05 + i * 0.07, "Generating %s texture" % String(s[0]).to_lower())
 		var ta: Terrain3DTextureAsset = await _make_texture_asset(s[0], s[1], s[2], s[4], s[5])
 		ta.uv_scale = s[3]
 		t.assets.set_texture_asset(i, ta)
@@ -193,6 +262,7 @@ func _create_terrain() -> Terrain3D:
 	t.material.set_shader_param("blend_sharpness", 0.9)
 
 	# heightmap: one metre per pixel, centred on the map
+	await _progress(0.48, "Shaping the heightmap and the hills")
 	var img := Image.create_empty(TERRAIN_SIZE, TERRAIN_SIZE, false, Image.FORMAT_RF)
 	var half := TERRAIN_SIZE / 2
 	for z in TERRAIN_SIZE:
@@ -201,6 +271,7 @@ func _create_terrain() -> Terrain3D:
 	t.data.import_images([img, null, null], Vector3(-half, 0, -half), 0.0, 1.0)
 
 	# paint zones, roads and floors; the hills use the slope-based auto shader
+	await _progress(0.6, "Painting roads, floors and zones")
 	var data := t.data
 	for z in range(-half, half):
 		for x in range(-half, half):
@@ -224,6 +295,7 @@ func _create_terrain() -> Terrain3D:
 			data.set_color(Vector3(x, 0, z), Color(1, 1, 1).lerp(Color(0.62, 0.78, 0.6), w))
 	data.update_maps(Terrain3DRegion.TYPE_MAX, true, false)
 
+	await _progress(0.76, "Growing grass")
 	# grass cards: thick in the park, patchy on open ground, none on roads and floors
 	var xf: Array[Transform3D] = []
 	for z in range(-int(HALF) - 20, int(HALF) + 20):
@@ -241,7 +313,8 @@ func _create_terrain() -> Terrain3D:
 			pos.y = data.get_height(pos)
 			var sc := rng.randf_range(0.6, 1.35) * (1.4 if zones.park.has_point(Vector2(fx, fz)) else 1.0)
 			xf.push_back(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), pos))
-	t.instancer.add_transforms(0, xf)
+	if GameSettings.grass:   # the transforms are still drawn above so the rng (and prop layout) stays the same
+		t.instancer.add_transforms(0, xf)
 	print("Sector 09 terrain built in %d ms (%d grass cards)" % [Time.get_ticks_msec() - t0, xf.size()])
 	return t
 
@@ -790,6 +863,8 @@ func _apply_cmdline() -> void:
 	if "--day" in args:
 		night = false
 		_apply_time()
+	if "--clean" in args:
+		hud.visible = false
 	if "--demo" in args or "--run" in args:
 		player.auto_move = Vector2(0, -1)
 	if "--aim" in args:
@@ -861,7 +936,7 @@ func _process(delta: float) -> void:
 		var p := player.global_position
 		var z := zone_at(p.x, p.z)
 		var zone_txt: String = ZONE_NAMES.get(z, "Sector 09 · Crossroads" if absf(p.x) < HALF and absf(p.z) < HALF else "Outskirts · Hills")
-		hud.text = "THE LAST SURVIVOR — %s\nWASD move · Shift sprint · Right mouse aim · Space shove · R reload · F flashlight · T day/night · Esc mouse\n%d fps" % [zone_txt, Engine.get_frames_per_second()]
+		hud.text = "THE LAST SURVIVOR — %s\nWASD move · Shift sprint · Right mouse aim · Space shove · R reload · F flashlight · T day/night · Esc pause\n%d fps" % [zone_txt, Engine.get_frames_per_second()]
 
 
 func _unhandled_input(event: InputEvent) -> void:

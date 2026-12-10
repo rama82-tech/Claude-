@@ -20,9 +20,17 @@ The Sector 09 map and The Last Survivor character from the browser game, rebuilt
 
 Open the folder in Godot 4.7 (Forward+) and press F5, or `godot --path .`.
 
-WASD move · Shift sprint · right mouse aim · Space shove · R reload · F flashlight · T day/night · Esc frees the mouse.
+The game opens on the title menu (Enter Sector 09, Settings, Controls, Credits, Quit). A loading
+screen shows progress while the terrain is generated. In game, Esc opens the pause menu
+(Resume, Settings, Controls, Main menu, Quit). Settings are saved to `user://settings.cfg`:
+start at night or day, mouse sensitivity, field of view, grass, shadows, fullscreen and v-sync.
 
-Arguments after `--` for screenshots: `--day`, `--view=overview|hq|store|yard|park|hwy|char`,
+WASD move · Shift sprint · right mouse aim · Space shove · R reload · F flashlight · T day/night · Esc pause.
+
+`tests/menu_screenshots.gd` clicks through every menu and saves screenshots to `shots/`
+(run windowed: `godot --path . --script res://tests/menu_screenshots.gd`).
+
+Arguments after `--` skip the menu and are for screenshots: `--day`, `--view=overview|hq|store|yard|park|hwy|char`,
 `--demo` (walk forward), `--run`, `--aim`. For example:
 
 ```
