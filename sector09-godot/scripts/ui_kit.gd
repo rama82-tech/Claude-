@@ -10,10 +10,12 @@ const DIM := Color(0.56, 0.6, 0.64)
 const CONTROLS := [
 	["Move", "W A S D  /  arrow keys"],
 	["Sprint", "Shift  (drains the stamina ring)"],
+	["Fire", "Left mouse button  (hold for a slower rate)"],
 	["Aim", "Right mouse button"],
 	["Shove", "Space  (costs 25 stamina)"],
 	["Reload", "R"],
 	["Flashlight", "F"],
+	["Interact", "E  (refill ammo at the HQ supply terminal)"],
 	["Look", "Mouse"],
 	["Day / night", "T"],
 	["Pause menu", "Esc"],
@@ -215,5 +217,8 @@ static func credits_text() -> Control:
 [color=#6bc7ff]Terrain[/color]  Terrain3D by Tokisan Games and contributors (MIT)
 [color=#6bc7ff]Props[/color]  Poly Haven models, CC0 — street lamps, barriers, covered cars, barrels, barrel stove, crates, fence, trash, hydrants, island trees, stumps and boulders (full list in assets/polyhaven/CREDITS.md)
 [color=#6bc7ff]Character[/color]  The Last Survivor, modelled, rigged and animated in Blender by a procedural script
+[color=#6bc7ff]Infected[/color]  the same Blender script re-dressing the survivor's rig as a zombie, with its own clips
+[color=#6bc7ff]Navigation[/color]  Recast, through Godot's navigation mesh baker
+[color=#6bc7ff]Sound[/color]  generated in code
 [color=#6bc7ff]Map[/color]  Sector 09 — The Quarantine Crossroad: terrain, textures, HQ, store and yard generated in code"""
 	return r

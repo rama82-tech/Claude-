@@ -15,6 +15,19 @@ The Sector 09 map and The Last Survivor character from the browser game, rebuilt
 - **Character:** `assets/survivor/last_survivor.glb`, exported from `../blender-survivor/build_survivor.py`
   (clips Idle, Walk, Run, Aim, Reload and the sheet poses). `scripts/player.gd` blends legs and upper body
   with an AnimationTree, with a shoulder camera, flashlight and stamina ring.
+- **Zombies:** `assets/zombie/zombie.glb`, built by the same Blender script with `--zombie`: the survivor's
+  rig re-dressed as an infected (grey-green skin, torn bloody shirt, no pack or gear) with its own clips
+  ZIdle, ZWalk (dragging foot), ZRun, ZAttack, ZHit and ZDeath. `scripts/zombie.gd` chases the survivor
+  over a navigation mesh, attacks in reach, flinches when shot or shoved, and falls when killed.
+- **Waves:** `scripts/wave_director.gd` sends wave n with 4 + 3n infected (at most 14 at once) along the
+  four roads, out of sight of the survivor. From wave 2 some are runners, and each wave has 10 % more
+  health. There is a 12 s break between waves. The navigation mesh is baked at start-up with Recast,
+  Godot's built-in navmesh baker, from the Terrain3D surface plus every prop collider; it takes about 0.2 s.
+- **Combat:** a hitscan pistol from the centre of the screen. It does 34 damage, and a headshot does
+  triple. A magazine holds 12 rounds, with 60 in reserve. The HQ supply terminal refills the reserve (E).
+  Resting by the HQ fire heals you while no infected is near. The HUD shows the wave, health, ammo, a
+  crosshair with a hit marker, and a red flash when you are hurt. When the survivor dies, a game-over
+  screen offers Retry or Main menu. Sounds are generated in code (`scripts/sfx.gd`).
 
 ## Run
 
@@ -25,14 +38,32 @@ screen shows progress while the terrain is generated. In game, Esc opens the pau
 (Resume, Settings, Controls, Main menu, Quit). Settings are saved to `user://settings.cfg`:
 start at night or day, mouse sensitivity, field of view, grass, shadows, fullscreen and v-sync.
 
-WASD move · Shift sprint · right mouse aim · Space shove · R reload · F flashlight · T day/night · Esc pause.
+WASD move · Shift sprint · left mouse fire · right mouse aim · Space shove · R reload · E use ·
+F flashlight · T day/night · Esc pause.
+
+`tests/combat_test.gd` is a headless check of the fight. It checks that zombies spawn and close in, a
+shot kills one, reload works, they hurt the survivor, and the game-over screen appears. Run it with
+`godot --headless --path . --script res://tests/combat_test.gd`; it exits with 1 on a failure.
 
 `tests/menu_screenshots.gd` clicks through every menu and saves screenshots to `shots/`
 (run windowed: `godot --path . --script res://tests/menu_screenshots.gd`).
 
 Arguments after `--` skip the menu and are for screenshots: `--day`, `--view=overview|hq|store|yard|park|hwy|char`,
-`--demo` (walk forward), `--run`, `--aim`. For example:
+`--demo` (walk forward), `--run`, `--aim`, `--fire` (keep shooting), `--wave-now` (first wave at once, close
+by and in front of the camera), `--wave=N` (start at wave N), `--nozombies`, `--clean` (no HUD). For example:
 
 ```
 godot --path . --write-movie shots/f.png --quit-after 60 -- --day --view=char --demo
 ```
+
+## Your own models (Meshy or any GLB)
+
+Put models in `assets/meshy/` and Godot imports them the next time the editor opens (or
+`godot --headless --path . --import`). See [assets/meshy/README.md](assets/meshy/README.md).
+
+- **Enemy:** name it `assets/meshy/enemy.glb` and every zombie uses it instead of the Blender one. It is
+  scaled to 1.8 m. Clips are found by name (idle, walk, run, attack, hit, death; Meshy's rigged
+  exports use names like these). A missing clip is skipped, and a missing run uses walk.
+- **Prop or building:** add a section for it to `assets/meshy/props.cfg` (copy `props.cfg.example`)
+  with the zone it goes in. It is placed on the ground, scaled to the height you give, gets a box
+  collider, and is part of the zombies' navigation mesh.

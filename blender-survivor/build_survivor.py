@@ -10,6 +10,8 @@ Back, Sprint and Shove.
 Run inside Blender:      blender -b -P build_survivor.py -- --out OUTDIR [--render]
 or with the bpy module:  python build_survivor.py --out OUTDIR [--render]
 Outputs: last_survivor.blend, last_survivor.glb, and (with --render) pose_*.png
+With --zombie: zombie.blend, zombie.glb, zombie_*.png (rotted skin, torn bloody clothes, no gear,
+clips ZIdle, ZWalk, ZRun, ZAttack, ZHit, ZDeath)
 """
 import bpy, bmesh, math, random, sys, os
 from mathutils import Vector, Matrix, Quaternion, Euler
@@ -18,6 +20,8 @@ argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 OUT = os.path.abspath(argv[argv.index('--out') + 1]) if '--out' in argv else os.getcwd()
 DO_RENDER = '--render' in argv
 SAMPLES = int(argv[argv.index('--samples') + 1]) if '--samples' in argv else 96
+ZOMBIE = '--zombie' in argv          # build the infected variant (same body and rig, no gear, zombie clips)
+NAME = 'zombie' if ZOMBIE else 'last_survivor'
 os.makedirs(OUT, exist_ok=True)
 random.seed(9)
 
@@ -152,6 +156,48 @@ def skin_material():
     return m
 MAT['skin'] = skin_material()
 MAT['skin2'] = new_mat('SkinPlain', (0.46, 0.28, 0.19), 0.5, **{'Subsurface Weight': 0.18, 'Subsurface Scale': 0.004})
+
+def zombie_skin():
+    """Grey-green dead skin with bruised blotches and dark veins."""
+    m = new_mat('ZSkin', (0.29, 0.31, 0.22), 0.62, **{'Subsurface Weight': 0.05})
+    nt = m.node_tree; p = _bsdf(m)
+    p.inputs['Subsurface Radius'].default_value = (0.5, 0.45, 0.3); p.inputs['Subsurface Scale'].default_value = 0.003
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    n1 = nt.nodes.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 45; n1.inputs['Detail'].default_value = 6
+    nt.links.new(tc.outputs['Object'], n1.inputs['Vector'])
+    col, _ = _mix_rgb(nt, n1.outputs['Fac'], (0.31, 0.33, 0.23), (0.2, 0.19, 0.16))
+    n2 = nt.nodes.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 9; n2.inputs['Detail'].default_value = 4
+    nt.links.new(tc.outputs['Object'], n2.inputs['Vector'])
+    ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].position = 0.55; ramp.color_ramp.elements[1].position = 0.7
+    nt.links.new(n2.outputs['Fac'], ramp.inputs['Fac'])
+    col, _ = _mix_rgb_link(nt, ramp.outputs['Color'], col, (0.17, 0.11, 0.13))          # bruises
+    vor = nt.nodes.new('ShaderNodeTexVoronoi'); vor.feature = 'DISTANCE_TO_EDGE'; vor.inputs['Scale'].default_value = 70
+    nt.links.new(tc.outputs['Object'], vor.inputs['Vector'])
+    vr = nt.nodes.new('ShaderNodeMapRange'); vr.inputs['From Min'].default_value = 0.025; vr.inputs['From Max'].default_value = 0.0
+    vr.inputs['To Max'].default_value = 0.55
+    nt.links.new(vor.outputs['Distance'], vr.inputs['Value'])
+    col, _ = _mix_rgb_link(nt, vr.outputs['Result'], col, (0.1, 0.12, 0.13))              # veins
+    nt.links.new(col, p.inputs['Base Color'])
+    bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.15; bp.inputs['Distance'].default_value = 0.002
+    nt.links.new(n1.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], p.inputs['Normal'])
+    return m
+
+if ZOMBIE:
+    MAT['jacket'] = textured('ZShirt', (0.15, 0.14, 0.12), (0.08, 0.075, 0.06), 0.9, scale=5, weave=320, bump=0.3, dirt=(0.11, 0.025, 0.018), folds=0.5)
+    MAT['jacket2'] = textured('ZShirtDark', (0.075, 0.068, 0.058), (0.04, 0.036, 0.03), 0.9, scale=8, dirt=(0.09, 0.02, 0.015))
+    MAT['shirt'] = MAT['jacket2']
+    MAT['pants'] = textured('ZJeans', (0.055, 0.07, 0.1), (0.03, 0.04, 0.06), 0.9, scale=5, weave=300, bump=0.3, dirt=(0.09, 0.07, 0.05), folds=0.45)
+    MAT['pants2'] = textured('ZJeansDark', (0.035, 0.045, 0.065), (0.02, 0.028, 0.04), 0.85, scale=9)
+    MAT['skin'] = zombie_skin()
+    MAT['skin2'] = new_mat('ZSkinPlain', (0.28, 0.3, 0.21), 0.6, **{'Subsurface Weight': 0.05, 'Subsurface Scale': 0.003})
+    MAT['hair'] = new_mat('ZHair', (0.07, 0.065, 0.06), 0.75)
+    MAT['brow'] = new_mat('ZBrow', (0.06, 0.055, 0.05), 0.75)
+    MAT['eyewhite'] = new_mat('ZEyeWhite', (0.4, 0.33, 0.14), 0.2)
+    MAT['iris'] = new_mat('ZIris', (0.55, 0.56, 0.5), 0.15)
+    MAT['pupil'] = new_mat('ZPupil', (0.33, 0.33, 0.3), 0.15)
+    MAT['lips'] = new_mat('ZLips', (0.12, 0.05, 0.045), 0.4)
+MAT['blood'] = new_mat('Blood', (0.075, 0.012, 0.009), 0.4)
+MAT['wound'] = new_mat('Wound', (0.17, 0.03, 0.025), 0.5)
 
 # ---------------------------------------------------------------- geometry helpers
 PARTS = []          # (object, skin spec) — rigged at the end
@@ -566,8 +612,37 @@ for k in range(5):                       # streaks
     fx_parts.append(rbox('FX_Streak', (0.12, 0.004, 0.004), Matrix.Translation((math.cos(ang) * 0.44, 0, math.sin(ang) * 0.44)) @ Matrix.Rotation(-ang, 4, 'Y'), fx_mat, 0.0))
 shove_fx = join('FX_ShoveArc', fx_parts)
 
+# ---- zombie: strip the gear, add blood and wounds
+if ZOMBIE:
+    keep = []
+    for ob, bones, rigid in PARTS:
+        if ob.name.startswith(('Pack_', 'Strap_', 'Holster_')):
+            bpy.data.objects.remove(ob)
+        else:
+            keep.append((ob, bones, rigid))
+    PARTS[:] = keep
+    for o in (pistol, flashlight, beam, ring, shove_fx):
+        o.hide_render = True; o.hide_viewport = True
+    spot.hide_render = True
+    # soaked shirt front, splashes lower down and on the back
+    for x, z, r, sx, sz in [(0.03, 1.3, 0.07, 1.2, 1.6), (-0.07, 1.2, 0.05, 1.0, 1.9), (0.09, 1.08, 0.04, 1.0, 1.4),
+                            (-0.02, 1.0, 0.03, 1.4, 1.0), (0.11, 1.37, 0.035, 1.0, 1.0)]:
+        c = torso_surface(x, z, -1, -0.004)
+        rig(sphere('Blood_Shirt', r, M_at(c), MAT['blood'], 16, 10, (sx, 0.14, sz)), ['spine', 'chest'])
+    for x, z in [(-0.08, 1.25), (0.06, 1.12)]:
+        c = torso_surface(x, z, 1, -0.004)
+        rig(sphere('Blood_Back', 0.045, M_at(c), MAT['blood'], 16, 10, (1.2, 0.14, 1.5)), ['spine', 'chest'])
+    # bite wound on the neck, blood down from the mouth
+    rig(sphere('Wound_Neck', 0.024, M_at((0.048, -0.022, 1.5)), MAT['wound'], 14, 10, (0.7, 1.0, 1.1)), ['neck'], True)
+    rig(sphere('Blood_Neck', 0.03, M_at((0.05, -0.03, 1.47)), MAT['blood'], 14, 10, (0.6, 0.9, 1.8)), ['neck', 'chest'])
+    rig(sphere('Blood_Mouth', 0.013, M_at((0.0, -0.096, 1.592)), MAT['blood'], 14, 10, (1.3, 0.3, 1.3)), ['head'], True)
+    rig(sphere('Blood_Chin', 0.012, M_at((0.012, -0.095, 1.565)), MAT['blood'], 12, 8, (1.0, 0.4, 2.0)), ['head'], True)
+    # torn jeans: a ripped knee with skin showing through
+    rig(sphere('Wound_Knee', 0.034, M_at(LEG['L']['kn'] + V((0, -0.052, 0.0))), MAT['skin2'], 14, 10, (1.1, 0.3, 1.0)), ['thigh.L', 'shin.L'])
+    rig(sphere('Blood_Knee', 0.02, M_at(LEG['L']['kn'] + V((0.012, -0.058, -0.02))), MAT['blood'], 12, 8, (1.0, 0.3, 1.6)), ['shin.L'])
+
 # =================================================================== ARMATURE
-arm_d = bpy.data.armatures.new('SurvivorRig'); arm = bpy.data.objects.new('Survivor', arm_d); COLL.objects.link(arm)
+arm_d = bpy.data.armatures.new('SurvivorRig'); arm = bpy.data.objects.new('Zombie' if ZOMBIE else 'Survivor', arm_d); COLL.objects.link(arm)
 arm_d.display_type = 'STICK'
 bpy.context.view_layer.objects.active = arm; arm.select_set(True)
 bpy.ops.object.mode_set(mode='EDIT')
@@ -634,8 +709,9 @@ def grip_matrix(side, extra=V((0, 0, 0))):
     X = idir.normalized(); Y = (d - X * d.dot(X)).normalized(); Z = X.cross(Y)
     return M_axes(c, X, Y, Z)
 bpy.context.view_layer.update()
-flashlight.matrix_world = grip_matrix('R') @ Matrix.Translation((-0.005, 0, 0)); bone_parent(flashlight, 'hand.R')
-pistol.matrix_world = grip_matrix('L') @ Matrix.Translation((-0.0, -0.01, 0)); bone_parent(pistol, 'hand.L')
+if not ZOMBIE:
+    flashlight.matrix_world = grip_matrix('R') @ Matrix.Translation((-0.005, 0, 0)); bone_parent(flashlight, 'hand.R')
+    pistol.matrix_world = grip_matrix('L') @ Matrix.Translation((-0.0, -0.01, 0)); bone_parent(pistol, 'hand.L')
 
 # =================================================================== POSES
 PB = arm.pose.bones
@@ -709,7 +785,7 @@ def ground():
     arm.location.z = 0; bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get(); lo = 1e9
     for ob in COLL.objects:
-        if ob.name.startswith('Boot_Sole'):
+        if ob.name.startswith('Boot_Sole') or (ZOMBIE and ob.type == 'MESH' and ob.parent is arm and not ob.hide_render):
             ev = ob.evaluated_get(dg)
             for v in ev.data.vertices: lo = min(lo, (ev.matrix_world @ v.co).z)
     arm.location.z = -lo; bpy.context.view_layer.update()
@@ -761,6 +837,83 @@ def pose_run(ph):
     aim('upper_arm.R', (-0.18, -0.55 + 0.25 * sw, -0.8)); aim('forearm.R', (-0.05, -1, 0.1)); aim('hand.R', (-0.35, -0.45, -1), idir_local('R'), (0, -1, -0.3))
     fingers('L', 1.45, 0.9); fingers('R', 1.3, 0.7)
 
+# ---- zombie poses: hunched, head lolling, arms reaching; shambling walk, lunging run
+def z_arm(side, reach, swing=0.0, lift=0.0):
+    s = 1 if side == 'L' else -1
+    u = V((s * 0.22, -0.12, -1)).normalized().lerp(V((s * 0.12, -1, -0.28)).normalized(), reach) + V((0, -swing, lift))
+    f = V((s * 0.06, -0.3, -1)).normalized().lerp(V((s * 0.02, -1, -0.02)).normalized(), reach) + V((0, -swing * 0.5, lift * 0.6))
+    aim('upper_arm.' + side, u); aim('forearm.' + side, f)
+    aim('hand.' + side, f.normalized() + V((0, 0, -0.45)), idir_local(side), (-s, 0, -0.4))
+    fingers(side, 0.55, 0.3)
+def z_torso(lean=-0.22, sway=0.0, head=(0.3, -0.25)):
+    aim('spine', (sway * 0.1, lean, 1)); aim('chest', (sway * 0.16, lean * 1.4, 1))
+    aim('neck', (head[0] * 0.5 + sway * 0.1, -0.5, 1)); aim('head', (head[0], head[1], 1))
+def z_stance():
+    aim('thigh.R', (-0.1, -0.12, -1)); aim('shin.R', (-0.03, 0.14, -1)); aim('foot.R', (-0.2, -1, -0.25))
+    aim('thigh.L', (0.1, 0.05, -1)); aim('shin.L', (0.04, 0.16, -1)); aim('foot.L', (0.22, -1, -0.25))
+def z_idle():
+    reset_pose(); z_stance(); z_torso(-0.25, 0.0, (0.35, -0.2)); z_arm('L', 0.45); z_arm('R', 0.2)
+def z_walk(ph):
+    reset_pose(); legs(ph, 0.32, 0.5, lean=-0.04)
+    a = 2 * math.pi * ph; sw = math.sin(a)
+    aim('foot.R', (-0.18, -1, -0.15 - 0.2 * max(0.0, -sw)))           # the right foot drags
+    z_torso(-0.24, sw, (0.32 + 0.1 * sw, -0.2)); z_arm('L', 0.95, 0.1 * sw); z_arm('R', 0.75, -0.1 * sw, -0.1)
+def z_run(ph):
+    reset_pose(); legs(ph, 0.72, 1.15, lean=-0.18)
+    a = 2 * math.pi * ph; sw = math.sin(a)
+    z_torso(-0.48, sw * 1.2, (0.2 + 0.15 * sw, -0.05)); z_arm('L', 1.0, 0.35 * sw, 0.15); z_arm('R', 1.0, -0.35 * sw, 0.15)
+def z_attack(k):
+    reset_pose()
+    if k == 0:   # rear back, arms up
+        z_stance(); z_torso(0.05, 0.0, (0.1, 0.1)); z_arm('L', 1.0, -0.2, 0.9); z_arm('R', 1.0, -0.2, 0.9)
+    elif k == 1:  # lunge and grab
+        aim('thigh.R', (-0.08, -0.6, -1)); aim('shin.R', (-0.03, 0.05, -1)); aim('foot.R', (-0.1, -1, -0.2))
+        aim('thigh.L', (0.08, 0.35, -1)); aim('shin.L', (0.03, 0.5, -1)); aim('foot.L', (0.12, -1, -0.5))
+        z_torso(-0.75, 0.0, (0.1, -0.6)); z_arm('L', 1.0, 0.25, -0.15); z_arm('R', 1.0, 0.25, -0.15)
+        fingers('L', 1.2, 0.6); fingers('R', 1.2, 0.6)
+    elif k == 2:  # pull back toward the mouth
+        z_stance(); z_torso(-0.45, 0.0, (0.1, -0.5)); z_arm('L', 0.8, -0.3, 0.3); z_arm('R', 0.8, -0.3, 0.3)
+        fingers('L', 1.3, 0.7); fingers('R', 1.3, 0.7)
+    else:
+        z_idle()
+def z_hit(k):
+    reset_pose(); z_stance()
+    if k == 1:   # flinch back
+        z_torso(0.3, 0.6, (-0.3, 0.45)); z_arm('L', 0.3, -0.4, 0.3); z_arm('R', 0.5, -0.5, 0.2)
+    else:
+        z_torso(); z_arm('L', 0.45); z_arm('R', 0.2)
+def ground_all():
+    """Drop the whole body so its lowest point touches z=0 (any orientation)."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get(); lo = 1e9
+    for ob in COLL.objects:
+        if ob.type == 'MESH' and ob.parent is arm and not ob.hide_render:
+            ev = ob.evaluated_get(dg)
+            for v in ev.data.vertices: lo = min(lo, (ev.matrix_world @ v.co).z)
+    M = PB['hips'].matrix.copy(); M.translation.z -= lo; PB['hips'].matrix = M
+    bpy.context.view_layer.update()
+def z_death(k):
+    """Knees buckle, then the body topples onto its back. Grounds itself."""
+    reset_pose()
+    tilt = [0, 8, 50, 86, 90][k]
+    if k == 0:
+        z_hit(1)
+    elif k == 1:   # knees give way
+        aim('thigh.R', (-0.1, -0.55, -1)); aim('shin.R', (-0.03, 0.6, -1)); aim('foot.R', (-0.15, -1, -0.3))
+        aim('thigh.L', (0.1, -0.4, -1)); aim('shin.L', (0.03, 0.7, -1)); aim('foot.L', (0.15, -1, -0.3))
+        z_torso(0.1, 0.4, (-0.4, 0.5)); z_arm('L', 0.2, -0.3, 0.2); z_arm('R', 0.3, -0.3, 0.3)
+    else:          # falling, then flat with limbs splayed
+        # legs are posed as if standing: the tilt below lays them flat along the ground
+        aim('thigh.R', (-0.16, -0.3, -1)); aim('shin.R', (-0.08, 0.2, -1)); aim('foot.R', (-0.35, -1, -0.15))
+        aim('thigh.L', (0.2, -0.08, -1)); aim('shin.L', (0.12, 0.05, -1)); aim('foot.L', (0.45, -1, -0.2))
+        z_torso(0.15, 0.3, (0.6, 0.5)); z_arm('L', 0.1, -0.6, 1.2); z_arm('R', 0.2, -0.4, 1.0)
+        fingers('L', 0.4, 0.2); fingers('R', 0.4, 0.2)
+    pb = PB['hips']; bpy.context.view_layer.update()
+    head = pb.head.copy()
+    R = Matrix.Translation(head) @ Matrix.Rotation(math.radians(-tilt), 4, 'X') @ Matrix.Translation(-head)
+    pb.matrix = R @ pb.matrix
+    ground_all()
+
 def ground_hips():
     """Raise/lower the hips so the lowest boot sole touches z=0 (armature at the origin)."""
     PB['hips'].location = (0, 0, 0); bpy.context.view_layer.update()
@@ -771,26 +924,39 @@ def ground_hips():
             for v in ev.data.vertices: lo = min(lo, (ev.matrix_world @ v.co).z)
     PB['hips'].location = (0, -lo, 0)          # hips bone: local +Y is world up
     bpy.context.view_layer.update()
-def bake(name, keys):
+def bake(name, keys, ground=True):
     act = bpy.data.actions.new(name); act.use_fake_user = True
     arm.animation_data.action = act
     for f, fn in keys:
-        fn(); ground_hips()
+        fn()
+        if ground: ground_hips()
         for pb in PB:
             pb.keyframe_insert('rotation_quaternion', frame=f); pb.keyframe_insert('location', frame=f)
     arm.animation_data.action = None
 
 arm.location = (0, 0, 0); arm.rotation_euler = (0, 0, 0)
 arm.animation_data_create()
-for name, fn, rot in POSES:
-    if name != 'Back': bake('Pose_' + name, [(1, fn)])
-bake('Aim', [(1, pose_aim)])
-bake('Reload', [(1, pose_reload)])
-bake('Idle', [(1, pose_idle)])
 CYC = 16
-bake('Walk', [(1 + i * 2, (lambda ph: (lambda: pose_walk(ph)))(i * 2 / CYC)) for i in range(CYC // 2 + 1)])
-bake('Run', [(1 + i * 2, (lambda ph: (lambda: pose_run(ph)))(i * 2 / CYC)) for i in range(CYC // 2 + 1)])
-EXTRA = {'Idle': pose_idle, 'Aim': pose_aim, 'Reload': pose_reload, 'Walk': lambda: pose_walk(0.25), 'Run': lambda: pose_run(0.25)}
+def cycle(fn, n=CYC):
+    return [(1 + i * 2, (lambda ph: (lambda: fn(ph)))(i * 2 / n)) for i in range(n // 2 + 1)]
+if ZOMBIE:
+    POSES = [('Front', z_idle, 0), ('Side', lambda: z_walk(0.25), 90), ('Attack', lambda: z_attack(1), 35), ('Death', lambda: z_death(4), 35)]
+    bake('ZIdle', [(1, z_idle)])
+    bake('ZWalk', cycle(z_walk, 24))
+    bake('ZRun', cycle(z_run))
+    bake('ZAttack', [(1, z_idle), (5, lambda: z_attack(0)), (9, lambda: z_attack(1)), (13, lambda: z_attack(2)), (19, z_idle)])
+    bake('ZHit', [(1, z_idle), (4, lambda: z_hit(1)), (11, z_idle)])
+    bake('ZDeath', [(1, lambda: z_death(0)), (6, lambda: z_death(1)), (12, lambda: z_death(2)), (17, lambda: z_death(3)), (22, lambda: z_death(4))], ground=False)
+    EXTRA = {'Run': lambda: z_run(0.25), 'Windup': lambda: z_attack(0), 'Hit': lambda: z_hit(1), 'Fall': lambda: z_death(2)}
+else:
+    for name, fn, rot in POSES:
+        if name != 'Back': bake('Pose_' + name, [(1, fn)])
+    bake('Aim', [(1, pose_aim)])
+    bake('Reload', [(1, pose_reload)])
+    bake('Idle', [(1, pose_idle)])
+    bake('Walk', cycle(pose_walk))
+    bake('Run', cycle(pose_run))
+    EXTRA = {'Idle': pose_idle, 'Aim': pose_aim, 'Reload': pose_reload, 'Walk': lambda: pose_walk(0.25), 'Run': lambda: pose_run(0.25)}
 
 # =================================================================== RENDER SETUP
 scene.render.engine = 'CYCLES'
@@ -821,10 +987,11 @@ cam.location = (0, -5.4, 1.35); cam.rotation_euler = (V((0, 0, 0.93)) - cam.loca
 def show_pose(name):
     fn = dict([(n, f) for n, f, r in POSES] + list(EXTRA.items()))[name]; rot = dict((n, r) for n, f, r in POSES).get(name, 35)
     fn(); arm.rotation_euler = (0, 0, math.radians(rot)); ground()
-    pistol.hide_render = name in ('Sprint', 'Shove', 'Run'); pistol.hide_viewport = pistol.hide_render
-    for o in (flashlight, beam): o.hide_render = name == 'Shove'; o.hide_viewport = o.hide_render
-    spot.hide_render = name == 'Shove'
-    shove_fx.hide_render = name != 'Shove'; shove_fx.hide_viewport = shove_fx.hide_render
+    if not ZOMBIE:
+        pistol.hide_render = name in ('Sprint', 'Shove', 'Run'); pistol.hide_viewport = pistol.hide_render
+        for o in (flashlight, beam): o.hide_render = name == 'Shove'; o.hide_viewport = o.hide_render
+        spot.hide_render = name == 'Shove'
+        shove_fx.hide_render = name != 'Shove'; shove_fx.hide_viewport = shove_fx.hide_render
     if name == 'Shove':
         bpy.context.view_layer.update()
         hl = arm.matrix_world @ PB['hand.L'].tail; hr = arm.matrix_world @ PB['hand.R'].tail
@@ -836,12 +1003,12 @@ def show_pose(name):
     bpy.context.view_layer.update()
 
 show_pose('Front')
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'last_survivor.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, NAME + '.blend'))
 if DO_RENDER:
     only = argv[argv.index('--only') + 1].split(',') if '--only' in argv else [n for n, _, _ in POSES]
     for name in only:
         show_pose(name)
-        scene.render.filepath = os.path.join(OUT, 'pose_%s.png' % name.lower())
+        scene.render.filepath = os.path.join(OUT, '%s_%s.png' % ('zombie' if ZOMBIE else 'pose', name.lower()))
         bpy.ops.render.render(write_still=True)
         print('rendered', name)
 
@@ -864,7 +1031,7 @@ def export_game_glb(path):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True,
                               export_animations=True, export_lights=False, export_yup=True)
 try:
-    export_game_glb(os.path.join(OUT, 'last_survivor.glb'))
+    export_game_glb(os.path.join(OUT, NAME + '.glb'))
 except Exception as e:
     print('GLB export failed:', e)
 print('done', OUT)

@@ -53,6 +53,12 @@ var props: Node3D
 var _t := 0.0
 var shot_cam: Camera3D
 var shot_view := ""
+var director: Node            # wave_director.gd
+var combat_hud: CanvasLayer   # combat_hud.gd
+var nav_region: NavigationRegion3D
+var _fire_pos := Vector3(-10, 0, 10)
+var _terminal_pos := Vector3(10, 0, -10)
+var _terminal_cd := 0.0
 
 
 func _ready() -> void:
@@ -69,6 +75,7 @@ func _ready() -> void:
 		"hwy": cell_rect(26, 26, 38, 38), "hq": cell_rect(15, 15, 24, 24),
 	}
 	props = Node3D.new(); props.name = "Props"; add_child(props)
+	var sfx: Node = load("res://scripts/sfx.gd").new(); sfx.name = "Sfx"; add_child(sfx)
 	_build_environment()
 	_build_hud()
 	# Terrain3D wants a camera for its clipmap from the start; the player's camera replaces this one
@@ -76,8 +83,12 @@ func _ready() -> void:
 	terrain = await _create_terrain()
 	await _progress(0.86, "Placing props (Poly Haven models)")
 	_build_props()
+	_place_meshy_props()
+	await _progress(0.93, "Baking the navigation mesh (Recast)")
+	_bake_navmesh()
 	await _progress(0.96, "Waking the survivor")
 	_spawn_player()
+	_start_combat()
 	pause_menu = load("res://scripts/pause_menu.gd").new()
 	add_child(pause_menu)
 	pause_menu.settings_changed.connect(apply_settings)
@@ -114,7 +125,7 @@ func _build_loading() -> void:
 	v.add_child(loading_bar)
 	loading_text = UIKit.label("", 17, UIKit.DIM)
 	v.add_child(loading_text)
-	var tip := UIKit.label("Tip: sprinting drains the blue stamina ring around your feet. Shove costs a quarter of it.", 16, UIKit.DIM)
+	var tip := UIKit.label("Tip: headshots do triple damage. Shove (Space) knocks the infected back; rest by the HQ fire to heal.", 16, UIKit.DIM)
 	tip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	tip.grow_horizontal = Control.GROW_DIRECTION_BOTH; tip.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	tip.offset_top = -70; tip.offset_bottom = -40
@@ -847,6 +858,124 @@ func _apply_time() -> void:
 		l.visible = night
 
 
+# ------------------------------------------------------------------ zombies
+## Navigation mesh for the infected: Recast (Godot's built-in navmesh baker) over the terrain
+## and every static collider of the props. Baked on a worker thread; until it is ready zombies
+## walk straight at the survivor.
+func _bake_navmesh() -> void:
+	nav_region = NavigationRegion3D.new(); nav_region.name = "NavMesh"
+	add_child(nav_region)
+	var nm := NavigationMesh.new()
+	nm.agent_radius = 0.5; nm.agent_height = 2.0; nm.agent_max_climb = 0.5; nm.agent_max_slope = 40.0
+	nm.cell_size = 0.25; nm.cell_height = 0.25
+	nm.region_min_size = 4.0
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.geometry_collision_mask = 1
+	nm.filter_baking_aabb = AABB(Vector3(-96, -60, -96), Vector3(192, 160, 192))
+	var src := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nm, src, props)
+	var faces: PackedVector3Array = terrain.generate_nav_mesh_source_geometry(AABB(Vector3(-96, -60, -96), Vector3(192, 160, 192)), false)
+	src.add_faces(faces, Transform3D.IDENTITY)
+	var t0 := Time.get_ticks_msec()
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, func() -> void:
+		nav_region.navigation_mesh = nm
+		print("navmesh: %d polygons, %d ms" % [nm.get_polygon_count(), Time.get_ticks_msec() - t0]))
+
+
+func _start_combat() -> void:
+	var args := OS.get_cmdline_user_args()
+	director = load("res://scripts/wave_director.gd").new()
+	director.name = "Waves"
+	director.map = self
+	add_child(director)
+	if "--nozombies" in args:
+		director.active = false
+	if "--wave-now" in args:
+		director.break_t = 0.0
+		director.spawn_near = true
+	for a in args:
+		if a.begins_with("--wave="):
+			director.wave = maxi(int(a.substr(7)) - 1, 0)
+	combat_hud = load("res://scripts/combat_hud.gd").new()
+	combat_hud.player = player
+	combat_hud.director = director
+	add_child(combat_hud)
+	player.died.connect(func() -> void:
+		if pause_menu:
+			pause_menu.queue_free())
+
+
+## Resting by the HQ fire heals when no zombie is close; E at the supply terminal refills ammo.
+func _combat_tick(delta: float) -> void:
+	_terminal_cd -= delta
+	if player == null or player.dead or combat_hud == null:
+		return
+	var p := player.global_position
+	var prompt := ""
+	var near_zombie := false
+	for z in get_tree().get_nodes_in_group("zombies"):
+		if not z.dead and (z as Node3D).global_position.distance_to(p) < 9.0:
+			near_zombie = true
+			break
+	if Vector2(p.x - _fire_pos.x, p.z - _fire_pos.z).length() < 4.5 and player.health < player.max_health:
+		if near_zombie:
+			prompt = "Too close to the infected to rest"
+		else:
+			player.heal(7.0 * delta)
+			prompt = "Resting by the fire…"
+	if Vector2(p.x - _terminal_pos.x, p.z - _terminal_pos.z).length() < 3.0:
+		if player.reserve >= 96:
+			prompt = "Supply terminal: ammo full"
+		else:
+			prompt = "E  —  take ammo from the supply terminal"
+			if Input.is_action_just_pressed("interact") and _terminal_cd <= 0.0:
+				player.reserve = 96
+				_terminal_cd = 1.0
+				$Sfx.play("reload")
+	combat_hud.prompt_text = prompt
+
+
+# ------------------------------------------------------------------ Meshy / outside models
+## Place the user's own models (for example GLBs exported from Meshy) listed in
+## res://assets/meshy/props.cfg. Each section is one model:
+##   [watchtower]
+##   file="watchtower.glb"   ; in assets/meshy/
+##   zone="hq"               ; hq, store, yard, park, hwy or crossroads
+##   offset=Vector2(6, -4)   ; metres from the zone centre (optional)
+##   height=6.0              ; scale it to this height in metres (optional, else as exported)
+##   rotation=90.0           ; degrees about the vertical (optional)
+##   collide=true            ; box collider, also blocks the zombies' navmesh (default true)
+func _place_meshy_props() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("res://assets/meshy/props.cfg") != OK:
+		return
+	for sec in cfg.get_sections():
+		var path := "res://assets/meshy/" + String(cfg.get_value(sec, "file", sec + ".glb"))
+		if not ResourceLoader.exists(path):
+			push_warning("props.cfg [%s]: %s not found" % [sec, path])
+			continue
+		var zone := String(cfg.get_value(sec, "zone", "hq"))
+		var c := Vector2.ZERO
+		if zones.has(zone):
+			c = (zones[zone] as Rect2).get_center()
+		var off: Vector2 = cfg.get_value(sec, "offset", Vector2.ZERO)
+		var p := Vector3(c.x + off.x, 0, c.y + off.y)
+		var n: Node3D = (load(path) as PackedScene).instantiate()
+		n.name = sec
+		n.rotation.y = deg_to_rad(float(cfg.get_value(sec, "rotation", 0.0)))
+		props.add_child(n)
+		var box := _local_aabb(n)
+		var h := float(cfg.get_value(sec, "height", 0.0))
+		var s := h / box.size.y if h > 0.0 and box.size.y > 0.01 else 1.0
+		n.scale = Vector3.ONE * s
+		n.position = Vector3(p.x, ground_y(p.x, p.z) - box.position.y * s, p.z)
+		if bool(cfg.get_value(sec, "collide", true)):
+			var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()
+			bs.size = box.size; cs.shape = bs; cs.position = box.get_center()
+			body.add_child(cs); n.add_child(body)
+		print("meshy prop: %s in %s" % [path, zone])
+
+
 func _spawn_player() -> void:
 	player = load("res://scripts/player.gd").new()
 	player.name = "LastSurvivor"
@@ -865,6 +994,10 @@ func _apply_cmdline() -> void:
 		_apply_time()
 	if "--clean" in args:
 		hud.visible = false
+		if combat_hud:
+			combat_hud.visible = false
+	if "--fire" in args:
+		player.auto_fire = true
 	if "--demo" in args or "--run" in args:
 		player.auto_move = Vector2(0, -1)
 	if "--aim" in args:
@@ -912,7 +1045,7 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new(); add_child(layer)
 	hud = Label.new()
 	hud.position = Vector2(16, 12)
-	hud.add_theme_font_size_override("font_size", 18)
+	hud.add_theme_font_size_override("font_size", 16)
 	hud.add_theme_color_override("font_outline_color", Color.BLACK)
 	hud.add_theme_constant_override("outline_size", 6)
 	layer.add_child(hud)
@@ -936,7 +1069,8 @@ func _process(delta: float) -> void:
 		var p := player.global_position
 		var z := zone_at(p.x, p.z)
 		var zone_txt: String = ZONE_NAMES.get(z, "Sector 09 · Crossroads" if absf(p.x) < HALF and absf(p.z) < HALF else "Outskirts · Hills")
-		hud.text = "THE LAST SURVIVOR — %s\nWASD move · Shift sprint · Right mouse aim · Space shove · R reload · F flashlight · T day/night · Esc pause\n%d fps" % [zone_txt, Engine.get_frames_per_second()]
+		hud.text = "%s\n%d fps   ·   Esc: pause and controls" % [zone_txt, Engine.get_frames_per_second()]
+	_combat_tick(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
