@@ -34,19 +34,24 @@
   <div id="msg"></div>
 </div>
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 // ====== TUNING (all gameplay numbers live here) ======
 const T = {
   playerSpeed: 170, playerHp: 100, dayLength: 45, hungerPerSec: 0.4, hungerPerDay: 15,
   starveSlowAt: 30, starveMaxHpLoss: 20, minMaxHp: 30, nightHeal: 30, cashLife: 10,
   buffTime: 40, buffSpeed: 1.25, buffDmg: 1.4,
   weapons: {
-    pistol:  {name:'Pistol',  dmg:20, rate:0.35, pellets:1, spread:0.02, speed:700, ammo:Infinity, price:0},
-    shotgun: {name:'Shotgun', dmg:12, rate:0.85, pellets:7, spread:0.32, speed:620, ammo:12, price:120, ammoPrice:20},
-    rifle:   {name:'Assault Rifle', dmg:17, rate:0.1, pellets:1, spread:0.06, speed:800, ammo:60, price:300, ammoPrice:25}
+    pistol:  {name:'Pistol',  mag:12, reload:1.0, dmg:20, rate:0.35, pellets:1, spread:0.02, speed:700, ammo:Infinity, price:0},
+    shotgun: {name:'Shotgun', mag:6, reload:2.2, dmg:12, rate:0.85, pellets:7, spread:0.32, speed:620, ammo:12, price:120, ammoPrice:20},
+    rifle:   {name:'Assault Rifle', mag:30, reload:1.8, dmg:17, rate:0.1, pellets:1, spread:0.06, speed:800, ammo:60, price:300, ammoPrice:25}
   },
   food: {
     beans:  {name:'Canned Beans', price:10, hunger:30, heal:0},
@@ -85,7 +90,7 @@ function newGame() {
     mode:'play', day:1, timer:T.dayLength, spawnCd:1, graceT:0, time:0,
     kills:0, cash:30, place:null, shake:0,
     p:{x:W/2, y:H/2, r:12, hp:T.playerHp, maxHp:T.playerHp, hunger:80, cd:0, buff:0, hurt:0,
-       owned:{pistol:true, shotgun:false, rifle:false}, ammo:{shotgun:0, rifle:0}, cur:'pistol'},
+       owned:{pistol:true, shotgun:false, rifle:false}, ammo:{pistol:Infinity, shotgun:0, rifle:0}, mag:{pistol:12, shotgun:0, rifle:0}, reload:0, vx:0, vy:0, cur:'pistol'},
     zs:[], bullets:[], piles:[], structs:[], parts:[], floaters:[]
   };
   hideMsg(); startDay(true);
@@ -150,15 +155,21 @@ function fire(x, y, ang, dmg, spread, speed, pellets, friendly) {
     S.bullets.push({x, y, vx:Math.cos(a)*speed, vy:Math.sin(a)*speed, dmg, life:0.9});
   }
 }
+function startReload() {
+  const p = S.p, w = T.weapons[p.cur];
+  if (p.reload > 0 || p.mag[p.cur] >= w.mag || p.ammo[p.cur] <= 0) return;
+  p.reload = w.reload; beep(200, 0.08, 'square', 0.03);
+}
 function playerShoot() {
   const p = S.p, w = T.weapons[p.cur];
-  if (p.cd > 0) return;
-  if (p.cur !== 'pistol' && p.ammo[p.cur] <= 0) { p.cur = 'pistol'; return; }
+  if (p.cd > 0 || p.reload > 0) return;
+  if (p.mag[p.cur] <= 0) { if (p.ammo[p.cur] > 0) startReload(); else beep(90, 0.05, 'square', 0.02); p.cd = 0.25; return; }
   const ang = Math.atan2(mouse.y - p.y, mouse.x - p.x);
   fire(p.x + Math.cos(ang)*14, p.y + Math.sin(ang)*14, ang, w.dmg * (p.buff > 0 ? T.buffDmg : 1), w.spread, w.speed, w.pellets);
-  p.cd = w.rate; if (p.cur !== 'pistol') p.ammo[p.cur]--;
+  p.cd = w.rate; p.mag[p.cur]--; S.flash = 0.07;
   S.shake = Math.min(6, S.shake + (p.cur === 'shotgun' ? 4 : 1.2));
   beep(p.cur === 'shotgun' ? 110 : p.cur === 'rifle' ? 260 : 190, 0.07, 'square', 0.035);
+  if (p.mag[p.cur] <= 0) startReload();
 }
 
 // ====== update ======
@@ -176,10 +187,14 @@ function update(dt) {
   if (p.hunger < T.starveSlowAt) sp *= 0.75;
   if (p.hunger <= 0) sp *= 0.8;
   if (p.buff > 0) sp *= T.buffSpeed;
+  const ox = p.x, oy = p.y;
   const nx = p.x + mx/len*sp*dt, ny = p.y + my/len*sp*dt;
   if (!hitStruct(nx, p.y, p.r)) p.x = Math.max(p.r, Math.min(W - p.r, nx));
   if (!hitStruct(p.x, ny, p.r)) p.y = Math.max(p.r, Math.min(H - p.r, ny));
 
+  p.vx = (p.x - ox) / dt; p.vy = (p.y - oy) / dt; S.flash = Math.max(0, (S.flash || 0) - dt);
+  if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { const w = T.weapons[p.cur], need = w.mag - p.mag[p.cur], take = Math.min(need, p.ammo[p.cur]); p.mag[p.cur] += take; if (p.cur !== 'pistol') p.ammo[p.cur] -= take; beep(320, 0.08, 'square', 0.03); } }
+  S.groan = (S.groan || 0) - dt; if (S.groan <= 0 && S.zs.length) { S.groan = rnd(2, 4); beep(rnd(55, 90), 0.5, 'sawtooth', 0.025); }
   p.cd -= dt; p.hurt -= dt; if (p.buff > 0) p.buff -= dt;
   p.hunger = Math.max(0, p.hunger - T.hungerPerSec * dt);
   if (mouse.down) playerShoot();
@@ -231,7 +246,7 @@ function update(dt) {
   for (const b of S.bullets) {
     b.x += b.vx*dt; b.y += b.vy*dt; b.life -= dt;
     for (const z of S.zs) {
-      if (z.hp > 0 && Math.hypot(z.x - b.x, z.y - b.y) < z.r + 3) { z.hp -= b.dmg; z.hit = 0.08; b.life = 0; burst(b.x, b.y, '#b33', 2); break; }
+      if (z.hp > 0 && Math.hypot(z.x - b.x, z.y - b.y) < z.r + 3) { z.hp -= b.dmg; z.hit = 0.08; b.life = 0; burst(b.x, b.y, '#8a1010', 3); const kb = 0.012 * (z.type === 'tank' ? 0.3 : 1); if (!hitStruct(z.x + b.vx*kb, z.y + b.vy*kb, z.r)) { z.x += b.vx*kb; z.y += b.vy*kb; } break; }
     }
   }
   S.bullets = S.bullets.filter(b => b.life > 0 && b.x > -20 && b.x < W+20 && b.y > -20 && b.y < H+20);
@@ -276,7 +291,7 @@ function eat(id) {
 }
 function buyWeapon(id) {
   const w = T.weapons[id], p = S.p;
-  if (!p.owned[id] && S.cash >= w.price) { S.cash -= w.price; p.owned[id] = true; p.ammo[id] = w.ammo; p.cur = id; beep(520, 0.1, 'sine', 0.05); }
+  if (!p.owned[id] && S.cash >= w.price) { S.cash -= w.price; p.owned[id] = true; p.ammo[id] = w.ammo; p.mag[id] = w.mag; p.cur = id; p.reload = 0; beep(520, 0.1, 'sine', 0.05); }
   renderShop();
 }
 function buyAmmo(id) {
@@ -298,8 +313,8 @@ function renderShop() {
   h += '</div><div class="col"><h3>Weapons</h3>';
   for (const id in T.weapons) { if (id === 'pistol') continue; const w = T.weapons[id];
     if (!p.owned[id]) h += '<button class="item" ' + (S.cash < w.price ? 'disabled' : '') + ' onclick="buyWeapon(\'' + id + '\')">' + w.name + ' — $' + w.price + '<small>Includes ' + w.ammo + ' ammo</small></button>';
-    else h += '<button class="item" ' + (S.cash < w.ammoPrice ? 'disabled' : '') + ' onclick="buyAmmo(\'' + id + '\')">' + w.name + ' ammo +' + w.ammo + ' — $' + w.ammoPrice + '<small>You have ' + p.ammo[id] + '</small></button>'; }
-  h += '<div class="sub" style="margin-top:8px">Keys 1/2/3 switch weapons. Pistol has infinite ammo.</div>';
+    else h += '<button class="item" ' + (S.cash < w.ammoPrice ? 'disabled' : '') + ' onclick="buyAmmo(\'' + id + '\')">' + w.name + ' ammo +' + w.ammo + ' — $' + w.ammoPrice + '<small>Reserve ' + p.ammo[id] + ' (mag ' + p.mag[id] + '/' + T.weapons[id].mag + ')</small></button>'; }
+  h += '<div class="sub" style="margin-top:8px">Keys 1/2/3 switch weapons, R reloads. Pistol has infinite reserve.</div>';
   h += '</div><div class="col"><h3>Shelter</h3>';
   for (const id in T.build) { const b = T.build[id];
     h += '<button class="item ' + (S.place === id ? 'sel' : '') + '" ' + (S.cash < b.price ? 'disabled' : '') + ' onclick="selectBuild(\'' + id + '\')">' + b.name + ' — $' + b.price + '<small>' + b.info + ' (HP ' + b.hp + ')</small></button>'; }
@@ -331,10 +346,32 @@ function removeAt(x, y) {
 // ====== 3D render ======
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 300);
-const camBase = new THREE.Vector3(W*K/2, 40, H*K/2 + 24);
+const camBase = new THREE.Vector3(W*K/2, 19, H*K/2 + 11);
 camera.position.copy(camBase); camera.lookAt(W*K/2, 0, H*K/2 + 1);
+const pr = renderer.getPixelRatio();
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(W*pr, H*pr, {samples:4, type:THREE.HalfFloatType}));
+composer.setSize(W, H); composer.setPixelRatio(pr);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.35, 0.6, 0.85));
+const gradePass = new ShaderPass({
+  uniforms:{tDiffuse:{value:null}, time:{value:0}, hurt:{value:0}},
+  vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader:`varying vec2 vUv; uniform sampler2D tDiffuse; uniform float time, hurt;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      float l = dot(c.rgb, vec3(.299,.587,.114));
+      c.rgb = mix(vec3(l), c.rgb, .78);               // slightly desaturated
+      c.rgb *= vec3(.96, 1.0, 1.06);                   // cold grade
+      vec2 d = vUv - .5; float v = smoothstep(.85, .25, length(d*vec2(1.1,1.0)));
+      c.rgb *= mix(.45, 1., v);                        // vignette
+      c.rgb += (h(vUv*vec2(960.,600.) + time) - .5) * .035; // film grain
+      c.rgb = mix(c.rgb, vec3(.7,.03,.03), hurt * (1.-v*.6) * .55);
+      gl_FragColor = c; }`
+});
+composer.addPass(gradePass); composer.addPass(new OutputPass());
 scene.background = new THREE.Color(0x0c1018); scene.fog = new THREE.Fog(0x0c1018, 45, 95);
-const hemi = new THREE.HemisphereLight(0xa8bce8, 0x30342a, 1.3); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xa8bce8, 0x30342a, 1.7); scene.add(hemi);
 const moon = new THREE.DirectionalLight(0xc4d0ff, 2.0);
 moon.position.set(W*K/2 - 18, 40, H*K/2 - 10); moon.target.position.set(W*K/2, 0, H*K/2);
 moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
@@ -373,34 +410,74 @@ const decor = new THREE.Group(); scene.add(decor);
 }
 
 // mesh factories
-const zColor = (c) => new THREE.Color(c);
-function makePlayer() {
-  const g = new THREE.Group();
-  const bodyM = new THREE.MeshStandardMaterial({color:0x3a8fe0, roughness:.6});
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.7, 4, 10), bodyM); body.position.y = 0.95; body.castShadow = true; g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), new THREE.MeshStandardMaterial({color:0xe8c39e, roughness:.7})); head.position.y = 1.75; head.castShadow = true; g.add(head);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 14), new THREE.MeshStandardMaterial({color:0x234a7a})); cap.position.y = 1.98; g.add(cap);
-  const gun = new THREE.Group(); gun.position.set(0, 1.15, 0.45);
-  const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 1.0), new THREE.MeshStandardMaterial({color:0x222, metalness:.6, roughness:.4})); barrel.position.z = 0.45; barrel.castShadow = true; gun.add(barrel);
-  const buff = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.06, 8, 28), new THREE.MeshBasicMaterial({color:0xffd35c})); buff.rotation.x = Math.PI/2; buff.position.y = 0.1; buff.visible = false;
-  g.add(gun, buff); g.userData = {body, bodyM, gun, buff, head}; return g;
+const M = (c, r = .8, m = 0) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
+const capsule = (rad, len, mat, sx = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(rad, len, 4, 10), mat); m.scale.set(sx, 1, sz); m.castShadow = true; return m; };
+// Articulated humanoid from primitives. Returns pivots so poses can be animated.
+function makeHuman(o) {
+  const g = new THREE.Group(), upper = new THREE.Group(), lower = new THREE.Group();
+  const skin = M(o.skin, .6), shirt = M(o.shirt, .9), pants = M(o.pants, .95), shoe = M(0x16130f, .6);
+  upper.position.y = 1.0; lower.position.y = 1.0; g.add(upper, lower);
+  const torso = new THREE.Group(); upper.add(torso);
+  const chest = capsule(.27, .42, shirt, 1.15, .72); chest.position.y = .5; torso.add(chest);
+  const pelvis = capsule(.24, .12, pants, 1.1, .75); pelvis.position.y = .02; upper.add(pelvis);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.08, .09, .14, 8), skin); neck.position.y = 1.02; torso.add(neck);
+  const head = new THREE.Group(); head.position.y = 1.2; torso.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 14), skin); skull.scale.set(.92, 1.08, 1); skull.castShadow = true; head.add(skull);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.035, .07, 6), skin); nose.rotation.x = Math.PI/2; nose.position.set(0, -.01, .21); head.add(nose);
+  const arm = (side) => {
+    const sh = new THREE.Group(); sh.position.set(side*.37, .84, 0); torso.add(sh);
+    const ua = capsule(.075, .26, shirt); ua.position.y = -.2; sh.add(ua);
+    const el = new THREE.Group(); el.position.y = -.4; sh.add(el);
+    const fa = capsule(.065, .24, skin); fa.position.y = -.17; el.add(fa);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), skin); hand.position.y = -.36; hand.castShadow = true; el.add(hand);
+    return {sh, el};
+  };
+  const leg = (side) => {
+    const hp = new THREE.Group(); hp.position.set(side*.15, 0, 0); lower.add(hp);
+    const ul = capsule(.1, .32, pants); ul.position.y = -.26; hp.add(ul);
+    const kn = new THREE.Group(); kn.position.y = -.5; hp.add(kn);
+    const ll = capsule(.082, .32, pants); ll.position.y = -.25; kn.add(ll);
+    const ft = new THREE.Mesh(new THREE.BoxGeometry(.15, .1, .3), shoe); ft.position.set(0, -.5, .06); ft.castShadow = true; kn.add(ft);
+    return {hp, kn};
+  };
+  const L = arm(-1), R = arm(1), lL = leg(-1), lR = leg(1);
+  g.scale.setScalar(o.scale || .72);
+  g.userData = {upper, lower, torso, head, aL:L, aR:R, lL, lR, mats:{skin, shirt, pants}};
+  return {g, u:g.userData, torso, head, skin, shirt, pants};
 }
-const playerMesh = makePlayer(); scene.add(playerMesh);
+function makeGun(kind) {
+  const g = new THREE.Group(), dark = M(0x1b1b1d, .45, .7), wood = M(0x5a3a22, .7), steel = M(0x3a3d42, .35, .85);
+  const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  if (kind === 'pistol') { box(.05, .08, .26, steel, 0, .02, .12); box(.045, .13, .06, dark, 0, -.07, .03); g.userData.muzzle = .27; }
+  else if (kind === 'shotgun') { box(.05, .06, .9, steel, 0, .03, .35); box(.06, .05, .3, wood, 0, -.02, .2); box(.06, .1, .22, wood, 0, -.02, -.2); g.userData.muzzle = .82; }
+  else { box(.06, .1, .75, dark, 0, .03, .3); box(.045, .045, .3, steel, 0, .04, .8); box(.05, .16, .08, dark, 0, -.1, .22); box(.05, .1, .3, dark, 0, -.02, -.2); box(.03, .06, .1, dark, 0, .11, .3); g.userData.muzzle = 1.0; }
+  g.visible = false; return g;
+}
+const hum = makeHuman({skin:0xd9ac8a, shirt:0x3b4c63, pants:0x2b2f38, scale:.72});
+const playerMesh = hum.g; scene.add(playerMesh);
+// tactical vest + cap
+{ const vest = capsule(.285, .34, M(0x2f3a2a, .95), 1.22, .8); vest.position.y = .52; hum.torso.add(vest);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(.215, 14, 10, 0, Math.PI*2, 0, Math.PI*.55), M(0x1d2a40, .9)); cap.position.y = .03; cap.scale.set(.95, 1.05, 1.02); hum.head.add(cap);
+  const brim = new THREE.Mesh(new THREE.BoxGeometry(.3, .02, .16), M(0x1d2a40, .9)); brim.position.set(0, .05, .22); hum.head.add(brim); }
+const guns = {pistol:makeGun('pistol'), shotgun:makeGun('shotgun'), rifle:makeGun('rifle')};
+for (const k in guns) { guns[k].position.set(.04, .84, .46); hum.torso.add(guns[k]); }
+const buffRing = new THREE.Mesh(new THREE.TorusGeometry(.9, .05, 8, 28), new THREE.MeshBasicMaterial({color:0xffd35c})); buffRing.rotation.x = Math.PI/2; buffRing.position.y = .1; buffRing.visible = false; scene.add(buffRing);
+const flashLight = new THREE.PointLight(0xffb060, 0, 9, 1.6); scene.add(flashLight);
+const flashMesh = new THREE.Mesh(new THREE.ConeGeometry(.12, .55, 8), new THREE.MeshBasicMaterial({color:0xffd890, transparent:true, opacity:.95})); flashMesh.rotation.x = -Math.PI/2; flashMesh.visible = false; scene.add(flashMesh);
 
+const ZSKIN = {walker:[0x7d8f6a, 0x8a8f78, 0x6f7f62], runner:[0x9a9a78, 0xa49f80], tank:[0x7a6a60, 0x6e5c58]};
+const ZSHIRT = [0x5a3f3a, 0x3d4a54, 0x4a4a32, 0x6a5a48, 0x30343a], ZPANTS = [0x2b2f38, 0x3a3226, 0x23282c, 0x45403a];
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const bloodM = M(0x5a0d0d, .5);
 function makeZombie(z) {
-  const g = new THREE.Group(), s = z.r * K / 0.6; // scale relative to walker
-  const mat = new THREE.MeshStandardMaterial({color:zColor(z.color), roughness:.8});
-  const clothes = new THREE.MeshStandardMaterial({color:zColor(z.color).multiplyScalar(.45), roughness:1});
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.45), clothes); body.position.y = 1.0; body.castShadow = true;
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), mat); head.position.y = 1.75; head.castShadow = true;
-  const eyeM = new THREE.MeshBasicMaterial({color:0xff2a2a});
-  const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.05), eyeM), e2 = e1.clone(); e1.position.set(-0.12, 1.8, 0.26); e2.position.set(0.12, 1.8, 0.26);
-  const armG = new THREE.BoxGeometry(0.2, 0.2, 0.9);
-  const a1 = new THREE.Mesh(armG, mat), a2 = new THREE.Mesh(armG, mat); a1.position.set(-0.5, 1.35, 0.4); a2.position.set(0.5, 1.35, 0.4); a1.castShadow = a2.castShadow = true;
-  const legG = new THREE.BoxGeometry(0.28, 0.6, 0.3);
-  const l1 = new THREE.Mesh(legG, clothes), l2 = new THREE.Mesh(legG, clothes); l1.position.set(-0.2, 0.3, 0); l2.position.set(0.2, 0.3, 0);
-  g.add(body, head, e1, e2, a1, a2, l1, l2); g.scale.setScalar(s); g.userData = {mats:[mat, clothes], a1, a2, l1, l2, ph:Math.random()*6, base:[zColor(z.color), zColor(z.color).multiplyScalar(.45)]};
-  return g;
+  const h = makeHuman({skin:pick(ZSKIN[z.type]), shirt:pick(ZSHIRT), pants:pick(ZPANTS), scale:.72 * (z.r * K / 0.6) * (z.type === 'tank' ? .95 : 1) * rnd(.94, 1.06)});
+  if (z.type === 'runner') h.g.scale.x *= .9;
+  // blood stains + torn shirt + dark eye sockets
+  for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(rnd(.06, .13), 6, 6), bloodM); b.scale.z = .25; b.position.set(rnd(-.25, .25), rnd(.3, .8), .2); h.torso.add(b); }
+  const sock = M(0x120808, 1); for (const sx of [-.07, .07]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.04, 6, 6), sock); e.position.set(sx, .03, .17); h.head.add(e); }
+  if (z.type === 'tank') { const pad = capsule(.3, .2, M(0x3a3a3a, .5, .6), 1.4, .8); pad.position.y = .85; h.torso.add(pad); }
+  h.g.userData.ph = Math.random()*6; h.g.userData.lean = rnd(.15, .4); h.g.userData.zsk = z.type; h.g.userData.hitMats = [h.skin, h.shirt];
+  return h.g;
 }
 const spikeGeo = new THREE.ConeGeometry(0.12, 0.45, 6);
 const structMats = {};
@@ -430,11 +507,19 @@ const cashGeo = new THREE.BoxGeometry(0.8, 0.12, 0.5), cashMat = new THREE.MeshS
 const partGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
 const ghost = new THREE.Mesh(new THREE.BoxGeometry(G*K, 1.2, G*K), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.4})); ghost.visible = false; scene.add(ghost);
 
-function sync(list, map, make, upd) {
+function sync(list, map, make, upd, onGone) {
   const live = new Set(list);
   for (const o of list) { let m = map.get(o); if (!m) { m = make(o); map.set(o, m); scene.add(m); } upd(m, o); }
-  for (const [o, m] of map) if (!live.has(o)) { scene.remove(m); map.delete(o); }
+  for (const [o, m] of map) if (!live.has(o)) { map.delete(o); if (onGone) onGone(o, m); else scene.remove(m); }
 }
+// blood decals
+const decals = []; const decalGeo = new THREE.CircleGeometry(1, 14); let decalI = 0;
+function addDecal(x, y, size) {
+  let d = decals[decalI % 70];
+  if (!d) { d = new THREE.Mesh(decalGeo, new THREE.MeshBasicMaterial({color:0x4a0808, transparent:true, opacity:.7, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2})); d.rotation.x = -Math.PI/2; scene.add(d); decals[decalI % 70] = d; }
+  decalI++; d.position.set(x*K, 0.02, y*K); d.scale.set(size*rnd(.7, 1.3), size*rnd(.7, 1.3), 1); d.rotation.z = rnd(0, 6.28); d.userData.t = S.time; d.material.opacity = .7; d.visible = true;
+}
+const corpses = [];
 const mZ = new Map(), mS = new Map(), mB = new Map(), mC = new Map(), mP = new Map();
 const _v = new THREE.Vector3();
 function toScreen(x, y, h) { _v.set(x*K, h, y*K).project(camera); return [(_v.x*.5 + .5)*W, (-_v.y*.5 + .5)*H]; }
@@ -442,24 +527,53 @@ function toScreen(x, y, h) { _v.set(x*K, h, y*K).project(camera); return [(_v.x*
 function draw() {
   const p = S.p, t = S.time;
   // player
+  const pu = playerMesh.userData, vx = p.vx || 0, vy = p.vy || 0, spd = Math.hypot(vx, vy), ang = Math.atan2(mouse.y - p.y, mouse.x - p.x);
   playerMesh.position.set(p.x*K, 0, p.y*K);
-  const ang = Math.atan2(mouse.y - p.y, mouse.x - p.x);
-  playerMesh.rotation.y = Math.PI/2 - ang;
-  const pu = playerMesh.userData;
-  pu.buff.visible = p.buff > 0; pu.buff.rotation.z = t * 3;
-  pu.bodyM.emissive.setHex(p.hurt > 0.5 ? 0xaa2222 : 0x000000);
-  const moving = keys['w'] || keys['a'] || keys['s'] || keys['d'];
-  pu.body.position.y = 0.95 + (moving ? Math.abs(Math.sin(t*12))*0.06 : 0);
-  pu.gun.scale.setScalar(p.cur === 'rifle' ? 1.25 : p.cur === 'shotgun' ? 1.1 : .85);
+  pu.upper.rotation.y = Math.PI/2 - ang;
+  if (spd > 8) pu.lower.rotation.y = Math.PI/2 - Math.atan2(vy, vx) + (Math.cos(ang - Math.atan2(vy, vx)) < -.2 ? Math.PI : 0); else pu.lower.rotation.y += (pu.upper.rotation.y - pu.lower.rotation.y) * .2;
+  const ph = (S.pw = (S.pw || 0) + spd * K * 0.5 * (1/60)), sw = Math.sin(ph * 6) * Math.min(1, spd / 120);
+  pu.lL.hp.rotation.x = sw * .9; pu.lR.hp.rotation.x = -sw * .9;
+  pu.lL.kn.rotation.x = Math.max(0, -sw) * 1.0; pu.lR.kn.rotation.x = Math.max(0, sw) * 1.0;
+  pu.upper.position.y = 1.0 + Math.abs(sw) * .03;
+  // arms hold the weapon forward
+  const rl = p.reload > 0, rk = rl ? Math.sin(Math.min(1, 1 - p.reload / T.weapons[p.cur].reload) * Math.PI) : 0;
+  pu.aR.sh.rotation.set(-1.38 + rk*.5, -.05, 0); pu.aR.el.rotation.set(-.15 - rk*.5, 0, 0);
+  pu.aL.sh.rotation.set(-1.32 + rk*.9, .38 - rk*.3, 0); pu.aL.el.rotation.set(-.3 - rk*.3, 0, 0);
+  pu.torso.rotation.x = rl ? .12 * rk : 0;
+  for (const k in guns) guns[k].visible = (k === p.cur);
+  const gun = guns[p.cur]; gun.rotation.x = -(S.flash > 0 ? .08 : 0);
+  buffRing.visible = p.buff > 0; buffRing.position.x = p.x*K; buffRing.position.z = p.y*K; buffRing.rotation.z = t*3;
+  const hurtK = Math.max(0, p.hurt - .2) / .6;
+  for (const k in pu.mats) pu.mats[k].emissive.setRGB(hurtK*.6, 0, 0);
+  // muzzle flash
+  const mz = (gun.userData.muzzle || .6) * .72 + .55;
+  if (S.flash > 0) { const f = S.flash / .07; flashLight.intensity = 60 * f; flashMesh.visible = true; flashMesh.scale.setScalar(.7 + f*.8);
+    flashLight.position.set(p.x*K + Math.cos(ang)*mz, 1.35, p.y*K + Math.sin(ang)*mz);
+    flashMesh.position.set(p.x*K + Math.cos(ang)*(mz + .3), 1.35, p.y*K + Math.sin(ang)*(mz + .3)); flashMesh.rotation.set(-Math.PI/2, 0, 0); flashMesh.rotation.order = 'YXZ'; flashMesh.rotation.y = Math.PI/2 - ang; flashMesh.rotation.x = Math.PI/2 * -1 + Math.PI/2 * 0;
+    flashMesh.lookAt(p.x*K + Math.cos(ang)*(mz + 2), 1.35, p.y*K + Math.sin(ang)*(mz + 2)); flashMesh.rotateX(Math.PI/2);
+  } else { flashLight.intensity = 0; flashMesh.visible = false; }
   lamp.position.set(p.x*K, 3.2, p.y*K);
 
   sync(S.zs, mZ, makeZombie, (m, z) => {
     m.position.set(z.x*K, 0, z.y*K);
     m.rotation.y = Math.PI/2 - Math.atan2(p.y - z.y, p.x - z.x);
-    const u = m.userData, w = Math.sin(t*(z.speed/6) + u.ph);
-    u.l1.rotation.x = w*.7; u.l2.rotation.x = -w*.7; u.a1.rotation.x = -w*.15; u.a2.rotation.x = w*.15;
-    u.mats[0].emissive.setHex(z.hit > 0 ? 0xffffff : 0x000000); u.mats[1].emissive.setHex(z.hit > 0 ? 0x888888 : 0x000000);
+    const u = m.userData, w = Math.sin(t*(z.speed/9) + u.ph), run = z.type === 'runner';
+    u.lL.hp.rotation.x = w*.55; u.lR.hp.rotation.x = -w*.55; u.lL.kn.rotation.x = Math.max(0, -w)*.7; u.lR.kn.rotation.x = Math.max(0, w)*.7;
+    const reach = run ? -1.15 : -1.45 + Math.sin(t*2 + u.ph)*.08;
+    u.aL.sh.rotation.set(reach, .12, 0); u.aR.sh.rotation.set(reach + Math.sin(t*3 + u.ph)*.12, -.12, 0); u.aL.el.rotation.x = -.2; u.aR.el.rotation.x = -.35;
+    u.torso.rotation.x = u.lean * (run ? 1.6 : 1) + Math.sin(t*(z.speed/9)*2 + u.ph)*.04; u.torso.rotation.z = w*.06;
+    u.head.rotation.z = Math.sin(t*1.3 + u.ph)*.18; u.head.rotation.x = .2;
+    u.upper.position.y = 1.0 + Math.abs(w)*.04;
+    const hot = z.hit > 0; for (const mt of u.hitMats) mt.emissive.setHex(hot ? 0x772222 : 0x000000);
+    if (z.hit > .06 && !z._d) { z._d = true; addDecal(z.x + rnd(-10, 10), z.y + rnd(-10, 10), rnd(.15, .35)); } else if (z.hit <= 0) z._d = false;
+    z._m = m;
+  }, (z, m) => { // death: fall backwards, leave a corpse + blood pool
+    addDecal(z.x, z.y, .55 + z.r*K*.5); corpses.push({m, t:0, dir:Math.random() < .5 ? 1 : -1});
   });
+  for (const c of corpses) { c.t += 1/60; const k = Math.min(1, c.t / .5), e = 1 - (1-k)*(1-k);
+    c.m.userData.upper.rotation.x = 0; c.m.rotation.x = -e * 1.5; c.m.position.y = e * .22; if (c.t > 6) c.m.position.y -= (c.t - 6) * .35; }
+  for (let i = corpses.length - 1; i >= 0; i--) if (corpses[i].t > 9) { scene.remove(corpses[i].m); corpses.splice(i, 1); }
+  for (const d of decals) if (d && d.visible) { const age = S.time - d.userData.t; d.material.opacity = Math.max(0, .7 - Math.max(0, age - 20) * .05); if (d.material.opacity <= 0) d.visible = false; }
   sync(S.structs, mS, makeStruct, (m, s) => {
     m.position.set(s.x*K, 0, s.y*K);
     m.userData.mat.emissive.setHex(s.flash > 0 ? 0x884444 : 0x000000);
@@ -483,9 +597,10 @@ function draw() {
 
   // camera: slight follow + shake
   const sh = S.shake * 0.04;
-  camera.position.set(camBase.x + (p.x*K - W*K/2)*0.12 + rnd(-sh, sh), camBase.y + rnd(-sh, sh), camBase.z + (p.y*K - H*K/2)*0.08);
-  camera.lookAt(W*K/2 + (p.x*K - W*K/2)*0.12, 0, H*K/2 + 1 + (p.y*K - H*K/2)*0.08);
-  renderer.render(scene, camera);
+  camera.position.set(camBase.x + (p.x*K - W*K/2)*0.75 + rnd(-sh, sh), camBase.y + rnd(-sh, sh), camBase.z + (p.y*K - H*K/2)*0.75);
+  camera.lookAt(W*K/2 + (p.x*K - W*K/2)*0.75, 0, H*K/2 + 1 + (p.y*K - H*K/2)*0.75);
+  gradePass.uniforms.time.value = t % 100; gradePass.uniforms.hurt.value = Math.max(0, p.hurt - .35) * 1.4;
+  composer.render();
 
   // overlay
   ctx.clearRect(0, 0, W, H);
@@ -507,7 +622,7 @@ function drawHud() {
   bar(12, 32, 190, 16, p.hunger, 100, p.hunger < T.starveSlowAt ? '#e8801e' : '#c9a227', 'HUNGER ' + Math.ceil(p.hunger) + (p.hunger < T.starveSlowAt ? ' (SLOW!)' : ''));
   ctx.fillStyle = '#7dff7d'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('$' + S.cash, 12, 74);
   ctx.fillStyle = '#fff'; ctx.font = '14px sans-serif';
-  ctx.fillText(w.name + (p.cur === 'pistol' ? '  ∞' : '  ' + p.ammo[p.cur]), 12, 94);
+  ctx.fillText(w.name + '  ' + p.mag[p.cur] + ' / ' + (p.cur === 'pistol' ? '∞' : p.ammo[p.cur]) + (p.reload > 0 ? '   RELOADING…' : (p.mag[p.cur] <= 0 ? '   [R] reload' : '')), 12, 94);
   ctx.textAlign = 'right'; ctx.font = 'bold 18px sans-serif';
   ctx.fillText('Day ' + S.day, W - 14, 28);
   ctx.font = '14px sans-serif';
@@ -526,7 +641,8 @@ addEventListener('keydown', e => {
   if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
   if (!S) return;
   if (k === 'r' && S.mode === 'over') newGame();
-  if (k === '1' || k === '2' || k === '3') { const id = ['pistol','shotgun','rifle'][+k - 1]; if (S.p.owned[id]) S.p.cur = id; }
+  if (k === '1' || k === '2' || k === '3') { const id = ['pistol','shotgun','rifle'][+k - 1]; if (S.p.owned[id] && S.p.cur !== id) { S.p.cur = id; S.p.reload = 0; } }
+  if (k === 'r' && S.mode === 'play') startReload();
   if (k === 'escape' && S.mode === 'shop') { S.place = null; renderShop(); }
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
@@ -560,7 +676,7 @@ window.__game = () => S; // handy for tests
 Object.assign(window, {eat, buyWeapon, buyAmmo, selectBuild, nextDay, renderShop});
 S = null;
 newGame(); S.mode = 'menu';
-showMsg('<h1>LAST RATION 3D</h1><p>Fight zombies for cash. Grab the cash piles before they fade. Each night, buy food, weapons and defenses. Hunger drains every day — starve and you get slow and frail.</p><p><b>WASD</b> move · <b>Mouse</b> aim / hold to shoot · <b>1/2/3</b> switch weapon</p><button id="start">Start Surviving</button>');
+showMsg('<h1>LAST RATION 3D</h1><p>Fight zombies for cash. Grab the cash piles before they fade. Each night, buy food, weapons and defenses. Hunger drains every day — starve and you get slow and frail.</p><p><b>WASD</b> move · <b>Mouse</b> aim / hold to shoot · <b>1/2/3</b> switch weapon · <b>R</b> reload</p><button id="start">Start Surviving</button>');
 document.getElementById('start').onclick = () => { newGame(); };
 requestAnimationFrame(frame);
 </script>
