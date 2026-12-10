@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Last Ration 3D - Survival Shooter</title>
+<style>
+  html,body{margin:0;background:#111;color:#eee;font-family:system-ui,Segoe UI,Arial,sans-serif;height:100%;overflow:hidden}
+  #wrap{position:relative;width:960px;height:600px;margin:0 auto;top:50%;transform:translateY(-50%)}
+  #wrap canvas{display:block;width:960px;height:600px;cursor:crosshair}
+  #hud{position:absolute;left:0;top:0;pointer-events:none}
+  #shop{position:absolute;left:0;top:0;width:960px;height:600px;box-sizing:border-box;padding:100px 26px 18px;background:transparent;display:none;overflow:auto}
+  #shop h2{text-shadow:0 0 6px #000;margin:0 0 4px;font-size:26px;color:#ffd35c}
+  #shop .sub{text-shadow:0 0 4px #000;color:#cde;margin-bottom:10px;font-size:14px}
+  .cols{display:flex;gap:18px}
+  .col{flex:1;background:rgba(27,32,27,.88);border:1px solid #3a463a;border-radius:8px;padding:10px}
+  .col h3{margin:0 0 8px;font-size:15px;color:#9fd37c;text-transform:uppercase;letter-spacing:1px}
+  button.item{display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;background:#2d352d;color:#eee;border:1px solid #4a584a;border-radius:6px;cursor:pointer;font-size:13px}
+  button.item small{display:block;color:#aab;margin-top:2px}
+  button.item:hover:not(:disabled){background:#3b483b}
+  button.item.sel{outline:2px solid #ffd35c}
+  button.item:disabled{opacity:.45;cursor:not-allowed}
+  #go{margin-top:12px;padding:12px 26px;font-size:18px;background:#b8402f;color:#fff;border:0;border-radius:8px;cursor:pointer}
+  #go:hover{background:#d24d3a}
+  #msg{position:absolute;left:0;top:0;width:960px;height:600px;display:flex;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.72);text-align:center}
+  #msg h1{font-size:46px;margin:0 0 8px;color:#ff6a4d}
+  #msg p{max-width:560px;color:#cfd;line-height:1.5}
+  #msg button{margin-top:14px;padding:12px 30px;font-size:18px;background:#b8402f;color:#fff;border:0;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="shop"></div>
+  <div id="msg"></div>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+// ====== TUNING (all gameplay numbers live here) ======
+const T = {
+  playerSpeed: 170, playerHp: 100, dayLength: 45, hungerPerSec: 0.4, hungerPerDay: 15,
+  starveSlowAt: 30, starveMaxHpLoss: 20, minMaxHp: 30, nightHeal: 30, cashLife: 10,
+  buffTime: 40, buffSpeed: 1.25, buffDmg: 1.4,
+  weapons: {
+    pistol:  {name:'Pistol',  dmg:20, rate:0.35, pellets:1, spread:0.02, speed:700, ammo:Infinity, price:0},
+    shotgun: {name:'Shotgun', dmg:12, rate:0.85, pellets:7, spread:0.32, speed:620, ammo:12, price:120, ammoPrice:20},
+    rifle:   {name:'Assault Rifle', dmg:17, rate:0.1, pellets:1, spread:0.06, speed:800, ammo:60, price:300, ammoPrice:25}
+  },
+  food: {
+    beans:  {name:'Canned Beans', price:10, hunger:30, heal:0},
+    ration: {name:'Cooked Ration', price:25, hunger:60, heal:20},
+    energy: {name:'Energy Meal', price:50, hunger:100, heal:0, buff:true}
+  },
+  build: {
+    wood:     {name:'Wooden Barricade', price:15, hp:120, color:'#9a6b3a', info:'Blocks zombies, breaks fast'},
+    concrete: {name:'Concrete Wall + Spikes', price:60, hp:380, color:'#8a8f94', spikes:12, info:'Tough, hurts attackers'},
+    turret:   {name:'Auto Turret', price:140, hp:130, color:'#3b6ea8', info:'Shoots zombies within range'}
+  },
+  zombies: {
+    walker: {hp:40,  speed:55,  r:12, dps:14, cash:8,  color:'#6fa35a'},
+    runner: {hp:25,  speed:105, r:10, dps:10, cash:10, color:'#c9c24f'},
+    tank:   {hp:220, speed:38,  r:18, dps:32, cash:45, color:'#a14a4a'}
+  }
+};
+
+const W = 960, H = 600, G = 40;
+// ====== setup ======
+const wrap = document.getElementById('wrap');
+const K = 0.05; // world units per old pixel
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(W, H); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+const cv = renderer.domElement; wrap.insertBefore(cv, wrap.firstChild);
+const hud = document.createElement('canvas'); hud.id = 'hud'; hud.width = W; hud.height = H; wrap.insertBefore(hud, document.getElementById('shop'));
+const ctx = hud.getContext('2d');
+const shopEl = document.getElementById('shop'), msgEl = document.getElementById('msg');
+const keys = {}; const mouse = {x:W/2, y:H/2, down:false};
+let S; // game state
+
+function newGame() {
+  S = {
+    mode:'play', day:1, timer:T.dayLength, spawnCd:1, graceT:0, time:0,
+    kills:0, cash:30, place:null, shake:0,
+    p:{x:W/2, y:H/2, r:12, hp:T.playerHp, maxHp:T.playerHp, hunger:80, cd:0, buff:0, hurt:0,
+       owned:{pistol:true, shotgun:false, rifle:false}, ammo:{shotgun:0, rifle:0}, cur:'pistol'},
+    zs:[], bullets:[], piles:[], structs:[], parts:[], floaters:[]
+  };
+  hideMsg(); startDay(true);
+}
+
+// ====== audio (tiny synth beeps) ======
+let AC = null;
+function beep(f, d, type, v) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'square'; o.frequency.value = f;
+    g.gain.value = v || 0.04; g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d);
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d);
+  } catch (e) {}
+}
+
+// ====== helpers ======
+const rnd = (a, b) => a + Math.random() * (b - a);
+function circleRect(cx, cy, r, s) {
+  const nx = Math.max(s.x - s.w/2, Math.min(cx, s.x + s.w/2));
+  const ny = Math.max(s.y - s.h/2, Math.min(cy, s.y + s.h/2));
+  const dx = cx - nx, dy = cy - ny; return dx*dx + dy*dy < r*r;
+}
+function hitStruct(x, y, r) { for (const s of S.structs) if (circleRect(x, y, r, s)) return s; return null; }
+function floater(x, y, text, color) { S.floaters.push({x, y, text, color, t:1}); }
+function burst(x, y, color, n) { for (let i=0;i<n;i++) S.parts.push({x, y, vx:rnd(-90,90), vy:rnd(-90,90), t:rnd(.2,.5), color}); }
+
+// ====== day cycle ======
+function startDay(first) {
+  const p = S.p;
+  if (!first) {
+    if (p.hunger <= 0) { p.maxHp = Math.max(T.minMaxHp, p.maxHp - T.starveMaxHpLoss); p.hp = Math.min(p.hp, p.maxHp); floater(p.x, p.y-30, 'STARVING: max HP down', '#f55'); }
+    p.hunger = Math.max(0, p.hunger - T.hungerPerDay);
+  }
+  S.mode = 'play'; S.timer = T.dayLength; S.spawnCd = 1; S.graceT = 0; S.place = null;
+  shopEl.style.display = 'none'; S.day = first ? 1 : S.day;
+}
+function endDayToShop() {
+  S.mode = 'shop'; S.zs.length = 0; S.piles.length = 0; S.bullets.length = 0;
+  S.p.hp = Math.min(S.p.maxHp, S.p.hp + T.nightHeal);
+  renderShop(); shopEl.style.display = 'block';
+}
+function nextDay() { S.day++; startDay(false); }
+
+function spawnZombie() {
+  const d = S.day; let type = 'walker';
+  const r = Math.random();
+  if (d >= 5 && r < 0.10) type = 'tank'; else if (d >= 3 && r < 0.35) type = 'runner';
+  const def = T.zombies[type], side = Math.floor(Math.random() * 4), m = 30;
+  let x, y;
+  if (side === 0) { x = rnd(0, W); y = -m; } else if (side === 1) { x = W + m; y = rnd(0, H); }
+  else if (side === 2) { x = rnd(0, W); y = H + m; } else { x = -m; y = rnd(0, H); }
+  const hp = def.hp * (1 + 0.12 * (d - 1));
+  S.zs.push({x, y, type, hp, maxHp:hp, r:def.r, speed:def.speed * (1 + 0.02 * (d - 1)), dps:def.dps, cash:def.cash, color:def.color, hit:0});
+}
+
+// ====== shooting ======
+function fire(x, y, ang, dmg, spread, speed, pellets, friendly) {
+  for (let i = 0; i < pellets; i++) {
+    const a = ang + rnd(-spread, spread);
+    S.bullets.push({x, y, vx:Math.cos(a)*speed, vy:Math.sin(a)*speed, dmg, life:0.9});
+  }
+}
+function playerShoot() {
+  const p = S.p, w = T.weapons[p.cur];
+  if (p.cd > 0) return;
+  if (p.cur !== 'pistol' && p.ammo[p.cur] <= 0) { p.cur = 'pistol'; return; }
+  const ang = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+  fire(p.x + Math.cos(ang)*14, p.y + Math.sin(ang)*14, ang, w.dmg * (p.buff > 0 ? T.buffDmg : 1), w.spread, w.speed, w.pellets);
+  p.cd = w.rate; if (p.cur !== 'pistol') p.ammo[p.cur]--;
+  S.shake = Math.min(6, S.shake + (p.cur === 'shotgun' ? 4 : 1.2));
+  beep(p.cur === 'shotgun' ? 110 : p.cur === 'rifle' ? 260 : 190, 0.07, 'square', 0.035);
+}
+
+// ====== update ======
+function update(dt) {
+  S.time += dt;
+  if (S.mode === 'shop') return;
+  if (S.mode !== 'play') return;
+  const p = S.p;
+
+  // movement
+  let mx = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['a'] || keys['arrowleft'] ? 1 : 0);
+  let my = (keys['s'] || keys['arrowdown'] ? 1 : 0) - (keys['w'] || keys['arrowup'] ? 1 : 0);
+  const len = Math.hypot(mx, my) || 1;
+  let sp = T.playerSpeed;
+  if (p.hunger < T.starveSlowAt) sp *= 0.75;
+  if (p.hunger <= 0) sp *= 0.8;
+  if (p.buff > 0) sp *= T.buffSpeed;
+  const nx = p.x + mx/len*sp*dt, ny = p.y + my/len*sp*dt;
+  if (!hitStruct(nx, p.y, p.r)) p.x = Math.max(p.r, Math.min(W - p.r, nx));
+  if (!hitStruct(p.x, ny, p.r)) p.y = Math.max(p.r, Math.min(H - p.r, ny));
+
+  p.cd -= dt; p.hurt -= dt; if (p.buff > 0) p.buff -= dt;
+  p.hunger = Math.max(0, p.hunger - T.hungerPerSec * dt);
+  if (mouse.down) playerShoot();
+
+  // timer + spawning
+  if (S.timer > 0) {
+    S.timer -= dt; S.spawnCd -= dt;
+    if (S.spawnCd <= 0) { spawnZombie(); S.spawnCd = Math.max(0.3, 1.6 - 0.1 * (S.day - 1)) * rnd(0.7, 1.3); }
+  } else if (S.zs.length === 0) {
+    S.graceT += dt;
+    if (S.piles.length === 0 || S.graceT > T.cashLife) endDayToShop();
+  }
+
+  // zombies
+  for (const z of S.zs) {
+    z.hit -= dt;
+    const dx = p.x - z.x, dy = p.y - z.y, d = Math.hypot(dx, dy) || 1;
+    const vx = dx/d*z.speed*dt, vy = dy/d*z.speed*dt;
+    let blocked = null;
+    let s = hitStruct(z.x + vx, z.y, z.r); if (!s) z.x += vx; else blocked = s;
+    s = hitStruct(z.x, z.y + vy, z.r); if (!s) z.y += vy; else blocked = s;
+    if (blocked) {
+      blocked.hp -= z.dps * dt; blocked.flash = 0.1;
+      if (blocked.spikes) { z.hp -= blocked.spikes * dt; z.hit = 0.1; }
+    }
+    if (d < z.r + p.r + 2) {
+      if (p.hurt <= 0) { p.hp -= z.dps * 0.8; p.hurt = 0.8; S.shake = 6; beep(80, 0.12, 'sawtooth', 0.05); }
+    }
+  }
+  // zombie separation (cheap)
+  for (let i = 0; i < S.zs.length; i++) for (let j = i+1; j < S.zs.length; j++) {
+    const a = S.zs[i], b = S.zs[j], dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx, dy), m = a.r + b.r;
+    if (d > 0 && d < m) { const k = (m-d)/2/d; a.x -= dx*k; a.y -= dy*k; b.x += dx*k; b.y += dy*k; }
+  }
+
+  // structures: turrets + cleanup
+  for (const s of S.structs) {
+    s.flash = (s.flash || 0) - dt;
+    if (s.type === 'turret') {
+      s.cd = (s.cd || 0) - dt;
+      let best = null, bd = 240;
+      for (const z of S.zs) { const d = Math.hypot(z.x - s.x, z.y - s.y); if (d < bd) { bd = d; best = z; } }
+      if (best) { s.ang = Math.atan2(best.y - s.y, best.x - s.x); if (s.cd <= 0) { fire(s.x, s.y, s.ang, 14, 0.04, 650, 1); s.cd = 0.5; beep(300, 0.04, 'square', 0.02); } }
+    }
+  }
+  S.structs = S.structs.filter(s => { if (s.hp > 0) return true; burst(s.x, s.y, s.color, 10); return false; });
+
+  // bullets
+  for (const b of S.bullets) {
+    b.x += b.vx*dt; b.y += b.vy*dt; b.life -= dt;
+    for (const z of S.zs) {
+      if (z.hp > 0 && Math.hypot(z.x - b.x, z.y - b.y) < z.r + 3) { z.hp -= b.dmg; z.hit = 0.08; b.life = 0; burst(b.x, b.y, '#b33', 2); break; }
+    }
+  }
+  S.bullets = S.bullets.filter(b => b.life > 0 && b.x > -20 && b.x < W+20 && b.y > -20 && b.y < H+20);
+
+  // deaths -> cash piles
+  S.zs = S.zs.filter(z => {
+    if (z.hp > 0) return true;
+    S.kills++; burst(z.x, z.y, z.color, 8);
+    S.piles.push({x:z.x, y:z.y, v:Math.round(z.cash * (1 + 0.05*(S.day-1))), t:T.cashLife});
+    beep(140, 0.08, 'triangle', 0.04); return false;
+  });
+
+  // piles
+  for (const c of S.piles) {
+    c.t -= dt;
+    if (Math.hypot(c.x - p.x, c.y - p.y) < 22) { S.cash += c.v; c.t = 0; floater(c.x, c.y, '+$' + c.v, '#7dff7d'); beep(660, 0.06, 'sine', 0.05); }
+  }
+  S.piles = S.piles.filter(c => c.t > 0);
+
+  for (const q of S.parts) { q.x += q.vx*dt; q.y += q.vy*dt; q.t -= dt; }
+  S.parts = S.parts.filter(q => q.t > 0);
+  for (const f of S.floaters) { f.y -= 25*dt; f.t -= dt; }
+  S.floaters = S.floaters.filter(f => f.t > 0);
+  S.shake = Math.max(0, S.shake - 20*dt);
+
+  if (p.hp <= 0) gameOver();
+}
+
+function gameOver() {
+  S.mode = 'over'; shopEl.style.display = 'none';
+  showMsg('<h1>You Died</h1><p>Survived to <b>Day ' + S.day + '</b> with <b>' + S.kills + '</b> kills.</p><button id="again">Try Again (R)</button>');
+  document.getElementById('again').onclick = newGame;
+}
+
+// ====== shop ======
+function eat(id) {
+  const f = T.food[id], p = S.p;
+  if (S.cash < f.price) return;
+  S.cash -= f.price; p.hunger = Math.min(100, p.hunger + f.hunger);
+  p.hp = Math.min(p.maxHp, p.hp + f.heal); if (f.buff) p.buff = T.buffTime;
+  beep(440, 0.1, 'sine', 0.05); renderShop();
+}
+function buyWeapon(id) {
+  const w = T.weapons[id], p = S.p;
+  if (!p.owned[id] && S.cash >= w.price) { S.cash -= w.price; p.owned[id] = true; p.ammo[id] = w.ammo; p.cur = id; beep(520, 0.1, 'sine', 0.05); }
+  renderShop();
+}
+function buyAmmo(id) {
+  const w = T.weapons[id], p = S.p;
+  if (p.owned[id] && S.cash >= w.ammoPrice) { S.cash -= w.ammoPrice; p.ammo[id] += w.ammo; beep(480, 0.08, 'sine', 0.05); }
+  renderShop();
+}
+function selectBuild(id) { S.place = S.place === id ? null : id; renderShop(); }
+
+function renderShop() {
+  const p = S.p; let h = '';
+  h += '<h2>Night ' + S.day + ' — Fortify &amp; Eat</h2>';
+  h += '<div class="sub">Cash: <b style="color:#7dff7d">$' + S.cash + '</b> &nbsp;|&nbsp; Hunger: <b>' + Math.round(p.hunger) + '</b>/100 (day drains ~' + Math.round(T.hungerPerDay + T.hungerPerSec*T.dayLength) + ') &nbsp;|&nbsp; HP: <b>' + Math.round(p.hp) + '/' + p.maxHp + '</b>' +
+       '<br>Pick a structure then <b>click the map</b> to place it (right-click removes, 50% refund). Zombies come from all sides.</div>';
+  h += '<div class="cols"><div class="col"><h3>Food</h3>';
+  for (const id in T.food) { const f = T.food[id];
+    const extra = (f.heal ? ' +' + f.heal + ' HP' : '') + (f.buff ? ' + ' + T.buffTime + 's speed/damage buff' : '');
+    h += '<button class="item" ' + (S.cash < f.price ? 'disabled' : '') + ' onclick="eat(\'' + id + '\')">' + f.name + ' — $' + f.price + '<small>+' + f.hunger + ' hunger' + extra + '</small></button>'; }
+  h += '</div><div class="col"><h3>Weapons</h3>';
+  for (const id in T.weapons) { if (id === 'pistol') continue; const w = T.weapons[id];
+    if (!p.owned[id]) h += '<button class="item" ' + (S.cash < w.price ? 'disabled' : '') + ' onclick="buyWeapon(\'' + id + '\')">' + w.name + ' — $' + w.price + '<small>Includes ' + w.ammo + ' ammo</small></button>';
+    else h += '<button class="item" ' + (S.cash < w.ammoPrice ? 'disabled' : '') + ' onclick="buyAmmo(\'' + id + '\')">' + w.name + ' ammo +' + w.ammo + ' — $' + w.ammoPrice + '<small>You have ' + p.ammo[id] + '</small></button>'; }
+  h += '<div class="sub" style="margin-top:8px">Keys 1/2/3 switch weapons. Pistol has infinite ammo.</div>';
+  h += '</div><div class="col"><h3>Shelter</h3>';
+  for (const id in T.build) { const b = T.build[id];
+    h += '<button class="item ' + (S.place === id ? 'sel' : '') + '" ' + (S.cash < b.price ? 'disabled' : '') + ' onclick="selectBuild(\'' + id + '\')">' + b.name + ' — $' + b.price + '<small>' + b.info + ' (HP ' + b.hp + ')</small></button>'; }
+  h += '</div></div><button id="go" onclick="nextDay()">Start Day ' + (S.day + 1) + ' ▶</button>';
+  shopEl.innerHTML = h;
+  // let clicks on empty shop background fall through to the map for placing
+  shopEl.style.pointerEvents = 'none';
+  shopEl.querySelectorAll('button').forEach(b => b.style.pointerEvents = 'auto');
+  shopEl.querySelectorAll('.col').forEach(c => c.style.pointerEvents = 'auto');
+}
+
+function placeAt(x, y) {
+  const id = S.place; if (!id) return;
+  const b = T.build[id];
+  if (S.cash < b.price) return;
+  const gx = Math.floor(x / G) * G + G/2, gy = Math.floor(y / G) * G + G/2;
+  const s = {type:id, x:gx, y:gy, w:G, h:G, hp:b.hp, max:b.hp, color:b.color, spikes:b.spikes};
+  for (const o of S.structs) if (o.x === gx && o.y === gy) return;
+  if (circleRect(S.p.x, S.p.y, S.p.r + 2, s)) return;
+  S.cash -= b.price; S.structs.push(s); beep(300, 0.06, 'square', 0.04);
+  renderShop();
+}
+function removeAt(x, y) {
+  const i = S.structs.findIndex(s => Math.abs(s.x - x) <= G/2 && Math.abs(s.y - y) <= G/2);
+  if (i < 0) return;
+  const s = S.structs[i]; S.cash += Math.floor(T.build[s.type].price / 2); S.structs.splice(i, 1); renderShop();
+}
+
+// ====== 3D render ======
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 300);
+const camBase = new THREE.Vector3(W*K/2, 40, H*K/2 + 24);
+camera.position.copy(camBase); camera.lookAt(W*K/2, 0, H*K/2 + 1);
+scene.background = new THREE.Color(0x0c1018); scene.fog = new THREE.Fog(0x0c1018, 45, 95);
+const hemi = new THREE.HemisphereLight(0xa8bce8, 0x30342a, 1.3); scene.add(hemi);
+const moon = new THREE.DirectionalLight(0xc4d0ff, 2.0);
+moon.position.set(W*K/2 - 18, 40, H*K/2 - 10); moon.target.position.set(W*K/2, 0, H*K/2);
+moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
+Object.assign(moon.shadow.camera, {left:-34, right:34, top:26, bottom:-26, near:1, far:120}); moon.shadow.bias = -0.0005;
+scene.add(moon, moon.target);
+const lamp = new THREE.PointLight(0xffc880, 70, 24, 1.4); lamp.position.set(0, 3, 0); lamp.castShadow = false; scene.add(lamp);
+
+// ground
+const gtex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#55603f'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1800; i++) { g.fillStyle = 'rgba(' + (30+Math.random()*50|0) + ',' + (40+Math.random()*50|0) + ',25,' + Math.random()*.35 + ')'; g.fillRect(Math.random()*256, Math.random()*256, 2+Math.random()*3, 2+Math.random()*3); }
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.strokeRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(W*K/2, H*K/2); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(W*K + 60, H*K + 60), new THREE.MeshStandardMaterial({map:gtex, roughness:1}));
+ground.rotation.x = -Math.PI/2; ground.position.set(W*K/2, 0, H*K/2); ground.receiveShadow = true; scene.add(ground);
+// arena fence + dead trees + rocks (decor)
+const decor = new THREE.Group(); scene.add(decor);
+{
+  const postG = new THREE.BoxGeometry(0.3, 1.6, 0.3), postM = new THREE.MeshStandardMaterial({color:0x4a3a2a, roughness:1});
+  const railM = new THREE.MeshStandardMaterial({color:0x5a4a38, roughness:1});
+  const add = (x, z) => { const m = new THREE.Mesh(postG, postM); m.position.set(x, 0.8, z); m.castShadow = true; decor.add(m); };
+  for (let x = 0; x <= W*K; x += 4) { add(x, -0.6); add(x, H*K + 0.6); }
+  for (let z = 0; z <= H*K; z += 4) { add(-0.6, z); add(W*K + 0.6, z); }
+  const rail = (x, z, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.15, d), railM); m.position.set(x, 1.1, z); decor.add(m); };
+  rail(W*K/2, -0.6, W*K, 0.12); rail(W*K/2, H*K + 0.6, W*K, 0.12); rail(-0.6, H*K/2, 0.12, H*K); rail(W*K + 0.6, H*K/2, 0.12, H*K);
+  const trunkM = new THREE.MeshStandardMaterial({color:0x2a2018, roughness:1}), rockM = new THREE.MeshStandardMaterial({color:0x555a60, roughness:.9, flatShading:true});
+  let seed = 7; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) {
+    const side = i % 4, off = 3 + rr() * 9;
+    const x = side === 0 ? rr()*W*K : side === 1 ? W*K + off : side === 2 ? rr()*W*K : -off;
+    const z = side === 0 ? -off : side === 1 ? rr()*H*K : side === 2 ? H*K + off : rr()*H*K;
+    if (i % 3) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.3, 4 + rr()*3, 6), trunkM); t.position.set(x, 2.5, z); t.rotation.z = (rr()-.5)*.2; t.castShadow = true; decor.add(t);
+      for (let j = 0; j < 3; j++) { const br = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 2, 5), trunkM); br.position.set(x + (rr()-.5)*.8, 3.5 + j*.6, z + (rr()-.5)*.8); br.rotation.set(rr()*1.2-.6, 0, rr()*1.6-.8); decor.add(br); } }
+    else { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6 + rr()*1.0, 0), rockM); r.position.set(x, 0.3, z); r.castShadow = true; decor.add(r); }
+  }
+}
+
+// mesh factories
+const zColor = (c) => new THREE.Color(c);
+function makePlayer() {
+  const g = new THREE.Group();
+  const bodyM = new THREE.MeshStandardMaterial({color:0x3a8fe0, roughness:.6});
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.7, 4, 10), bodyM); body.position.y = 0.95; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), new THREE.MeshStandardMaterial({color:0xe8c39e, roughness:.7})); head.position.y = 1.75; head.castShadow = true; g.add(head);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 14), new THREE.MeshStandardMaterial({color:0x234a7a})); cap.position.y = 1.98; g.add(cap);
+  const gun = new THREE.Group(); gun.position.set(0, 1.15, 0.45);
+  const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 1.0), new THREE.MeshStandardMaterial({color:0x222, metalness:.6, roughness:.4})); barrel.position.z = 0.45; barrel.castShadow = true; gun.add(barrel);
+  const buff = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.06, 8, 28), new THREE.MeshBasicMaterial({color:0xffd35c})); buff.rotation.x = Math.PI/2; buff.position.y = 0.1; buff.visible = false;
+  g.add(gun, buff); g.userData = {body, bodyM, gun, buff, head}; return g;
+}
+const playerMesh = makePlayer(); scene.add(playerMesh);
+
+function makeZombie(z) {
+  const g = new THREE.Group(), s = z.r * K / 0.6; // scale relative to walker
+  const mat = new THREE.MeshStandardMaterial({color:zColor(z.color), roughness:.8});
+  const clothes = new THREE.MeshStandardMaterial({color:zColor(z.color).multiplyScalar(.45), roughness:1});
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.45), clothes); body.position.y = 1.0; body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), mat); head.position.y = 1.75; head.castShadow = true;
+  const eyeM = new THREE.MeshBasicMaterial({color:0xff2a2a});
+  const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.05), eyeM), e2 = e1.clone(); e1.position.set(-0.12, 1.8, 0.26); e2.position.set(0.12, 1.8, 0.26);
+  const armG = new THREE.BoxGeometry(0.2, 0.2, 0.9);
+  const a1 = new THREE.Mesh(armG, mat), a2 = new THREE.Mesh(armG, mat); a1.position.set(-0.5, 1.35, 0.4); a2.position.set(0.5, 1.35, 0.4); a1.castShadow = a2.castShadow = true;
+  const legG = new THREE.BoxGeometry(0.28, 0.6, 0.3);
+  const l1 = new THREE.Mesh(legG, clothes), l2 = new THREE.Mesh(legG, clothes); l1.position.set(-0.2, 0.3, 0); l2.position.set(0.2, 0.3, 0);
+  g.add(body, head, e1, e2, a1, a2, l1, l2); g.scale.setScalar(s); g.userData = {mats:[mat, clothes], a1, a2, l1, l2, ph:Math.random()*6, base:[zColor(z.color), zColor(z.color).multiplyScalar(.45)]};
+  return g;
+}
+const spikeGeo = new THREE.ConeGeometry(0.12, 0.45, 6);
+const structMats = {};
+function makeStruct(s) {
+  const g = new THREE.Group(), sz = G * K;
+  const mat = new THREE.MeshStandardMaterial({color:s.color, roughness:s.type === 'concrete' ? .95 : .8, emissive:0x000000});
+  g.userData.mat = mat;
+  if (s.type === 'wood') {
+    for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(sz*.96, 0.3, 0.3), mat); p.position.set(0, 0.35 + i*0.42, (i%2 ? .15 : -.15)); p.castShadow = p.receiveShadow = true; g.add(p); }
+    for (const x of [-.8, .8]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2, 0.25), mat); p.position.set(x, 1, 0); p.castShadow = true; g.add(p); }
+  } else if (s.type === 'concrete') {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(sz*.96, 1.9, sz*.96), mat); b.position.y = .95; b.castShadow = b.receiveShadow = true; g.add(b);
+    const spM = new THREE.MeshStandardMaterial({color:0xcc3333, metalness:.5, roughness:.4});
+    for (let i = 0; i < 8; i++) { const sp = new THREE.Mesh(spikeGeo, spM); const a = i/8*Math.PI*2; sp.position.set(Math.cos(a)*1.05, 1.0, Math.sin(a)*1.05); sp.rotation.set(Math.sin(a)*1.4, 0, -Math.cos(a)*1.4); g.add(sp); }
+    for (const sx of [-1, 1]) for (const sz2 of [-1, 1]) { const sp = new THREE.Mesh(spikeGeo, spM); sp.position.set(sx*.6, 2.1, sz2*.6); g.add(sp); }
+  } else {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.0, 0.7, 12), mat); base.position.y = 0.35; base.castShadow = true; g.add(base);
+    const head = new THREE.Group(); head.position.y = 1.1;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), new THREE.MeshStandardMaterial({color:0x4a82c4, metalness:.4, roughness:.4})); dome.castShadow = true;
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.1, 8), new THREE.MeshStandardMaterial({color:0x223, metalness:.7})); bar.rotation.x = Math.PI/2; bar.position.z = 0.7;
+    head.add(dome, bar); g.add(head); g.userData.head = head;
+  }
+  return g;
+}
+const bulletGeo = new THREE.SphereGeometry(0.12, 8, 6), bulletMat = new THREE.MeshBasicMaterial({color:0xffe9a0});
+const cashGeo = new THREE.BoxGeometry(0.8, 0.12, 0.5), cashMat = new THREE.MeshStandardMaterial({color:0x3fbf4f, emissive:0x1a7a24, roughness:.5});
+const partGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+const ghost = new THREE.Mesh(new THREE.BoxGeometry(G*K, 1.2, G*K), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.4})); ghost.visible = false; scene.add(ghost);
+
+function sync(list, map, make, upd) {
+  const live = new Set(list);
+  for (const o of list) { let m = map.get(o); if (!m) { m = make(o); map.set(o, m); scene.add(m); } upd(m, o); }
+  for (const [o, m] of map) if (!live.has(o)) { scene.remove(m); map.delete(o); }
+}
+const mZ = new Map(), mS = new Map(), mB = new Map(), mC = new Map(), mP = new Map();
+const _v = new THREE.Vector3();
+function toScreen(x, y, h) { _v.set(x*K, h, y*K).project(camera); return [(_v.x*.5 + .5)*W, (-_v.y*.5 + .5)*H]; }
+
+function draw() {
+  const p = S.p, t = S.time;
+  // player
+  playerMesh.position.set(p.x*K, 0, p.y*K);
+  const ang = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+  playerMesh.rotation.y = Math.PI/2 - ang;
+  const pu = playerMesh.userData;
+  pu.buff.visible = p.buff > 0; pu.buff.rotation.z = t * 3;
+  pu.bodyM.emissive.setHex(p.hurt > 0.5 ? 0xaa2222 : 0x000000);
+  const moving = keys['w'] || keys['a'] || keys['s'] || keys['d'];
+  pu.body.position.y = 0.95 + (moving ? Math.abs(Math.sin(t*12))*0.06 : 0);
+  pu.gun.scale.setScalar(p.cur === 'rifle' ? 1.25 : p.cur === 'shotgun' ? 1.1 : .85);
+  lamp.position.set(p.x*K, 3.2, p.y*K);
+
+  sync(S.zs, mZ, makeZombie, (m, z) => {
+    m.position.set(z.x*K, 0, z.y*K);
+    m.rotation.y = Math.PI/2 - Math.atan2(p.y - z.y, p.x - z.x);
+    const u = m.userData, w = Math.sin(t*(z.speed/6) + u.ph);
+    u.l1.rotation.x = w*.7; u.l2.rotation.x = -w*.7; u.a1.rotation.x = -w*.15; u.a2.rotation.x = w*.15;
+    u.mats[0].emissive.setHex(z.hit > 0 ? 0xffffff : 0x000000); u.mats[1].emissive.setHex(z.hit > 0 ? 0x888888 : 0x000000);
+  });
+  sync(S.structs, mS, makeStruct, (m, s) => {
+    m.position.set(s.x*K, 0, s.y*K);
+    m.userData.mat.emissive.setHex(s.flash > 0 ? 0x884444 : 0x000000);
+    if (s.type === 'turret' && m.userData.head) m.userData.head.rotation.y = Math.PI/2 - (s.ang || 0);
+    const k = s.hp / s.max; m.scale.y = s.type === 'turret' ? 1 : 0.55 + 0.45*k;
+  });
+  sync(S.bullets, mB, () => new THREE.Mesh(bulletGeo, bulletMat), (m, b) => m.position.set(b.x*K, 1.2, b.y*K));
+  sync(S.piles, mC, () => new THREE.Mesh(cashGeo, cashMat), (m, c) => {
+    m.position.set(c.x*K, 0.35 + Math.sin(t*4 + c.x)*0.1, c.y*K); m.rotation.y = t*2; m.visible = !(c.t < 3 && Math.floor(t*8) % 2);
+  });
+  sync(S.parts, mP, (q) => new THREE.Mesh(partGeo, new THREE.MeshBasicMaterial({color:q.color})), (m, q) => { m.position.set(q.x*K, 0.5 + q.t, q.y*K); m.scale.setScalar(Math.max(.1, q.t*2)); });
+
+  // placement ghost
+  ghost.visible = S.mode === 'shop' && !!S.place;
+  if (ghost.visible) { ghost.position.set((Math.floor(mouse.x/G)*G + G/2)*K, 0.6, (Math.floor(mouse.y/G)*G + G/2)*K); ghost.material.color.set(T.build[S.place].color); }
+
+  // night vs day mood
+  const night = S.mode === 'shop';
+  scene.background.setHex(night ? 0x101626 : 0x1a2236); scene.fog.color.copy(scene.background);
+  moon.intensity = night ? 2.2 : 1.8; hemi.intensity = night ? 1.5 : 1.2;
+
+  // camera: slight follow + shake
+  const sh = S.shake * 0.04;
+  camera.position.set(camBase.x + (p.x*K - W*K/2)*0.12 + rnd(-sh, sh), camBase.y + rnd(-sh, sh), camBase.z + (p.y*K - H*K/2)*0.08);
+  camera.lookAt(W*K/2 + (p.x*K - W*K/2)*0.12, 0, H*K/2 + 1 + (p.y*K - H*K/2)*0.08);
+  renderer.render(scene, camera);
+
+  // overlay
+  ctx.clearRect(0, 0, W, H);
+  for (const z of S.zs) if (z.hp < z.maxHp) { const [sx, sy] = toScreen(z.x, z.y, 2.5*z.r/12); ctx.fillStyle = '#000'; ctx.fillRect(sx - 15, sy, 30, 4); ctx.fillStyle = '#e44'; ctx.fillRect(sx - 15, sy, 30*Math.max(0, z.hp/z.maxHp), 4); }
+  for (const s of S.structs) if (s.hp < s.max) { const [sx, sy] = toScreen(s.x, s.y, 2.4); ctx.fillStyle = '#000'; ctx.fillRect(sx - 16, sy, 32, 4); ctx.fillStyle = '#e8a33a'; ctx.fillRect(sx - 16, sy, 32*s.hp/s.max, 4); }
+  for (const c of S.piles) if (c.t < 3 && !(Math.floor(t*8) % 2)) { const [sx, sy] = toScreen(c.x, c.y, 1.2); ctx.fillStyle = '#7dff7d'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('$' + c.v, sx, sy); }
+  for (const f of S.floaters) { const [sx, sy] = toScreen(f.x, f.y, 2.2 + (1 - f.t)*1.5); ctx.globalAlpha = Math.min(1, f.t*2); ctx.fillStyle = f.color; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.text, sx, sy); } ctx.globalAlpha = 1;
+  drawHud();
+}
+function bar(x, y, w, h, v, max, color, label) {
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = color; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, v / max)), h);
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(label, x + 5, y + h - 4);
+}
+function drawHud() {
+  const p = S.p, w = T.weapons[p.cur];
+  bar(12, 12, 190, 16, p.hp, p.maxHp, '#d33', 'HP ' + Math.ceil(p.hp) + '/' + p.maxHp);
+  bar(12, 32, 190, 16, p.hunger, 100, p.hunger < T.starveSlowAt ? '#e8801e' : '#c9a227', 'HUNGER ' + Math.ceil(p.hunger) + (p.hunger < T.starveSlowAt ? ' (SLOW!)' : ''));
+  ctx.fillStyle = '#7dff7d'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('$' + S.cash, 12, 74);
+  ctx.fillStyle = '#fff'; ctx.font = '14px sans-serif';
+  ctx.fillText(w.name + (p.cur === 'pistol' ? '  ∞' : '  ' + p.ammo[p.cur]), 12, 94);
+  ctx.textAlign = 'right'; ctx.font = 'bold 18px sans-serif';
+  ctx.fillText('Day ' + S.day, W - 14, 28);
+  ctx.font = '14px sans-serif';
+  const msg = S.mode === 'shop' ? 'NIGHT' : S.timer > 0 ? 'Survive: ' + Math.ceil(S.timer) + 's' : 'Clear the rest! (' + S.zs.length + ')';
+  ctx.fillText(msg, W - 14, 48); ctx.fillText('Kills ' + S.kills, W - 14, 66);
+  if (p.buff > 0) { ctx.fillStyle = '#ffd35c'; ctx.fillText('BUFF ' + Math.ceil(p.buff) + 's', W - 14, 84); }
+}
+
+// ====== messages ======
+function showMsg(html) { msgEl.innerHTML = html; msgEl.style.display = 'flex'; }
+function hideMsg() { msgEl.style.display = 'none'; }
+
+// ====== input ======
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+  if (!S) return;
+  if (k === 'r' && S.mode === 'over') newGame();
+  if (k === '1' || k === '2' || k === '3') { const id = ['pistol','shotgun','rifle'][+k - 1]; if (S.p.owned[id]) S.p.cur = id; }
+  if (k === 'escape' && S.mode === 'shop') { S.place = null; renderShop(); }
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), groundPlane = new THREE.Plane(new THREE.Vector3(0,1,0), 0), hitPt = new THREE.Vector3();
+function setMouse(e) {
+  const r = cv.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  if (ray.ray.intersectPlane(groundPlane, hitPt)) { mouse.x = hitPt.x / K; mouse.y = hitPt.z / K; }
+}
+addEventListener('mousemove', setMouse);
+addEventListener('mousedown', e => {
+  setMouse(e);
+  if (e.target.closest && e.target.closest('button')) return;
+  if (!S) return;
+  if (e.button === 0) { mouse.down = true; if (S.mode === 'shop') placeAt(mouse.x, mouse.y); }
+  if (e.button === 2 && S.mode === 'shop') removeAt(mouse.x, mouse.y);
+});
+addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', () => { mouse.down = false; for (const k in keys) keys[k] = false; });
+
+// ====== loop ======
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (S) { update(dt); draw(); }
+  requestAnimationFrame(frame);
+}
+window.__game = () => S; // handy for tests
+Object.assign(window, {eat, buyWeapon, buyAmmo, selectBuild, nextDay, renderShop});
+S = null;
+newGame(); S.mode = 'menu';
+showMsg('<h1>LAST RATION 3D</h1><p>Fight zombies for cash. Grab the cash piles before they fade. Each night, buy food, weapons and defenses. Hunger drains every day — starve and you get slow and frail.</p><p><b>WASD</b> move · <b>Mouse</b> aim / hold to shoot · <b>1/2/3</b> switch weapon</p><button id="start">Start Surviving</button>');
+document.getElementById('start').onclick = () => { newGame(); };
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
