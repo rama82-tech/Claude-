@@ -896,6 +896,8 @@ func _start_combat() -> void:
 	for a in args:
 		if a.begins_with("--wave="):
 			director.wave = maxi(int(a.substr(7)) - 1, 0)
+	_spawn_start_pickups()
+	director.wave_cleared.connect(_on_wave_cleared)
 	combat_hud = load("res://scripts/combat_hud.gd").new()
 	combat_hud.player = player
 	combat_hud.director = director
@@ -903,6 +905,56 @@ func _start_combat() -> void:
 	player.died.connect(func() -> void:
 		if pause_menu:
 			pause_menu.queue_free())
+
+
+# ------------------------------------------------------------------ pickups
+## Weapons and food lying around the zones at the start (models: scripts/items.gd).
+func _spawn_start_pickups() -> void:
+	var prng := RandomNumberGenerator.new(); prng.seed = 4242
+	spawn_pickup("shotgun", _free_spot(zones.yard, prng))
+	spawn_pickup("machete", _free_spot(zones.store, prng))
+	spawn_pickup("beans", Vector3(-6.0, 0, 4.0))          # in the HQ, by the fire
+	spawn_pickup("beans", _free_spot(zones.park, prng))
+	spawn_pickup("ration", _free_spot(zones.hwy, prng))
+	spawn_pickup("beans", _free_spot(zones.store, prng))
+	spawn_pickup("shells", _free_spot(zones.yard, prng))
+
+
+## After each wave: more food, and shells once the survivor has the shotgun.
+func _on_wave_cleared(n: int) -> void:
+	if get_tree().get_nodes_in_group("pickups").size() > 12:
+		return
+	var names := ["store", "yard", "park", "hwy", "hq"]
+	for i in 2:
+		spawn_pickup("ration" if (n + i) % 3 == 0 else "beans", _free_spot(zones[names[randi() % names.size()]], rng))
+	if "shotgun" in player.owned:
+		spawn_pickup("shells", _free_spot(zones[names[randi() % names.size()]], rng))
+	combat_hud.toast("Supplies dropped around the sector")
+
+
+func spawn_pickup(id: String, at: Vector3) -> Node3D:
+	var pk: Node3D = load("res://scripts/pickup.gd").new()
+	pk.id = id
+	pk.player = player
+	props.add_child(pk)
+	pk.global_position = Vector3(at.x, ground_y(at.x, at.z), at.z)
+	pk.taken.connect(func(item: String) -> void: if combat_hud: combat_hud.toast("+ " + Items.display_name(item)))
+	return pk
+
+
+## A random spot in `r` clear of the props' colliders.
+func _free_spot(r: Rect2, g: RandomNumberGenerator) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var shape := SphereShape3D.new(); shape.radius = 0.9
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape; q.collision_mask = 1
+	var p := Vector3.ZERO
+	for i in 40:
+		p = Vector3(g.randf_range(r.position.x + 3.0, r.end.x - 3.0), 0, g.randf_range(r.position.y + 3.0, r.end.y - 3.0))
+		q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, ground_y(p.x, p.z) + 1.2, p.z))
+		if space.intersect_shape(q, 1).is_empty():
+			return p
+	return p
 
 
 ## Resting by the HQ fire heals when no zombie is close; E at the supply terminal refills ammo.
@@ -924,14 +976,14 @@ func _combat_tick(delta: float) -> void:
 			player.heal(7.0 * delta)
 			prompt = "Resting by the fire…"
 	if Vector2(p.x - _terminal_pos.x, p.z - _terminal_pos.z).length() < 3.0:
-		if player.reserve >= 96:
-			prompt = "Supply terminal: ammo full"
-		else:
-			prompt = "E  —  take ammo from the supply terminal"
-			if Input.is_action_just_pressed("interact") and _terminal_cd <= 0.0:
-				player.reserve = 96
-				_terminal_cd = 1.0
+		prompt = "E  —  take ammo from the supply terminal"
+		if Input.is_action_just_pressed("interact") and _terminal_cd <= 0.0:
+			_terminal_cd = 1.0
+			if player.refill_ammo():
 				$Sfx.play("reload")
+				combat_hud.toast("Ammo refilled")
+			else:
+				combat_hud.toast("Ammo already full")
 	combat_hud.prompt_text = prompt
 
 
@@ -998,6 +1050,10 @@ func _apply_cmdline() -> void:
 			combat_hud.visible = false
 	if "--fire" in args:
 		player.auto_fire = true
+	for a in args:
+		if a.begins_with("--give="):   # e.g. --give=shotgun,machete
+			for id in a.substr(7).split(","):
+				player.take_item(id)
 	if "--demo" in args or "--run" in args:
 		player.auto_move = Vector2(0, -1)
 	if "--aim" in args:

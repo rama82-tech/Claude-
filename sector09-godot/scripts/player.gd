@@ -5,12 +5,15 @@ extends CharacterBody3D
 ## Pose_Front, Pose_Side, Pose_Sprint (poses). An AnimationTree plays the legs from Idle/Walk/Run
 ## and layers the upper body (Aim, Reload or Shove) on top with a bone filter.
 ##
-## Combat: the pistol is hitscan from the centre of the screen (left mouse), 12 rounds a magazine;
-## Space shoves zombies in front back; zombies call take_damage() when they land a hit.
+## Combat: weapons are hitscan from the centre of the screen (left mouse). The pistol holds 12 rounds;
+## the shotgun (a pickup) fires 8 pellets; the machete (a pickup) swings at whatever is in front.
+## 1 / 2 / 3 or the mouse wheel switch weapons. Space shoves zombies back. Zombies call
+## take_damage() when they land a hit; food pickups call take_item() and heal.
 
 signal hurt(amount: float)
 signal hit_enemy(headshot: bool, killed: bool)
 signal fired
+signal item_taken(id: String)
 signal died
 
 const WALK_SPEED := 4.2
@@ -19,10 +22,13 @@ const RUN_SPEED := 7.5
 const ACCEL := 10.0
 const GRAVITY := 22.0
 const MOUSE_SENS := 0.0025      # times GameSettings.mouse_sens
-const MAG_SIZE := 12
-const FIRE_DELAY := 0.22
-const RANGE := 80.0
-const DAMAGE := 34.0
+const MAG_SIZE := 12             # pistol
+const WEAPONS := {
+	"pistol": {"mag": 12, "delay": 0.22, "damage": 34.0, "pellets": 1, "spread": 0.012, "range": 80.0, "reload": 1.1},
+	"shotgun": {"mag": 6, "delay": 0.85, "damage": 16.0, "pellets": 8, "spread": 0.065, "range": 35.0, "reload": 1.6},
+	"machete": {"mag": 0, "delay": 0.55, "damage": 60.0, "reach": 2.1},
+}
+const ORDER := ["pistol", "shotgun", "machete"]
 const LOWER_BONES := ["hips", "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"]
 
 var model: Node3D
@@ -48,8 +54,20 @@ var auto_fire := false
 var max_health := 100.0
 var health := 100.0
 var dead := false
-var ammo := MAG_SIZE
-var reserve := 60
+var weapon := "pistol"
+var owned: Array[String] = ["pistol"]
+var mags := {"pistol": 12, "shotgun": 0}
+var reserves := {"pistol": 60, "shotgun": 0}
+var swing_t := 0.0
+var _swing_hit := false
+var hand_models := {}           # weapon id -> model held in the left hand
+## rounds in the magazine / in reserve, for the weapon in hand (0 for the machete)
+var ammo: int:
+	get: return mags.get(weapon, 0)
+	set(v): mags[weapon] = v
+var reserve: int:
+	get: return reserves.get(weapon, 0)
+	set(v): reserves[weapon] = v
 var kills := 0
 var fire_t := 0.0
 var hipfire_t := 0.0
@@ -81,6 +99,7 @@ func _ready() -> void:
 	_build_anim_tree()
 	_attach_flashlight()
 	pistol = model.find_child("Pistol", true, false) as Node3D
+	hand_models["pistol"] = pistol
 	muzzle_light = OmniLight3D.new()
 	muzzle_light.light_color = Color(1.0, 0.75, 0.4); muzzle_light.omni_range = 7.0
 	muzzle_light.light_energy = 0.0; muzzle_light.shadow_enabled = false
@@ -119,7 +138,13 @@ func _setup_input() -> void:
 		InputMap.add_action("interact")
 		var ek := InputEventKey.new(); ek.physical_keycode = KEY_E
 		InputMap.action_add_event("interact", ek)
-	for pair in [["aim", MOUSE_BUTTON_RIGHT], ["fire", MOUSE_BUTTON_LEFT]]:
+	for i in 3:
+		var act := "weapon_%d" % (i + 1)
+		if not InputMap.has_action(act):
+			InputMap.add_action(act)
+			var wk := InputEventKey.new(); wk.physical_keycode = KEY_1 + i
+			InputMap.action_add_event(act, wk)
+	for pair in [["aim", MOUSE_BUTTON_RIGHT], ["fire", MOUSE_BUTTON_LEFT], ["weapon_next", MOUSE_BUTTON_WHEEL_DOWN], ["weapon_prev", MOUSE_BUTTON_WHEEL_UP]]:
 		if not InputMap.has_action(pair[0]):
 			InputMap.add_action(pair[0])
 			var mb := InputEventMouseButton.new(); mb.button_index = pair[1]
@@ -246,6 +271,115 @@ func _unhandled_input(event: InputEvent) -> void:
 		start_reload()
 	if event.is_action_pressed("fire"):
 		try_fire()
+	for i in 3:
+		if event.is_action_pressed("weapon_%d" % (i + 1)):
+			switch_to(ORDER[i])
+	if event.is_action_pressed("weapon_next") or event.is_action_pressed("weapon_prev"):
+		var i := owned.find(weapon) + (1 if event.is_action_pressed("weapon_next") else -1)
+		switch_to(owned[posmod(i, owned.size())])
+
+
+# ------------------------------------------------------------------ weapons and items
+func switch_to(w: String) -> void:
+	if not w in owned or w == weapon or dead:
+		return
+	weapon = w
+	reload_t = 0.0; _reloading = false; swing_t = 0.0
+	fire_t = 0.25
+	for id in hand_models:
+		(hand_models[id] as Node3D).visible = id == w
+	var s := _sfx()
+	if s: s.play("click", -4.0, 0.8)
+
+
+## Walked over a pickup (pickup.gd). Returns false to leave it on the ground.
+func take_item(id: String) -> bool:
+	if dead or not Items.DEFS.has(id):
+		return false
+	var d: Dictionary = Items.DEFS[id]
+	var s := _sfx()
+	match d.kind:
+		"food":
+			if health >= max_health:
+				return false
+			heal(d.heal)
+		"ammo":
+			if not "shotgun" in owned or reserves.shotgun >= 36:
+				return false
+			reserves.shotgun = mini(reserves.shotgun + int(d.shells), 36)
+		"weapon":
+			if id in owned:
+				if id != "shotgun" or reserves.shotgun >= 36:
+					return false
+				reserves.shotgun = mini(reserves.shotgun + 12, 36)
+			else:
+				owned.append(id)
+				owned.sort_custom(func(a: String, b: String) -> bool: return ORDER.find(a) < ORDER.find(b))
+				_attach_hand_model(id)
+				if id == "shotgun":
+					mags.shotgun = 6; reserves.shotgun = 12
+				switch_to(id)
+	if s: s.play("reload", -2.0, 1.3)
+	item_taken.emit(id)
+	return true
+
+
+## Refill at the HQ supply terminal. Returns false when there is nothing to refill.
+func refill_ammo() -> bool:
+	var did: bool = reserves.pistol < 96 or ("shotgun" in owned and reserves.shotgun < 24)
+	reserves.pistol = maxi(reserves.pistol, 96)
+	if "shotgun" in owned:
+		reserves.shotgun = maxi(reserves.shotgun, 24)
+	return did
+
+
+## Hold a weapon model in the pistol hand, lined up with the pistol (its barrel is the mesh's -Z,
+## the slide its +X); item models point along +X with +Y up.
+func _attach_hand_model(id: String) -> void:
+	if pistol == null:
+		return
+	var m := Items.model(id)
+	var b := pistol.transform.basis.orthonormalized()
+	var fwd := b * Vector3(0, 0, -1)
+	var up := b * Vector3(1, 0, 0)
+	var hb := Basis(fwd, up, fwd.cross(up))
+	var grip: Vector3 = Items.DEFS[id].get("grip", Vector3.ZERO)
+	m.transform = Transform3D(hb, pistol.transform.origin - hb * grip)
+	pistol.get_parent().add_child(m)
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	m.visible = false
+	hand_models[id] = m
+
+
+func _swing() -> void:
+	swing_t = 0.42; _swing_hit = false
+	fire_t = WEAPONS.machete.delay
+	var s := _sfx()
+	if s: s.play("shove", -2.0, 1.4)
+
+
+## The machete lands partway through the swing: every zombie in a short cone in front is hit.
+func _swing_land() -> void:
+	_swing_hit = true
+	var fwd := model.global_basis.z; fwd.y = 0.0; fwd = fwd.normalized()
+	var any := false
+	for z in get_tree().get_nodes_in_group("zombies"):
+		var n := z as Node3D
+		if n.get("dead"):
+			continue
+		var d := n.global_position - global_position; d.y = 0.0
+		if d.length() < WEAPONS.machete.reach and (d.length() < 0.7 or fwd.dot(d.normalized()) > 0.4):
+			var was_dead: bool = n.get("dead")
+			n.take_damage(WEAPONS.machete.damage, global_position, false)
+			var killed: bool = n.get("dead") and not was_dead
+			if killed:
+				kills += 1
+			hit_enemy.emit(false, killed)
+			_puff(n.global_position + Vector3(0, 1.3, 0), -fwd, Color(0.32, 0.02, 0.02), 16)
+			any = true
+	var s := _sfx()
+	if s and any: s.play("hit", 2.0, 0.8)
 
 
 func _sfx() -> Node:
@@ -254,16 +388,20 @@ func _sfx() -> Node:
 
 
 func start_reload() -> void:
-	if reload_t > 0.0 or ammo >= MAG_SIZE or reserve <= 0:
+	if weapon == "machete" or reload_t > 0.0 or ammo >= int(WEAPONS[weapon].mag) or reserve <= 0:
 		return
-	reload_t = 1.1; _reloading = true
+	reload_t = WEAPONS[weapon].reload; _reloading = true
 	var s := _sfx()
 	if s: s.play("reload")
 
 
 func try_fire() -> void:
-	if dead or fire_t > 0.0 or reload_t > 0.0 or shove_t > 0.0:
+	if dead or fire_t > 0.0 or reload_t > 0.0 or shove_t > 0.0 or swing_t > 0.0:
 		return
+	if weapon == "machete":
+		_swing()
+		return
+	var w: Dictionary = WEAPONS[weapon]
 	if ammo <= 0:
 		var s0 := _sfx()
 		if s0: s0.play("click")
@@ -271,44 +409,56 @@ func try_fire() -> void:
 		start_reload()
 		return
 	ammo -= 1
-	fire_t = FIRE_DELAY
+	fire_t = w.delay
 	hipfire_t = 0.6
-	recoil = 1.0
+	var shotgun := weapon == "shotgun"
+	recoil = 2.2 if shotgun else 1.0
 	yaw += randf_range(-0.002, 0.002)
 	fired.emit()
 	var s := _sfx()
-	if s: s.play("shot", 0.0, randf_range(0.95, 1.05))
+	if s: s.play("shot", 3.0 if shotgun else 0.0, randf_range(0.62, 0.68) if shotgun else randf_range(0.95, 1.05))
 
-	# hitscan from the centre of the screen; the muzzle only decides where the tracer starts
+	# hitscan from the centre of the screen; the muzzle only decides where the tracers start
 	var from := cam.global_position
-	var dir := -cam.global_basis.z
-	var spread := 0.0 if Input.is_action_pressed("aim") or auto_aim else 0.012
-	dir = (dir + cam.global_basis.x * randf_range(-spread, spread) + cam.global_basis.y * randf_range(-spread, spread)).normalized()
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * RANGE, 1 | 4, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	var end: Vector3 = hit.position if hit else from + dir * RANGE
-	var muzzle := _muzzle_pos(end)
-	muzzle_light.global_position = muzzle
-	muzzle_light.light_energy = 6.0
-	_tracer(muzzle, end)
-	if hit:
+	var aimed := Input.is_action_pressed("aim") or auto_aim
+	var spread: float = w.spread * (0.75 if aimed else 1.0) if shotgun else (0.0 if aimed else w.spread)
+	var best_head := false; var any_kill := false; var any_hit := false
+	var muzzle := Vector3.ZERO
+	for i in int(w.pellets):
+		var dir := (-cam.global_basis.z + cam.global_basis.x * randf_range(-spread, spread) + cam.global_basis.y * randf_range(-spread, spread)).normalized()
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(w.range), 1 | 4, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		var end: Vector3 = hit.position if hit else from + dir * float(w.range)
+		if i == 0:
+			muzzle = _muzzle_pos(end)
+		if i < 4:
+			_tracer(muzzle, end)
+		if not hit:
+			continue
 		var c: Object = hit.collider
 		if c is Node and (c as Node).is_in_group("zombies") and c.has_method("take_damage"):
 			var z := c as Node3D
 			var head: bool = end.y - z.global_position.y > float(z.get("head_height"))
 			var was_dead: bool = z.get("dead")
-			z.take_damage(DAMAGE, global_position, head)
+			z.take_damage(w.damage, global_position, head)
 			var killed: bool = z.get("dead") and not was_dead
 			if killed:
 				kills += 1
-			hit_enemy.emit(head, killed)
-			_puff(end, hit.normal, Color(0.32, 0.02, 0.02), 14)
-			if s: s.play_at("hit", end, 2.0)
-		else:
+			any_hit = true; best_head = best_head or head; any_kill = any_kill or killed
+			_puff(end, hit.normal, Color(0.32, 0.02, 0.02), 14 if not shotgun else 6)
+		elif i < 3:
 			_puff(end, hit.normal, Color(0.45, 0.42, 0.36), 8)
+	muzzle_light.global_position = muzzle
+	muzzle_light.light_energy = 9.0 if shotgun else 6.0
+	if any_hit:
+		hit_enemy.emit(best_head, any_kill)
+		if s: s.play("hit", 0.0)
 
 
 func _muzzle_pos(toward: Vector3) -> Vector3:
+	var held := hand_models.get(weapon) as Node3D
+	if held and held != pistol:
+		return held.global_position + (toward - held.global_position).normalized() * 0.75
 	if pistol is MeshInstance3D:
 		var mi := pistol as MeshInstance3D
 		var c := mi.global_transform * mi.get_aabb().get_center()
@@ -418,8 +568,12 @@ func _physics_process(delta: float) -> void:
 		try_fire()   # holding the trigger keeps firing at a slower pace
 	if _reloading and reload_t <= 0.05:
 		_reloading = false
-		var take := mini(MAG_SIZE - ammo, reserve)
+		var take := mini(int(WEAPONS[weapon].mag) - ammo, reserve)
 		ammo += take; reserve -= take
+	if swing_t > 0.0:
+		swing_t -= delta
+		if not _swing_hit and swing_t < 0.26:
+			_swing_land()
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") + auto_move
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
@@ -461,13 +615,13 @@ func _physics_process(delta: float) -> void:
 	var blend := 0.0 if spd < 0.3 else (spd / WALK_SPEED if not sprint else 1.0 + clampf((spd - WALK_SPEED) / (RUN_SPEED - WALK_SPEED), 0.0, 1.0))
 	tree.set("parameters/lower/blend_position", clampf(blend, 0.0, 2.0))
 	tree.set("parameters/pace/scale", (-1.0 if back else 1.0) * (1.0 if spd < 0.3 else clampf(spd / (RUN_SPEED if sprint else WALK_SPEED), 0.6, 1.4) * 1.25))
-	var want := "shove" if shove_t > 0.0 else "reload" if reload_t > 0.0 else "aim"
+	var want := "shove" if shove_t > 0.0 or swing_t > 0.0 else "reload" if reload_t > 0.0 else "aim"
 	if want != upper_state:
 		upper_state = want
 		tree.set("parameters/upper/transition_request", want)
 	# the upper-body layer only takes over to aim, reload or shove; otherwise the arms swing with the legs
 	var cur: float = tree.get("parameters/mix/blend_amount")
-	var goal := 1.0 if aiming or shove_t > 0.0 or reload_t > 0.0 else 0.0
+	var goal := 1.0 if aiming or shove_t > 0.0 or reload_t > 0.0 or swing_t > 0.0 else 0.0
 	tree.set("parameters/mix/blend_amount", lerpf(cur, goal, 1.0 - exp(-10.0 * delta)))
 
 	(ring.material_override as ShaderMaterial).set_shader_parameter("stamina", stamina / 100.0)

@@ -20,6 +20,8 @@ var _hit_t := 0.0
 var _hit_kill := false
 var _hurt := 0.0
 var _over: Control
+var _toast: Label
+var _weapons: Label
 
 
 func _ready() -> void:
@@ -97,6 +99,21 @@ void fragment() {
 	_ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_root.add_child(_ammo)
 
+	_weapons = _outlined(UIKit.label("", 15, UIKit.DIM))
+	_weapons.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_weapons.grow_horizontal = Control.GROW_DIRECTION_BEGIN; _weapons.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_weapons.offset_right = -30; _weapons.offset_bottom = -70
+	_weapons.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_root.add_child(_weapons)
+
+	_toast = _outlined(UIKit.label("", 22, Color(0.75, 1.0, 0.7)))
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH; _toast.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_toast.offset_top = 60; _toast.offset_bottom = 100
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.modulate.a = 0.0
+	_root.add_child(_toast)
+
 	_prompt = _outlined(UIKit.label("", 19, UIKit.ACCENT))
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; _prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -137,6 +154,15 @@ func _show_banner(text: String, col := Color(0.92, 0.25, 0.18)) -> void:
 	tw.tween_property(_banner, "modulate:a", 0.0, 0.8)
 
 
+## A short line of text under the crosshair, e.g. "+ Shotgun".
+func toast(text: String) -> void:
+	_toast.text = text
+	var tw := create_tween()
+	tw.tween_property(_toast, "modulate:a", 1.0, 0.15)
+	tw.tween_interval(1.4)
+	tw.tween_property(_toast, "modulate:a", 0.0, 0.6)
+
+
 func _process(delta: float) -> void:
 	if player == null:
 		return
@@ -144,8 +170,19 @@ func _process(delta: float) -> void:
 	_health.value = hp
 	_health_txt.text = "HEALTH  %d" % ceili(hp)
 	var reload: bool = player.reload_t > 0.0
-	_ammo.text = ("RELOADING   " if reload else "") + "%d / %d" % [player.ammo, player.reserve]
-	_ammo.add_theme_color_override("font_color", Color(0.95, 0.4, 0.3) if player.ammo == 0 else Color.WHITE)
+	var w: String = player.weapon
+	if w == "machete":
+		_ammo.text = "MACHETE"
+		_ammo.add_theme_color_override("font_color", Color.WHITE)
+	else:
+		_ammo.text = ("RELOADING   " if reload else "") + "%d / %d" % [player.ammo, player.reserve]
+		_ammo.add_theme_color_override("font_color", Color(0.95, 0.4, 0.3) if player.ammo == 0 else Color.WHITE)
+	var parts: Array[String] = []
+	for i in player.ORDER.size():
+		var id: String = player.ORDER[i]
+		if id in player.owned:
+			parts.append(("[%d %s]" if id == w else "%d %s") % [i + 1, id.to_upper()])
+	_weapons.text = "   ".join(parts) if parts.size() > 1 else ""
 	if director:
 		if director.wave == 0:
 			_wave.text = "SECTOR 09"

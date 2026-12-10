@@ -16,6 +16,8 @@ const CONTROLS := [
 	["Reload", "R"],
 	["Flashlight", "F"],
 	["Interact", "E  (refill ammo at the HQ supply terminal)"],
+	["Weapons", "1 pistol · 2 shotgun · 3 machete  /  mouse wheel"],
+	["Pick up", "Walk over it (food heals; left alone at full health)"],
 	["Look", "Mouse"],
 	["Day / night", "T"],
 	["Pause menu", "Esc"],
@@ -220,5 +222,6 @@ static func credits_text() -> Control:
 [color=#6bc7ff]Infected[/color]  the same Blender script re-dressing the survivor's rig as a zombie, with its own clips
 [color=#6bc7ff]Navigation[/color]  Recast, through Godot's navigation mesh baker
 [color=#6bc7ff]Sound[/color]  generated in code
+[color=#6bc7ff]Weapons & food[/color]  Scenario 3D models when present (assets/scenario), else built in code
 [color=#6bc7ff]Map[/color]  Sector 09 — The Quarantine Crossroad: terrain, textures, HQ, store and yard generated in code"""
 	return r

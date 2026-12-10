@@ -23,6 +23,13 @@ The Sector 09 map and The Last Survivor character from the browser game, rebuilt
   four roads, out of sight of the survivor. From wave 2 some are runners, and each wave has 10 % more
   health. There is a 12 s break between waves. The navigation mesh is baked at start-up with Recast,
   Godot's built-in navmesh baker, from the Terrain3D surface plus every prop collider; it takes about 0.2 s.
+- **Weapons and food:** pickups float over a glowing ring; walk over one to take it. The shotgun lies
+  in the yard: 8 pellets a shot, 6 shells a load, and shell boxes top it up. The machete is in the
+  store: a melee swing for 60 damage. Cans of beans heal 25 and ration packs heal 50; food stays on
+  the ground while you are at full health. More food, and shells once you have the shotgun, appear
+  after each wave. Switch weapons with 1 / 2 / 3 or the mouse wheel. Models come from
+  `assets/scenario/*.glb` when present (see [its README](assets/scenario/README.md) for the
+  Scenario prompts); until then the stand-ins are built in `scripts/items.gd`.
 - **Combat:** a hitscan pistol from the centre of the screen. It does 34 damage, and a headshot does
   triple. A magazine holds 12 rounds, with 60 in reserve. The HQ supply terminal refills the reserve (E).
   Resting by the HQ fire heals you while no infected is near. The HUD shows the wave, health, ammo, a
@@ -38,9 +45,10 @@ screen shows progress while the terrain is generated. In game, Esc opens the pau
 (Resume, Settings, Controls, Main menu, Quit). Settings are saved to `user://settings.cfg`:
 start at night or day, mouse sensitivity, field of view, grass, shadows, fullscreen and v-sync.
 
-WASD move · Shift sprint · left mouse fire · right mouse aim · Space shove · R reload · E use ·
-F flashlight · T day/night · Esc pause.
+WASD move · Shift sprint · left mouse fire · right mouse aim · 1 / 2 / 3 or wheel weapons · Space shove ·
+R reload · E use · F flashlight · T day/night · Esc pause.
 
+`tests/pickups_test.gd` checks food, the shotgun, the machete, shells, switching and the terminal.
 `tests/combat_test.gd` is a headless check of the fight. It checks that zombies spawn and close in, a
 shot kills one, reload works, they hurt the survivor, and the game-over screen appears. Run it with
 `godot --headless --path . --script res://tests/combat_test.gd`; it exits with 1 on a failure.
@@ -50,7 +58,7 @@ shot kills one, reload works, they hurt the survivor, and the game-over screen a
 
 Arguments after `--` skip the menu and are for screenshots: `--day`, `--view=overview|hq|store|yard|park|hwy|char`,
 `--demo` (walk forward), `--run`, `--aim`, `--fire` (keep shooting), `--wave-now` (first wave at once, close
-by and in front of the camera), `--wave=N` (start at wave N), `--nozombies`, `--clean` (no HUD). For example:
+by and in front of the camera), `--wave=N` (start at wave N), `--nozombies`, `--give=shotgun,machete` (start with items), `--clean` (no HUD). For example:
 
 ```
 godot --path . --write-movie shots/f.png --quit-after 60 -- --day --view=char --demo
