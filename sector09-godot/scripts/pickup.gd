@@ -16,12 +16,13 @@ func _ready() -> void:
 	add_to_group("pickups")
 	_t = randf() * TAU
 	_model = Items.model(id)
-	var big: float = 2.2 if Items.DEFS.has(id) and Items.DEFS[id].kind != "weapon" else 1.0   # food reads small from a distance
+	# shown larger than life so they read from a distance (food x2.2, weapons x1.4)
+	var big: float = 2.2 if Items.DEFS.has(id) and Items.DEFS[id].kind != "weapon" else 1.4
 	_model.scale = Vector3.ONE * big
 	_model.rotation.z = 0.35 if Items.DEFS.has(id) and Items.DEFS[id].kind == "weapon" else 0.0
 	add_child(_model)
 	for mi in _model.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON   # the shadow ties it to its spot
 	add_child(_ring())
 
 
@@ -53,7 +54,7 @@ void fragment() {
 
 func _process(delta: float) -> void:
 	_t += delta
-	_model.position.y = 0.55 + sin(_t * 2.0) * 0.08
+	_model.position.y = 0.32 + sin(_t * 2.0) * 0.06
 	_model.rotation.y += delta * 1.3
 	if player == null or not is_instance_valid(player) or player.get("dead"):
 		return

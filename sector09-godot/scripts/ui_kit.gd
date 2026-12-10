@@ -223,5 +223,6 @@ static func credits_text() -> Control:
 [color=#6bc7ff]Navigation[/color]  Recast, through Godot's navigation mesh baker
 [color=#6bc7ff]Sound[/color]  generated in code
 [color=#6bc7ff]Weapons & food[/color]  Scenario 3D models when present (assets/scenario), else built in code
+[color=#6bc7ff]Materials[/color]  Poly Haven textures, CC0 — gunmetal, walnut, leather, linen, tin, paper, PVC, precast concrete, burlap
 [color=#6bc7ff]Map[/color]  Sector 09 — The Quarantine Crossroad: terrain, textures, HQ, store and yard generated in code"""
 	return r

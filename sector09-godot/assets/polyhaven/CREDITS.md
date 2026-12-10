@@ -39,3 +39,22 @@ with `-si 0.06 -sa`).
 
 The Poly Haven pines (`pine_tree_01`, `fir_tree_01`) were left out: their geometry is
 0.5–1 GB, so the hill forest stays procedural.
+
+## Textures (`textures/`, CC0)
+
+PBR sets (colour, OpenGL normal, roughness), downloaded at 1k. The shelter textures stay at
+1024 px; the item textures are downsized to 512 px. They are applied in `scripts/ph_materials.gd`.
+
+| set | Poly Haven page | used for |
+|-----|-----------------|----------|
+| metal_plate | [Metal Plate](https://polyhaven.com/a/metal_plate) | gunmetal: pistol, shotgun, flashlight; machete blade (lighter tint) |
+| american_walnut_veneer | [American Walnut Veneer](https://polyhaven.com/a/american_walnut_veneer) | shotgun stock and pump |
+| fabric_leather_02 | [Fabric Leather 02](https://polyhaven.com/a/fabric_leather_02) | pistol grip, machete handle |
+| rough_linen | [Rough Linen](https://polyhaven.com/a/rough_linen) | machete cord wrap (olive tint) |
+| rusty_metal_04 | [Rusty Metal 04](https://polyhaven.com/a/rusty_metal_04) | tin can of beans |
+| decrepit_wallpaper | [Decrepit Wallpaper](https://polyhaven.com/a/decrepit_wallpaper) | worn paper labels: beans, shell box |
+| weathered_pvc_tank | [Weathered PVC Tank](https://polyhaven.com/a/weathered_pvc_tank) | ration pouch (olive tint) |
+| concrete_slab_wall | [Concrete Slab Wall](https://polyhaven.com/a/concrete_slab_wall) | HQ shelter T-walls |
+| brushed_concrete | [Brushed Concrete](https://polyhaven.com/a/brushed_concrete) | HQ wall caps |
+| hessian_230 | [Hessian 230](https://polyhaven.com/a/hessian_230) | HQ sandbags |
+| rusty_painted_metal | [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) | HQ supply terminal |

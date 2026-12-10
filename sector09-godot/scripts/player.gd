@@ -91,6 +91,7 @@ func _ready() -> void:
 
 	model = (load("res://assets/survivor/last_survivor.glb") as PackedScene).instantiate()
 	model.name = "Survivor"
+	PHMat.dress_guns(model)   # Poly Haven gunmetal and grip on the pistol and flashlight
 	add_child(model)
 	anim = model.find_child("AnimationPlayer", true, false)
 	for n in ["Walk", "Run", "Idle"]:

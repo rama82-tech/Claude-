@@ -480,9 +480,11 @@ func _rect_center(r: Array) -> Vector3:
 
 
 func _build_props() -> void:
-	var concrete := _mat(Color(0.42, 0.42, 0.4), 0.95)
-	var cap := _mat(Color(0.32, 0.32, 0.31), 0.9)
-	var sand := _mat(Color(0.36, 0.31, 0.21), 1.0)
+	# the HQ shelter in Poly Haven materials: precast concrete T-walls, brushed concrete caps,
+	# burlap sandbags and a rusty painted supply terminal (falls back to plain colours)
+	var concrete: Material = PHMat.look("shelter_wall") if PHMat.look("shelter_wall") else _mat(Color(0.42, 0.42, 0.4), 0.95)
+	var cap: Material = PHMat.look("shelter_cap") if PHMat.look("shelter_cap") else _mat(Color(0.32, 0.32, 0.31), 0.9)
+	var sand: Material = PHMat.look("sandbag") if PHMat.look("sandbag") else _mat(Color(0.36, 0.31, 0.21), 1.0)
 	var brick := _tex_mat(_brick_image(), 0.95, Vector3(2, 1, 1))
 	var shelf_m := _mat(Color(0.3, 0.33, 0.37), 0.5, 0.5)
 	var products := [Color(0.75, 0.2, 0.15), Color(0.9, 0.7, 0.2), Color(0.15, 0.45, 0.75), Color(0.15, 0.6, 0.3), Color(0.85, 0.85, 0.85)]
@@ -520,7 +522,8 @@ func _build_props() -> void:
 				_box(Vector3(3.0, 1.1, 1.2), c + Vector3(0, 0.55, 0), _mat(Color(0.35, 0.24, 0.15), 0.7))
 				_box(Vector3(0.5, 0.35, 0.4), c + Vector3(0.6, 1.28, 0), _mat(Color(0.1, 0.1, 0.1), 0.4, 0.6), null, false)
 			"terminal":   # the night-shop supply terminal
-				_box(Vector3(1.6, 2.4, 1.2), c + Vector3(0, 1.2, 0), _mat(Color(0.15, 0.18, 0.2), 0.5, 0.5))
+				var tm: Material = PHMat.look("terminal") if PHMat.look("terminal") else _mat(Color(0.15, 0.18, 0.2), 0.5, 0.5)
+				_box(Vector3(1.6, 2.4, 1.2), c + Vector3(0, 1.2, 0), tm)
 				var scr := QuadMesh.new(); scr.size = Vector2(1.0, 0.75)
 				_mesh(scr, c + Vector3(0, 1.65, 0.61), _emissive(Color(0.42, 1.0, 0.6), 3.0))
 				var gl := OmniLight3D.new(); gl.light_color = Color(0.42, 1.0, 0.6); gl.light_energy = 2.0; gl.omni_range = 7.0
@@ -1078,7 +1081,14 @@ func _shot_camera(view: String) -> void:
 	shot_cam = cam; shot_view = view
 	cam.far = 900.0
 	add_child(cam)
-	if view == "char":   # portrait in front of the survivor
+	if view == "items":   # one of each pickup in a row, close up
+		var ids := ["shotgun", "machete", "beans", "ration", "shells"]
+		for i in ids.size():
+			spawn_pickup(ids[i], Vector3(-1.7 + i * 0.85, 0, 3.2)).set("player", null)
+		cam.fov = 45.0
+		var gy := ground_y(0, 3.2)
+		cam.look_at_from_position(Vector3(0, gy + 1.25, -0.4), Vector3(0, gy + 0.3, 3.2))
+	elif view == "char":   # portrait in front of the survivor
 		var p := player.global_position
 		cam.fov = 35.0
 		cam.look_at_from_position(p + Vector3(0.6, 1.5, 4.2), p + Vector3(0, 1.0, 0))

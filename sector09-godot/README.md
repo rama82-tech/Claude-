@@ -30,6 +30,11 @@ The Sector 09 map and The Last Survivor character from the browser game, rebuilt
   after each wave. Switch weapons with 1 / 2 / 3 or the mouse wheel. Models come from
   `assets/scenario/*.glb` when present (see [its README](assets/scenario/README.md) for the
   Scenario prompts); until then the stand-ins are built in `scripts/items.gd`.
+- **Materials:** Poly Haven PBR textures (`assets/polyhaven/textures`, CC0) on the guns (gunmetal,
+  walnut stock, leather grip), the machete, the food (rusty tin, worn paper labels, olive PVC
+  ration pouch) and the HQ shelter (precast concrete walls, brushed concrete caps, burlap
+  sandbags, rusty painted supply terminal). `scripts/ph_materials.gd` maps them triplanar, so they
+  tile at real-world size on the code-built meshes.
 - **Combat:** a hitscan pistol from the centre of the screen. It does 34 damage, and a headshot does
   triple. A magazine holds 12 rounds, with 60 in reserve. The HQ supply terminal refills the reserve (E).
   Resting by the HQ fire heals you while no infected is near. The HUD shows the wave, health, ammo, a
@@ -58,7 +63,8 @@ shot kills one, reload works, they hurt the survivor, and the game-over screen a
 
 Arguments after `--` skip the menu and are for screenshots: `--day`, `--view=overview|hq|store|yard|park|hwy|char`,
 `--demo` (walk forward), `--run`, `--aim`, `--fire` (keep shooting), `--wave-now` (first wave at once, close
-by and in front of the camera), `--wave=N` (start at wave N), `--nozombies`, `--give=shotgun,machete` (start with items), `--clean` (no HUD). For example:
+by and in front of the camera), `--wave=N` (start at wave N), `--nozombies`, `--give=shotgun,machete` (start with items), `--clean` (no HUD); `--view=items` lays out
+one of each pickup for a close-up. For example:
 
 ```
 godot --path . --write-movie shots/f.png --quit-after 60 -- --day --view=char --demo
