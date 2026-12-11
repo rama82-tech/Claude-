@@ -60,6 +60,7 @@ var combat_hud: CanvasLayer   # combat_hud.gd
 var nav_region: NavigationRegion3D
 var shelter: Node3D           # shelter.gd: barricades, traps and turrets at the four gates
 var shop: CanvasLayer         # shop_ui.gd
+var tycoon: Node3D             # tycoon.gd: floor pads instead of the terminal shop (null in classic mode)
 var _blackout_k := 0.0        # 0 = lamps on, 1 = every streetlight dead
 var _lamp_order: Array[int] = []
 var _fire_pos := Vector3(-10, 0, 10)
@@ -970,9 +971,21 @@ func _start_combat() -> void:
 	shop.shelter = shelter
 	add_child(shop)
 	player.message.connect(combat_hud.toast)
+	GameSettings.ensure_loaded()
+	var want_tycoon := (GameSettings.tycoon or "--tycoon" in args) and not "--classic" in args
+	if want_tycoon:
+		tycoon = load("res://scripts/tycoon.gd").new()
+		tycoon.map = self
+		tycoon.player = player
+		tycoon.director = director
+		tycoon.shelter = shelter
+		tycoon.hud = combat_hud
+		add_child(tycoon)
 	for a in args:
 		if a.begins_with("--cash="):
 			player.add_cash(int(a.substr(7)))
+		if a.begins_with("--build=") and tycoon:
+			tycoon.debug_build(a.substr(8).split(","))
 	player.died.connect(func() -> void:
 		if pause_menu:
 			pause_menu.queue_free())
@@ -1028,8 +1041,11 @@ func on_zombie_killed(z: Node3D) -> void:
 	if director.blood_moon:
 		mult *= 2.0
 		tags.append("blood moon x2")
+	if tycoon:
+		mult *= tycoon.cash_mult
 	var value := int(round(float(z.get("cash_value")) * mult))
-	spawn_cash(z.global_position, value)
+	if not (tycoon and tycoon.bio_collects(z, value)):
+		spawn_cash(z.global_position, value)
 	player.register_kill()
 	if "danger bonus x2" in tags and combat_hud:
 		combat_hud.toast("DANGER BONUS  $%d" % value)
@@ -1093,12 +1109,16 @@ func _combat_tick(delta: float) -> void:
 	elif Vector2(p.x - _terminal_pos.x, p.z - _terminal_pos.z).length() < 3.0:
 		var open: bool = director.intermission() and director.wave >= 0
 		prompt = "E  —  supply terminal" if open else "Supply terminal locked until the wave is cleared"
-		if Input.is_action_just_pressed("interact") and _terminal_cd <= 0.0:
+		if tycoon:
+			prompt = "Supply terminal offline: build with the glowing floor pads"
+		elif Input.is_action_just_pressed("interact") and _terminal_cd <= 0.0:
 			_terminal_cd = 0.5
 			if open:
 				shop.open()
 			else:
 				combat_hud.toast("Locked: clear the wave first")
+	if tycoon:
+		prompt = tycoon.prompt(prompt)
 	combat_hud.prompt_text = prompt
 
 

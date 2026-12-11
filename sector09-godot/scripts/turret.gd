@@ -8,6 +8,7 @@ const FIRE_DELAY := 0.3
 const TOWER := 3.0
 
 var gate := 0
+var rate_mult := 1.0              # the solar array speeds sentries up
 var _head: Node3D
 var _barrel_tip: Node3D
 var _cd := 0.0
@@ -82,7 +83,7 @@ func _physics_process(delta: float) -> void:
 	_head.global_rotation.y = lerp_angle(_head.global_rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-14.0 * delta))
 	if _cd > 0.0:
 		return
-	_cd = FIRE_DELAY
+	_cd = FIRE_DELAY / rate_mult
 	_shots += 1
 	var head_h: float = float(best.get("head_height"))
 	var hit_head := randf() < 0.18

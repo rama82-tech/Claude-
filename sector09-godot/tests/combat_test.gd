@@ -23,6 +23,7 @@ func _wait(sec: float) -> void:
 
 
 func _run() -> void:
+	GameSettings.loaded = true; GameSettings.tycoon = false   # these tests cover the classic terminal shop
 	change_scene_to_file("res://scenes/sector09.tscn")
 	var t0 := Time.get_ticks_msec()
 	while not (current_scene and current_scene.get("director")) and Time.get_ticks_msec() - t0 < 60000:

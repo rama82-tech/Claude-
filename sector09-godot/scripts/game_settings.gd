@@ -12,6 +12,7 @@ static var grass := true            # grass cards on the terrain (applies when t
 static var shadows := true
 static var fullscreen := false
 static var vsync := true
+static var tycoon := true           # floor Drop-Pads instead of the supply-terminal shop
 
 
 static func ensure_loaded() -> void:
@@ -27,12 +28,14 @@ static func ensure_loaded() -> void:
 		shadows = cf.get_value("video", "shadows", shadows)
 		fullscreen = cf.get_value("video", "fullscreen", fullscreen)
 		vsync = cf.get_value("video", "vsync", vsync)
+		tycoon = cf.get_value("game", "tycoon", tycoon)
 	apply_display()
 
 
 static func save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("game", "start_at_night", start_at_night)
+	cf.set_value("game", "tycoon", tycoon)
 	cf.set_value("controls", "mouse_sens", mouse_sens)
 	cf.set_value("video", "fov", fov)
 	cf.set_value("video", "grass", grass)

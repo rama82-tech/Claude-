@@ -93,6 +93,14 @@ func repair() -> void:
 	_update()
 
 
+## Partial self-repair (the tycoon gate pads); never brings a destroyed gate back.
+func heal(amount: float) -> void:
+	if hp <= 0.0 or hp >= MAX_HP:
+		return
+	hp = minf(hp + amount, MAX_HP)
+	_update()
+
+
 func missing_fraction() -> float:
 	return 1.0 - hp / MAX_HP
 

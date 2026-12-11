@@ -48,6 +48,7 @@ var break_t := FIRST_DELAY    # time to the next wave, counting down while there
 var active := true
 var spawn_near := false       # --wave-now: spawn close by in front of the camera, for screenshots
 var blackout := false
+var blackout_blocked := false  # tycoon solar array: the lights never fail
 var blood_moon := false
 var _queue: Array = []        # kinds still to spawn, in order
 var _gap := 0.0
@@ -115,7 +116,7 @@ func _process(delta: float) -> void:
 func _start_wave() -> void:
 	wave += 1
 	plan = plan_for(wave)
-	blackout = bool(plan.get("blackout", false))
+	blackout = bool(plan.get("blackout", false)) and not blackout_blocked
 	blood_moon = bool(plan.get("blood_moon", false))
 	_queue = []
 	for k in kinds_in(plan):

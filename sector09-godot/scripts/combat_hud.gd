@@ -287,6 +287,35 @@ func _game_over() -> void:
 	retry.grab_focus()
 
 
+## The tycoon helicopter launched: escape, or stay on for Endless Prestige (2x income).
+func escape(on_prestige: Callable) -> void:
+	if player.dead or _over:
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	player.ui_open = true
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.add_child(UIKit.label("The helicopter lifts off. You made it out of Sector 09.", 20, UIKit.TEXT))
+	v.add_child(UIKit.label("Infected killed: %d      Cash: $%d" % [director.kills, player.cash], 20, UIKit.WARM))
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var go_on: Button
+	go_on = UIKit.button("ENDLESS PRESTIGE  (2x cash)", func() -> void:
+		_won.queue_free(); _won = null
+		player.ui_open = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		on_prestige.call(), 320)
+	var menu := UIKit.button("MAIN MENU", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"), 200)
+	row.add_child(go_on); row.add_child(menu)
+	v.add_child(row)
+	_won = UIKit.dialog("ESCAPED", v, func() -> void: pass)
+	var back := _won.get_meta("back", null) as Button
+	if back:
+		back.visible = false
+	_root.add_child(_won)
+	go_on.grab_focus()
+
+
 ## Wave 10 cleared.
 func _victory() -> void:
 	await get_tree().create_timer(1.5).timeout

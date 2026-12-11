@@ -214,6 +214,7 @@ func _physics_process(delta: float) -> void:
 		dist = Vector2(to_target.x, to_target.z).length()
 
 	var bar: Node = _barricade_in_reach() if kind != "spitter" else null
+	var mach: Node = _machine_in_reach() if kind != "spitter" and bar == null else null
 	var want := Vector3.ZERO
 	var face := Vector3.ZERO
 	if stagger > 0.0:
@@ -234,6 +235,12 @@ func _physics_process(delta: float) -> void:
 		face = -bar.outward
 		if attack_cd <= 0.0:
 			_begin_attack(bar, -bar.outward)
+	elif mach != null and (not alive_target or dist > attack_range):
+		# a tycoon machine in the way: smash it
+		var md: Vector3 = (mach as Node3D).global_position - global_position
+		face = Vector3(md.x, 0, md.z)
+		if attack_cd <= 0.0:
+			_begin_attack(mach, face)
 	elif alive_target:
 		if repath <= 0.0:
 			agent.target_position = _nav_goal()
@@ -280,11 +287,37 @@ func _physics_process(delta: float) -> void:
 
 ## Where the navigation agent should head. Runners rush a gate that has no barricade.
 func _nav_goal() -> Vector3:
+	if kind == "breacher":   # breachers go for the nearest standing machine (tycoon mode)
+		var m := _nearest_machine(45.0)
+		if m != null:
+			return m.global_position
 	if kind == "runner" and shelter and shelter.in_safe_zone(target.global_position) and not shelter.in_safe_zone(global_position):
 		var gp: Vector3 = shelter.nearest_open_gate_point(global_position)
 		if gp != Vector3.INF and Vector2(global_position.x - gp.x, global_position.z - gp.z).length() > 5.0:
 			return gp
 	return target.global_position
+
+
+## The nearest standing tycoon machine within `r` metres, or null.
+func _nearest_machine(r: float) -> Node3D:
+	var best: Node3D = null
+	var best_d := r
+	for m in get_tree().get_nodes_in_group("tycoon_machines"):
+		if m.standing():
+			var d := Vector2(m.global_position.x - global_position.x, m.global_position.z - global_position.z).length()
+			if d < best_d:
+				best = m; best_d = d
+	return best
+
+
+## A standing tycoon machine this zombie is touching, or null.
+func _machine_in_reach() -> Node:
+	var m := _nearest_machine(3.5)
+	if m != null:
+		var d := Vector2(m.global_position.x - global_position.x, m.global_position.z - global_position.z).length()
+		if d < float(m.get("radius")) + 0.9 + _radius:
+			return m
+	return null
 
 
 ## The nearest standing barricade this zombie is pressed against from the outside, or null.

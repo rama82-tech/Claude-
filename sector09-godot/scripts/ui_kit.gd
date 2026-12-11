@@ -148,6 +148,8 @@ static func settings_form(on_change: Callable = Callable()) -> Control:
 	time.item_selected.connect(func(i: int) -> void: GameSettings.start_at_night = i == 0; changed.call())
 	_row(g, "Start at", time)
 
+	_row(g, "Tycoon mode (floor pads)", _check(GameSettings.tycoon,
+		func(on: bool) -> void: GameSettings.tycoon = on; changed.call()))
 	_row(g, "Mouse sensitivity", _slider(0.3, 2.5, 0.05, GameSettings.mouse_sens, "%.2f×",
 		func(v: float) -> void: GameSettings.mouse_sens = v; changed.call()))
 	_row(g, "Field of view", _slider(50, 90, 1, GameSettings.fov, "%d°",

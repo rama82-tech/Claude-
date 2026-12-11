@@ -79,6 +79,7 @@ var kills := 0
 var cash := 0
 var streak := 0                  # kills in a row without taking damage
 var hunger := 100.0
+var speed_mult := 1.0            # tycoon Well-Fed bonus
 var hunger_rate := 0.0           # points per second, set by the wave director
 var food := {"beans": 0, "ration": 0}
 var ui_open := false             # the shop is open: no shooting, no mouse look
@@ -654,6 +655,7 @@ func _physics_process(delta: float) -> void:
 	var aiming := Input.is_action_pressed("aim") or auto_aim or hipfire_t > 0.0
 	var sprint := Input.is_action_pressed("sprint") and dir.length() > 0.1 and not aiming and stamina > 0.0
 	var speed := RUN_SPEED if sprint else AIM_SPEED if aiming else WALK_SPEED
+	speed *= speed_mult
 	if shove_t > 0.0:
 		speed *= 0.5
 	stamina = clampf(stamina + (-28.0 if sprint else 22.0) * delta, 0.0, 100.0)
