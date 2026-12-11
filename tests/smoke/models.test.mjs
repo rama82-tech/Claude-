@@ -14,11 +14,11 @@ async function standOnRoad(page) {
   await page.waitForFunction(() => window.__game.player.grounded(), null, { timeout: 30000 });
 }
 
-test('walking swings the ozz-animated legs and vehicles use GLB meshes', async () => {
+test('walking swings the code-built legs and vehicles use code-built meshes', async () => {
   const g = await openGame();
   try {
     await ready(g.page);
-    assert.equal(await g.page.evaluate(() => window.__game.vehicleModelSource()), 'glb');
+    assert.equal(await g.page.evaluate(() => window.__game.vehicleModelSource()), 'code');
     await standOnRoad(g.page);
     await g.page.keyboard.down('KeyW');
     const angles = new Set();

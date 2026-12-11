@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildHumanoid } from './humanoid.js';
+import { buildHumanoid, JACK } from './humanoid.js';
 import { BlobShadow } from '../engine/blobShadow.js';
 import { PS2 } from '../engine/style.js';
 import { createHealth } from '../gameplay/health.js';
@@ -44,7 +44,7 @@ export class Player {
     this.gravityVec = new J.Vec3(0, -GRAVITY, 0);
     this.tmp = new J.Vec3(0, 0, 0);
 
-    const colors = { shirt: 0xd9a21b, pants: 0x2a3a5a, skin: 0xe0b090 };
+    const colors = JACK;
     // ozz-driven GLB character when the model assets are loaded, otherwise the code-built humanoid
     this.model = ctx.models?.character ? ctx.models.character(colors) : buildHumanoid(colors);
     this.model.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
