@@ -276,7 +276,7 @@ func try_buy(id: String) -> bool:
 func debug_build(ids: PackedStringArray) -> void:
 	for id in ids:
 		if pads.has(id):
-			var short := pad_cost(id) - player.cash
+			var short: int = pad_cost(id) - int(player.cash)
 			if short > 0:
 				player.add_cash(short)
 			try_buy(id)

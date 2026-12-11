@@ -52,6 +52,19 @@ The Sector 09 map and The Last Survivor character from the browser game, rebuilt
   machete $60, and per gate a wooden barricade $40 (repair $3-30), a spike trap $60 and a sentry turret $220
   (`scripts/shop_ui.gd`, `scripts/shelter.gd`). The shop locks again when the next wave starts. The four
   concrete HQ walls are fixed; the gates are the weak points. Barricades block zombies but not the survivor.
+- **Tycoon mode (default; Settings > "Tycoon mode", or `-- --classic` for the terminal shop).** The supply
+  terminal goes offline and the HQ floor grows glowing **Drop-Pads**: stand on one with enough cash for
+  0.35 s and it builds. Order: Scrap Press $50 (+$5 / 3 s) -> Field Kitchen $100 (a can of food every 15 s)
+  -> four Gate pads $75 (self-repairing barricades, +5 HP/s between waves) -> Ammo & Turret Foundry $220
+  (sentries at every gate, free ammo in the HQ) -> Zombie Bio-Processor $400 (kills within 34 m of the HQ pay
+  +$15 straight into your wallet, no bill). Then four district claims outside the walls: Convenience Store
+  $500 (greenhouse: no hunger, +20 % speed), Industrial Yard $750 (refinery: the press pays $50, plus Tesla
+  coils at the gates), Overgrown Park $1,000 (solar: no Blackout, sentries fire 1.6x faster) and Highway
+  Blockade $1,500 (helipad). The Helicopter pad is $5,000: escape, or take **Endless Prestige** (2x income).
+  Breachers hunt machines; a wrecked one pays nothing until its $25 repair pad is used (a lost gate shows a $25
+  rebuild pad). The panel on the left shows passive $/s and the manual-vs-auto income split.
+  Logic: `scripts/tycoon.gd`, `tycoon_pad.gd`, `tycoon_machine.gd`; numbers mirror `prototypes/zombie-tycoon`.
+  Demo flags: `--build=press,kitchen,gate0,...` buys pads for screenshots. `tests/tycoon_test.gd` covers it.
 - **Weapons and food:** pickups float over a glowing ring; walk over one to take it. The shotgun lies
   in the yard: 8 pellets a shot, 6 shells a load, and shell boxes top it up. The machete is in the
   store: a melee swing for 60 damage. Cans of beans heal 15 (+35 food) and ration packs heal 30 (+70 food); food stays on
@@ -85,6 +98,7 @@ start at night or day, mouse sensitivity, field of view, grass, shadows, fullscr
 WASD move · Shift sprint · left mouse fire · right mouse aim · 1 / 2 / 3 or wheel weapons · Space shove ·
 R reload · Q eat · E use / shop · F flashlight · T day/night · Esc pause.
 
+`tests/tycoon_test.gd` checks the tycoon pads, machines, repairs and helipad. The older tests run in classic (shop) mode.
 `tests/pickups_test.gd` checks food, the shotgun, the machete, shells, switching and the terminal shop.
 `tests/economy_test.gd` checks the four kinds, the wave plan, cash drops and decay, the multipliers, hunger, the
 shop, barricade chewing, acid, the Blackout and the Blood Moon.

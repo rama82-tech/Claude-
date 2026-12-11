@@ -28,7 +28,7 @@ var _t := 0.0
 func _ready() -> void:
 	_t = randf() * 6.0
 	_disc_mat = StandardMaterial3D.new()
-	_disc_mat.albedo_color = color
+	_disc_mat.albedo_color = color.darkened(0.55)
 	_disc_mat.emission_enabled = true; _disc_mat.emission = color
 	_disc_mat.roughness = 0.4
 	_disc = MeshInstance3D.new()
@@ -60,13 +60,13 @@ func _ready() -> void:
 
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.pixel_size = 0.011
+	_label.pixel_size = 0.017
 	_label.font_size = 44
 	_label.outline_size = 14
 	_label.outline_modulate = Color(0, 0, 0, 0.9)
 	_label.no_depth_test = true
 	_label.fixed_size = false
-	_label.position.y = 4.0
+	_label.position.y = 4.4
 	add_child(_label)
 
 	_light = OmniLight3D.new()

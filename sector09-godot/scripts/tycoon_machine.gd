@@ -34,7 +34,7 @@ func _ready() -> void:
 		"helipad": _build_helipad()
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.pixel_size = 0.012; _label.font_size = 36; _label.outline_size = 12
+	_label.pixel_size = 0.018; _label.font_size = 36; _label.outline_size = 12
 	_label.outline_modulate = Color(0, 0, 0, 0.9)
 	_label.no_depth_test = true
 	_label.position.y = 4.3 if kind != "helipad" else 3.0
