@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Last Ration Tycoon 3D - prototype</title>
+<meta name="claude:search" content="A 3D top-down zombie survival tycoon prototype built with three.js. Shoot zombies for cash, then step onto glowing beam pads to build machines, gate barricades, turrets and a bio-processor, claim four outer districts and launch an escape helicopter. Low-poly shapes with shadows, day and blackout lighting; also called a 3D tower-defense tycoon or Roblox-style tycoon shooter.">
+<style>
+  html,body{margin:0;height:100%;background:#07090c;overflow:hidden;font-family:system-ui,sans-serif}
+  #stage{position:relative;width:min(100vw,160vh);height:min(62.5vw,100vh);margin:0 auto;top:50%;transform:translateY(-50%);cursor:crosshair}
+  #stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #hud{pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head><body>
+<div id="stage"><canvas id="gl"></canvas><canvas id="hud" width="960" height="600"></canvas></div>
+<script type="module">
+"use strict";
+// LAST RATION TYCOON 3D - throwaway prototype. The simulation (everything down to the input section)
+// is the same code as ../zombie-tycoon/index.html, so the balance there applies here. Only the view differs.
+// WASD move, mouse aim + hold to fire, R reload, F3 debug HUD.
+import * as THREE from 'three';
+const T = {
+  PLAYER_SPEED: 190, WELLFED: 1.2, PLAYER_HP: 100, FIRE_CD: 0.2, DMG: 20, MAG: 12, RELOAD: 1.0, AMMO_MAX: 120,
+  BILL_LIFE: 10, PAD_HOLD: 0.35, HUNGER_DRAIN: 1.1, RATION: 50, EAT_AT: 40, START_RATIONS: 2,
+  REPAIR: 25, BIO_BONUS: 15, PERIM: 560,                 // bio-processor converts kills inside this radius of HQ
+  PRESS_YIELD: 5, REFINERY_YIELD: 50, PRESS_EVERY: 3, KITCHEN_EVERY: 15, KITCHEN_CAP: 6,
+  GATE_HEAL: 5, GATE_HP: 400, WALL_DMG: 0.5,                            // auto-heal per second between waves
+  TURRET_CD: 0.55, TURRET_DMG: 8, TURRET_RANGE: 300, SOLAR_BOOST: 1.6,
+  TESLA_CD: 1.3, TESLA_DMG: 25, TESLA_RANGE: 190, TESLA_CHAINS: 3,
+  PREP_FIRST: 25, PREP: 20, SPAWN_GAP: 0.7, BLOOD_MOON: 10, BLACKOUT: [6, 7, 8],
+  HELI_COST: 5000, ENDLESS_MULT: 2,
+};
+const KIND = {   // hp, speed px/s, radius, bounty, colour, melee dmg, wall multiplier
+  walker:   { hp: 40,   sp: 62,  r: 13, val: 10,  col: '#7a9a6a', dmg: 8 },
+  runner:   { hp: 25,   sp: 130, r: 11, val: 20,  col: '#d6c45a', dmg: 6 },
+  spitter:  { hp: 30,   sp: 60,  r: 12, val: 35,  col: '#6ee046', dmg: 5 },
+  breacher: { hp: 300,  sp: 42,  r: 22, val: 100, col: '#b85c4a', dmg: 14, wall: 3 },
+  boss:     { hp: 4000, sp: 48,  r: 34, val: 250, col: '#a040c0', dmg: 30, wall: 4 },
+};
+const WW = 2000, WH = 2000, CX = 1000, CY = 1000, HH = 280, GAP = 55, WT = 14, VW = 960, VH = 600;
+const L = CX - HH, R = CX + HH, TP = CY - HH, BT = CY + HH;
+
+// ---- the pads (cost, place, when they appear) -------------------------------------------------
+const own = () => S.own;
+const PADS = [
+  { id: 'press',   name: 'SCRAP PRESS',   cost: 50,  x: CX - 110, y: CY - 110, col: '#ffb020', vis: () => true,                       desc: '+$5 every 3 s' },
+  { id: 'kitchen', name: 'FIELD KITCHEN', cost: 100, x: CX + 110, y: CY - 110, col: '#ff7a45', vis: () => own().press,                desc: '1 ration / 15 s' },
+  { id: 'gateN',   name: 'N GATE',        cost: 75,  x: CX,       y: TP + 75,   col: '#59d3ff', vis: () => own().kitchen,              desc: 'barricade, self-heals' },
+  { id: 'gateE',   name: 'E GATE',        cost: 75,  x: R - 75,   y: CY,        col: '#59d3ff', vis: () => own().kitchen,              desc: 'barricade, self-heals' },
+  { id: 'gateS',   name: 'S GATE',        cost: 75,  x: CX,       y: BT - 75,   col: '#59d3ff', vis: () => own().kitchen,              desc: 'barricade, self-heals' },
+  { id: 'gateW',   name: 'W GATE',        cost: 75,  x: L + 75,   y: CY,        col: '#59d3ff', vis: () => own().kitchen,              desc: 'barricade, self-heals' },
+  { id: 'foundry', name: 'AMMO & TURRET FOUNDRY', cost: 220, x: CX - 110, y: CY + 110, col: '#ff4d4d', vis: () => anyGate(),           desc: 'corner turrets + free ammo' },
+  { id: 'bio',     name: 'BIO-PROCESSOR', cost: 400, x: CX + 110, y: CY + 110, col: '#9bff4d', vis: () => own().foundry,              desc: 'kills near HQ pay +$15, no bills' },
+  { id: 'claimNW', name: 'CLAIM: CONVENIENCE STORE', cost: 500,  x: L - 90, y: TP - 90, col: '#4dffb0', vis: () => own().bio, desc: 'greenhouse: no hunger, +20% speed' },
+  { id: 'claimNE', name: 'CLAIM: INDUSTRIAL YARD',   cost: 750,  x: R + 90, y: TP - 90, col: '#ffd24d', vis: () => own().bio, desc: 'refinery $50/3 s + tesla coils' },
+  { id: 'claimSW', name: 'CLAIM: OVERGROWN PARK',    cost: 1000, x: L - 90, y: BT + 90, col: '#b0ff4d', vis: () => own().bio, desc: 'solar: no blackout, faster turrets' },
+  { id: 'claimSE', name: 'CLAIM: HIGHWAY BLOCKADE',  cost: 1500, x: R + 90, y: BT + 90, col: '#ff9a4d', vis: () => own().bio, desc: 'unlocks the helipad' },
+  { id: 'heli',    name: 'FUEL & LAUNCH HELICOPTER', cost: T.HELI_COST, x: 1500, y: 1640, col: '#ffe27a', vis: () => own().claimSE, desc: 'win the run (or go Endless 2x)' },
+];
+const DISTRICT = {   // where each claimed district's machine stands
+  claimNW: { m: 'greenhouse', name: 'GREENHOUSE',  x: 500,  y: 500,  col: '#2faa6a', hp: 250 },
+  claimNE: { m: 'refinery',   name: 'REFINERY',    x: 1500, y: 500,  col: '#c29b24', hp: 300 },
+  claimSW: { m: 'solar',      name: 'SOLAR ARRAY', x: 500,  y: 1500, col: '#7bb52a', hp: 250 },
+  claimSE: { m: 'helipad',    name: 'HELIPAD',     x: 1500, y: 1500, col: '#8a8f99', hp: 400 },
+};
+const MACH_HP = { press: 150, kitchen: 150, foundry: 200, bio: 200 };
+const ZONES = [   // for the ground tint + labels
+  { x: 0,    y: 0,    w: CX, h: CY, name: 'NORTH-WEST  Convenience Store', col: '#16241d' },
+  { x: CX,   y: 0,    w: CX, h: CY, name: 'NORTH-EAST  Industrial Yard',   col: '#2a2619' },
+  { x: 0,    y: CY,   w: CX, h: CY, name: 'SOUTH-WEST  Overgrown Park',    col: '#18261a' },
+  { x: CX,   y: CY,   w: CX, h: CY, name: 'SOUTH-EAST  Highway Blockade',  col: '#202228' },
+];
+
+// ---- geometry ----------------------------------------------------------------------------------
+const WALLS = [
+  { x: L - WT, y: TP - WT, w: (CX - GAP) - (L - WT), h: 2 * WT }, { x: CX + GAP, y: TP - WT, w: (R + WT) - (CX + GAP), h: 2 * WT },
+  { x: L - WT, y: BT - WT, w: (CX - GAP) - (L - WT), h: 2 * WT }, { x: CX + GAP, y: BT - WT, w: (R + WT) - (CX + GAP), h: 2 * WT },
+  { x: L - WT, y: TP - WT, w: 2 * WT, h: (CY - GAP) - (TP - WT) }, { x: L - WT, y: CY + GAP, w: 2 * WT, h: (BT + WT) - (CY + GAP) },
+  { x: R - WT, y: TP - WT, w: 2 * WT, h: (CY - GAP) - (TP - WT) }, { x: R - WT, y: CY + GAP, w: 2 * WT, h: (BT + WT) - (CY + GAP) },
+];
+const GATE_DEF = [   // x,y = centre of the gap, n = outward normal
+  { id: 'gateN', x: CX, y: TP, nx: 0,  ny: -1, rect: { x: CX - GAP, y: TP - WT, w: 2 * GAP, h: 2 * WT } },
+  { id: 'gateE', x: R,  y: CY, nx: 1,  ny: 0,  rect: { x: R - WT, y: CY - GAP, w: 2 * WT, h: 2 * GAP } },
+  { id: 'gateS', x: CX, y: BT, nx: 0,  ny: 1,  rect: { x: CX - GAP, y: BT - WT, w: 2 * GAP, h: 2 * WT } },
+  { id: 'gateW', x: L,  y: CY, nx: -1, ny: 0,  rect: { x: L - WT, y: CY - GAP, w: 2 * WT, h: 2 * GAP } },
+];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const inHQ = (x, y) => Math.abs(x - CX) < HH && Math.abs(y - CY) < HH;
+function touch(e, r, pad) {   // circle within `pad` of a rectangle?
+  const nx = clamp(e.x, r.x, r.x + r.w), ny = clamp(e.y, r.y, r.y + r.h);
+  return Math.hypot(e.x - nx, e.y - ny) < e.r + pad;
+}
+function pushOut(e, r) {
+  const nx = clamp(e.x, r.x, r.x + r.w), ny = clamp(e.y, r.y, r.y + r.h);
+  const dx = e.x - nx, dy = e.y - ny, d = Math.hypot(dx, dy);
+  if (d >= e.r) return false;
+  if (d === 0) {
+    const l = e.x - r.x, rt = r.x + r.w - e.x, t = e.y - r.y, b = r.y + r.h - e.y, m = Math.min(l, rt, t, b);
+    if (m === l) e.x = r.x - e.r; else if (m === rt) e.x = r.x + r.w + e.r; else if (m === t) e.y = r.y - e.r; else e.y = r.y + r.h + e.r;
+  } else { const k = (e.r - d) / d; e.x += dx * k; e.y += dy * k; }
+  return true;
+}
+
+// ---- state -------------------------------------------------------------------------------------
+let S;
+function reset() {
+  S = {
+    t: 0, cash: 0, cashMul: 1, state: 'play',                          // play | dead | won
+    p: { x: CX, y: CY, r: 12, hp: T.PLAYER_HP, ammo: T.AMMO_MAX, mag: T.MAG, reload: 0, cd: 0, hunger: 100, rations: T.START_RATIONS, ang: 0 },
+    own: {}, machines: [], gates: GATE_DEF.map(g => ({ ...g, bar: null })), turrets: [], zombies: [], bills: [], acid: [], fx: [], texts: [],
+    wave: 0, phase: 'prep', timer: T.PREP_FIRST, queue: [], spawnT: 0, sides: [0], blackout: false, bm: false,
+    padHold: 0, padOn: null, log: [], firstPadAt: null, buys: [], msg: '', msgT: 0, timers: { press: 0, kitchen: 0 }, kills: 0, manualTotal: 0, autoTotal: 0,
+  };
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) S.turrets.push({ x: CX + sx * (HH - 30), y: CY + sy * (HH - 30), cd: 0 });
+}
+const mach = id => S.machines.find(m => m.id === id);
+const working = id => { const m = mach(id); return !!m && !m.broken; };
+const anyGate = () => GATE_DEF.some(g => S.own[g.id]);
+function say(s, t = 3) { S.msg = s; S.msgT = t; }
+function addCash(n, src, x, y) {
+  S.cash += n; S.log.push([S.t, n, src]);
+  if (src === 'manual') S.manualTotal += n; else S.autoTotal += n;
+  if (x !== undefined) S.texts.push({ x, y, s: '+$' + n, t: 1.1, col: src === 'auto' ? '#9bff4d' : '#ffe27a' });
+}
+
+// ---- buying ------------------------------------------------------------------------------------
+function visiblePads() {
+  const out = [];
+  for (const p of PADS) if (!S.own[p.id] && p.vis()) out.push(p);
+  for (const m of S.machines) if (m.broken) out.push({ id: 'rep_' + m.id, name: 'REPAIR ' + m.name, cost: T.REPAIR, x: m.x, y: m.y + 70, col: '#4de0ff', repair: m });
+  for (const g of S.gates) if (g.bar && g.bar.hp <= 0) {
+    const d = PADS.find(p => p.id === g.id);
+    out.push({ id: 'rep_' + g.id, name: 'REPAIR ' + g.id.slice(-1) + ' GATE', cost: T.REPAIR, x: d.x, y: d.y, col: '#4de0ff', repairGate: g });
+  }
+  return out;
+}
+function buy(p) {
+  if (S.cash < p.cost) return false;
+  S.cash -= p.cost; S.buys.push([S.t, p.id]); beep(660, .08);
+  if (S.firstPadAt === null) S.firstPadAt = S.t;
+  if (p.repair) { p.repair.hp = p.repair.max; p.repair.broken = false; say(p.repair.name + ' back online'); return true; }
+  if (p.repairGate) { p.repairGate.bar.hp = T.GATE_HP; say('Gate rebuilt'); return true; }
+  S.own[p.id] = true;
+  if (p.id === 'press' || p.id === 'kitchen' || p.id === 'foundry' || p.id === 'bio') {
+    S.machines.push({ id: p.id, name: p.name.split(' ')[0] === 'AMMO' ? 'FOUNDRY' : p.name, x: p.x, y: p.y, w: 56, h: 56, hp: MACH_HP[p.id], max: MACH_HP[p.id], col: p.col, broken: false });
+    say(p.name + ' built: ' + p.desc);
+  } else if (p.id.startsWith('gate')) {
+    S.gates.find(g => g.id === p.id).bar = { hp: T.GATE_HP, max: T.GATE_HP }; say('Gate barricade up');
+  } else if (DISTRICT[p.id]) {
+    const d = DISTRICT[p.id];
+    S.machines.push({ id: d.m, name: d.name, x: d.x, y: d.y, w: 90, h: 70, hp: d.hp, max: d.hp, col: d.col, broken: false, outside: true, noTarget: d.m === 'helipad' });
+    say(d.name + ' claimed: ' + p.desc, 4);
+  } else if (p.id === 'heli') {
+    S.state = 'won'; say('ESCAPED!', 99);
+  }
+  return true;
+}
+
+// ---- audio (one debug beep) ---------------------------------------------------------------------
+let AC = null;
+function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.value = .05; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch (e) {} }
+
+// ---- waves -------------------------------------------------------------------------------------
+function buildQueue(n) {
+  const q = [];
+  const walkers = 3 + 2 * n, runners = n >= 2 ? n : 0, spitters = n >= 4 ? Math.floor(n / 2) : 0, breachers = n >= 5 ? Math.floor((n - 3) / 2) : 0;
+  for (let i = 0; i < walkers; i++) q.push('walker');
+  for (let i = 0; i < runners; i++) q.push('runner');
+  for (let i = 0; i < spitters; i++) q.push('spitter');
+  for (let i = 0; i < breachers; i++) q.push('breacher');
+  for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+  if (n >= 10 && (n === 10 || n % 5 === 0)) q.push('boss');
+  return q;
+}
+function startWave() {
+  S.wave++; S.phase = 'wave'; S.queue = buildQueue(S.wave); S.spawnT = 0;
+  const sides = [0, 1, 2, 3].sort(() => Math.random() - .5); S.sides = sides.slice(0, S.wave < 2 ? 1 : S.wave < 4 ? 2 : 3);
+  S.bm = S.wave === T.BLOOD_MOON;
+  S.blackout = T.BLACKOUT.includes(S.wave) && !working('solar');
+  say(S.bm ? 'BLOOD MOON - wave ' + S.wave + ' pays double!' : S.blackout ? 'BLACKOUT - wave ' + S.wave : 'Wave ' + S.wave, 3.5);
+}
+function spawnZ(kind) {
+  const side = S.sides[Math.floor(Math.random() * S.sides.length)], k = KIND[kind];
+  let x, y; const a = rnd(160, WW - 160);
+  if (side === 0) { x = a; y = 50; } else if (side === 2) { x = a; y = WH - 50; } else if (side === 1) { x = WW - 50; y = a; } else { x = 50; y = a; }
+  const hpm = (1 + 0.04 * (S.wave - 1)) * (S.wave > 10 ? 1 + 0.15 * (S.wave - 10) : 1);
+  S.zombies.push({ x, y, r: k.r, k: kind, hp: k.hp * hpm, max: k.hp * hpm, spm: rnd(.9, 1.1), cd: rnd(0, 1), stage: 0, gate: null, flash: 0 });
+}
+function killZ(z) {
+  const k = KIND[z.k]; S.kills++;
+  const val = Math.round(k.val * (S.bm ? 2 : 1) * S.cashMul);
+  if (working('bio') && Math.hypot(z.x - CX, z.y - CY) < T.PERIM) addCash(val + Math.round(T.BIO_BONUS * S.cashMul), 'auto', z.x, z.y);
+  else S.bills.push({ x: z.x, y: z.y, val, t: 0, type: 'cash' });
+  if (Math.random() < .14) S.bills.push({ x: z.x + 10, y: z.y + 6, val: 12, t: 0, type: 'ammo', life: 25 });
+  if (!working('greenhouse') && Math.random() < .05) S.bills.push({ x: z.x - 10, y: z.y + 6, val: 1, t: 0, type: 'ration', life: 25 });
+}
+
+// ---- update ------------------------------------------------------------------------------------
+function zTarget(z) {
+  const p = S.p, pin = inHQ(p.x, p.y), zin = inHQ(z.x, z.y);
+  let best = null, bd = 150;
+  for (const m of S.machines) { if (m.broken || m.noTarget) continue; const d = dist(z, m); if (d < bd) { bd = d; best = m; } }
+  if (best && dist(z, p) > 110) return { x: best.x, y: best.y, m: best };
+  if (pin === zin) { z.stage = 0; z.gate = null; return { x: p.x, y: p.y, p: true }; }
+  if (!z.gate) { let bg = null, bdd = 1e9; for (const g of S.gates) { const d = Math.hypot(z.x - g.x, z.y - g.y); if (d < bdd) { bdd = d; bg = g; } } z.gate = bg; z.stage = 0; }
+  const g = z.gate, s = zin ? 1 : -1;      // from outside: near point is outward, from inside: near point is inward
+  const near = { x: g.x + g.nx * 55 * -s, y: g.y + g.ny * 55 * -s }, far = { x: g.x + g.nx * 55 * s, y: g.y + g.ny * 55 * s };
+  if (z.stage === 0 && Math.hypot(z.x - near.x, z.y - near.y) < 28) z.stage = 1;
+  const tp = z.stage === 0 ? near : far;
+  return { x: tp.x, y: tp.y, gate: true };
+}
+function hurtPlayer(n) { S.p.hp -= n; S.fx.push({ x: S.p.x, y: S.p.y, t: .2, ring: 16, col: '#f55' }); if (S.p.hp <= 0 && S.state === 'play') { S.state = 'dead'; say('YOU DIED  -  press Enter', 99); } }
+function updZ(z, dt) {
+  const k = KIND[z.k]; z.cd -= dt; z.flash -= dt;
+  const t = zTarget(z); const dx = t.x - z.x, dy = t.y - z.y, d = Math.hypot(dx, dy) || 1; let sp = k.sp * z.spm;
+  if (z.k === 'spitter' && t.p && d < 260) { sp = 0; if (z.cd <= 0) { z.cd = 2.4; const a = Math.atan2(dy, dx); S.acid.push({ x: z.x, y: z.y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, t: 0 }); } }
+  else if (t.p && d < z.r + S.p.r + 4) { sp = 0; if (z.cd <= 0) { z.cd = .8; hurtPlayer(k.dmg); } }
+  else if (t.m && d < z.r + 30) { sp = 0; t.m.hp -= k.dmg * 1.2 * dt * (k.wall || 1); if (t.m.hp <= 0) { t.m.hp = 0; t.m.broken = true; say(t.m.name + ' OFFLINE - step on its repair pad', 4); } }
+  z.x += dx / d * sp * dt; z.y += dy / d * sp * dt; if (d > 1) z.face = Math.atan2(dy, dx);
+  for (const o of S.zombies) { if (o === z) continue; const ox = z.x - o.x, oy = z.y - o.y, od = Math.hypot(ox, oy), mn = z.r + o.r - 4; if (od > 0 && od < mn) { const f = (mn - od) / od * .5; z.x += ox * f; z.y += oy * f; } }
+  for (const w of WALLS) pushOut(z, w);
+  for (const g of S.gates) if (g.bar && g.bar.hp > 0) {
+    const hit = touch(z, g.rect, 3); pushOut(z, g.rect);
+    if (hit) { g.bar.hp -= k.dmg * T.WALL_DMG * (k.wall || 1) * dt; if (g.bar.hp <= 0) { g.bar.hp = 0; say(g.id.slice(-1) + ' gate destroyed!', 3); } }
+  }
+  z.x = clamp(z.x, 10, WW - 10); z.y = clamp(z.y, 10, WH - 10);
+}
+function damageZ(z, n) { z.hp -= n; z.flash = .08; if (z.hp <= 0) { z.dead = true; killZ(z); } }
+
+function update(dt) {
+  if (S.state === 'dead') return;
+  S.t += dt; const p = S.p;
+  // timers / texts
+  S.msgT -= dt; S.log = S.log.filter(e => S.t - e[0] < 30);
+  for (const x of S.texts) { x.t -= dt; x.y -= 24 * dt; } S.texts = S.texts.filter(x => x.t > 0);
+  for (const f of S.fx) f.t -= dt; S.fx = S.fx.filter(f => f.t > 0);
+  if (S.state === 'won') return;
+  // player
+  let mx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), my = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  const ml = Math.hypot(mx, my) || 1, spd = T.PLAYER_SPEED * (working('greenhouse') ? T.WELLFED : 1);
+  p.x += mx / ml * spd * dt; p.y += my / ml * spd * dt;
+  for (const w of WALLS) pushOut(p, w);
+  p.x = clamp(p.x, 12, WW - 12); p.y = clamp(p.y, 12, WH - 12);
+  p.ang = window.__botAng !== undefined ? window.__botAng : Math.atan2(aim.y - p.y, aim.x - p.x);
+  p.cd -= dt;
+  if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { const n = Math.min(T.MAG - p.mag, p.ammo); p.mag += n; p.ammo -= n; } }
+  if (keys.r && p.reload <= 0 && p.mag < T.MAG && p.ammo > 0) p.reload = T.RELOAD;
+  if (mouse.down && p.cd <= 0 && p.reload <= 0) {
+    if (p.mag > 0) {
+      p.mag--; p.cd = T.FIRE_CD; const a = p.ang + rnd(-.03, .03);
+      let hit = null, hd = 700;       // hitscan: nearest zombie whose circle the ray crosses
+      for (const z of S.zombies) {
+        const ox = z.x - p.x, oy = z.y - p.y, pr = ox * Math.cos(a) + oy * Math.sin(a); if (pr < 0 || pr > hd) continue;
+        const perp = Math.abs(-ox * Math.sin(a) + oy * Math.cos(a)); if (perp < z.r) { hit = z; hd = pr; }
+      }
+      let wall = hd; for (const g of S.gates) { /* shots do not pass barricades */ }
+      S.fx.push({ x: p.x, y: p.y, x2: p.x + Math.cos(a) * hd, y2: p.y + Math.sin(a) * hd, t: .06, col: '#fff7b0' });
+      if (hit) damageZ(hit, T.DMG);
+      if (p.mag === 0 && p.ammo > 0) p.reload = T.RELOAD;
+    } else if (p.ammo > 0) p.reload = T.RELOAD;
+  }
+  // hunger
+  if (!working('greenhouse')) p.hunger = Math.max(0, p.hunger - T.HUNGER_DRAIN * dt); else p.hunger = 100;
+  if (p.hunger <= T.EAT_AT && p.rations > 0) { p.rations--; p.hunger = Math.min(100, p.hunger + T.RATION); say('Ate a ration'); }
+  if (p.hunger <= 0) hurtPlayerSlow(2 * dt);
+  // HQ: regen, foundry refill
+  if (inHQ(p.x, p.y)) {
+    if (p.hp < T.PLAYER_HP && S.phase === 'prep') p.hp = Math.min(T.PLAYER_HP, p.hp + 4 * dt);
+    if (working('foundry')) { p.ammo = T.AMMO_MAX; if (p.mag < T.MAG && p.reload <= 0) p.mag = T.MAG; }
+  }
+  // pickups
+  for (const b of S.bills) {
+    b.t += dt; const d = dist(b, p);
+    if (d < 70) { b.x += (p.x - b.x) / d * 160 * dt; b.y += (p.y - b.y) / d * 160 * dt; }
+    if (d < 22) {
+      b.got = true;
+      if (b.type === 'cash') { addCash(b.val, 'manual', b.x, b.y); beep(880, .03); }
+      else if (b.type === 'ammo') { p.ammo = Math.min(T.AMMO_MAX, p.ammo + b.val); S.texts.push({ x: b.x, y: b.y, s: '+ammo', t: .9, col: '#9cf' }); }
+      else if (b.type === 'ration') { p.rations++; S.texts.push({ x: b.x, y: b.y, s: '+ration', t: .9, col: '#fc8' }); }
+    }
+    if (b.t > (b.life || T.BILL_LIFE)) b.got = true;
+  }
+  S.bills = S.bills.filter(b => !b.got);
+  // pads
+  const pads = visiblePads(); let on = null;
+  for (const pd of pads) if (Math.abs(p.x - pd.x) < 36 && Math.abs(p.y - pd.y) < 36) on = pd;
+  S.padOn = on;
+  if (on && S.cash >= on.cost) { S.padHold += dt; if (S.padHold >= T.PAD_HOLD) { buy(on); S.padHold = 0; } } else S.padHold = 0;
+  // machines
+  const press = working('press');
+  if (press) { S.timers.press += dt; if (S.timers.press >= T.PRESS_EVERY) { S.timers.press = 0; const y = working('refinery') ? T.REFINERY_YIELD : T.PRESS_YIELD; const m = mach('press'); addCash(Math.round(y * S.cashMul), 'auto', m.x, m.y - 40); } }
+  if (working('kitchen')) { S.timers.kitchen += dt; if (S.timers.kitchen >= T.KITCHEN_EVERY) { S.timers.kitchen = 0; if (p.rations < T.KITCHEN_CAP) { p.rations++; const m = mach('kitchen'); S.texts.push({ x: m.x, y: m.y - 40, s: '+ration', t: 1.1, col: '#fc8' }); } } }
+  // gates heal between waves
+  for (const g of S.gates) if (g.bar && g.bar.hp > 0 && g.bar.hp < g.bar.max && S.phase === 'prep') g.bar.hp = Math.min(g.bar.max, g.bar.hp + T.GATE_HEAL * dt);
+  // waves
+  if (S.phase === 'prep') { S.timer -= dt; if (S.timer <= 0) startWave(); }
+  else {
+    S.spawnT -= dt;
+    if (S.queue.length && S.spawnT <= 0) { spawnZ(S.queue.shift()); S.spawnT = T.SPAWN_GAP; }
+    if (!S.queue.length && S.zombies.length === 0) { S.phase = 'prep'; S.timer = T.PREP; S.blackout = false; S.bm = false; say('Wave ' + S.wave + ' cleared', 3); }
+  }
+  for (const z of S.zombies) updZ(z, dt);
+  // acid
+  for (const a of S.acid) { a.t += dt; a.x += a.vx * dt; a.y += a.vy * dt; if (Math.hypot(a.x - p.x, a.y - p.y) < p.r + 6) { hurtPlayer(10); a.t = 9; } for (const w of WALLS) if (a.x > w.x && a.x < w.x + w.w && a.y > w.y && a.y < w.y + w.h) a.t = 9; }
+  S.acid = S.acid.filter(a => a.t < 2.5);
+  // defences
+  if (working('foundry')) for (const tr of S.turrets) {
+    tr.cd -= dt; if (tr.cd > 0) continue;
+    let best = null, bd = T.TURRET_RANGE; for (const z of S.zombies) { const d = dist(z, tr); if (d < bd) { bd = d; best = z; } }
+    if (best) { tr.ang = Math.atan2(best.y - tr.y, best.x - tr.x); tr.cd = T.TURRET_CD / (working('solar') ? T.SOLAR_BOOST : 1); S.fx.push({ x: tr.x, y: tr.y, x2: best.x, y2: best.y, t: .08, col: '#ff8a4d' }); damageZ(best, T.TURRET_DMG); }
+  }
+  if (working('refinery')) for (const g of S.gates) {
+    if (!S.own[g.id]) continue; g.cd = (g.cd || 0) - dt; if (g.cd > 0) continue;
+    const cx = g.x + g.nx * 75, cy = g.y + g.ny * 75; const near = S.zombies.filter(z => Math.hypot(z.x - cx, z.y - cy) < T.TESLA_RANGE).sort((a, b) => dist(a, { x: cx, y: cy }) - dist(b, { x: cx, y: cy })).slice(0, T.TESLA_CHAINS);
+    if (near.length) { g.cd = T.TESLA_CD; let px = cx, py = cy; for (const z of near) { S.fx.push({ x: px, y: py, x2: z.x, y2: z.y, t: .12, col: '#8fe8ff' }); px = z.x; py = z.y; damageZ(z, T.TESLA_DMG); } }
+  }
+  S.zombies = S.zombies.filter(z => !z.dead);
+}
+function hurtPlayerSlow(n) { S.p.hp -= n; if (S.p.hp <= 0 && S.state === 'play') { S.state = 'dead'; say('STARVED  -  press Enter', 99); } }
+
+
+
+// ---- input (3D: the mouse is projected onto the ground plane to aim) --------------------------
+const keys = {}, mouse = { x: 480, y: 300, down: false, nx: 0, ny: 0 }, aim = { x: CX, y: CY };
+let showDebug = true;
+const stage = document.getElementById('stage'), cv3 = document.getElementById('gl'), hud = document.getElementById('hud'), ctx = hud.getContext('2d');
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  if (k === 'enter' && S.state === 'dead') reset();
+  if (S.state === 'won') { if (k === 'e') { S.state = 'play'; S.cashMul = T.ENDLESS_MULT; say('ENDLESS PRESTIGE: all income x2', 4); } if (k === 'r') reset(); }
+  if (k === 'f3') showDebug = !showDebug;
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+stage.addEventListener('mousemove', e => { const r = stage.getBoundingClientRect(); mouse.nx = ((e.clientX - r.left) / r.width) * 2 - 1; mouse.ny = -(((e.clientY - r.top) / r.height) * 2 - 1); });
+stage.addEventListener('mousedown', () => { mouse.down = true; }); addEventListener('mouseup', () => { mouse.down = false; });
+stage.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---- three.js scene -----------------------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ canvas: cv3, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0e13); scene.fog = new THREE.Fog(0x0b0e13, 700, 1900);
+const camera = new THREE.PerspectiveCamera(50, VW / VH, 5, 4000);
+const CAM_OFF = new THREE.Vector3(0, 520, 340);
+const hemi = new THREE.HemisphereLight(0xb4c4e0, 0x2a2c32, 1.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0dc, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -560, right: 560, top: 560, bottom: -560, near: 10, far: 2000 }); sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
+const lamp = new THREE.PointLight(0xdde8ff, 0, 520, 1.2); scene.add(lamp);          // the survivor's torch (blackout)
+const rayc = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .85, metalness: .05, ...o });
+const geoBox = new THREE.BoxGeometry(1, 1, 1), geoCyl = new THREE.CylinderGeometry(1, 1, 1, 14), geoSph = new THREE.SphereGeometry(1, 14, 10);
+function box(w, h, d, mat, x = 0, y = 0, z = 0, cast = true) { const m = new THREE.Mesh(geoBox, mat); m.scale.set(w, h, d); m.position.set(x, y + h / 2, z); m.castShadow = cast; m.receiveShadow = true; return m; }
+function cyl(r, h, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geoCyl, mat); m.scale.set(r, h, r); m.position.set(x, y + h / 2, z); m.castShadow = true; m.receiveShadow = true; return m; }
+function sph(r, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geoSph, mat); m.scale.setScalar(r); m.position.set(x, y, z); m.castShadow = true; return m; }
+function labelTex(title, sub, col, hpf) {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 96; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, 320, 96); g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(2, 2, 316, 92);
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '700 22px system-ui'; g.fillText(title, 160, 32);
+  g.fillStyle = col; g.font = '800 30px system-ui'; g.fillText(sub, 160, 70);
+  if (hpf !== undefined) { g.fillStyle = '#400'; g.fillRect(20, 82, 280, 8); g.fillStyle = hpf > 0 ? '#6f6' : '#f44'; g.fillRect(20, 82, 280 * hpf, 8); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function makeSprite(tex, w) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, fog: false })); s.scale.set(w, w * 0.3, 1); return s; }
+function setSpriteTex(s, tex) { if (s.material.map) s.material.map.dispose(); s.material.map = tex; s.material.needsUpdate = true; }
+
+// ---- static world --------------------------------------------------------------------------------
+const world = new THREE.Group(); scene.add(world);
+for (const z of ZONES) { const m = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.h), M(new THREE.Color(z.col).multiplyScalar(1.8), { roughness: 1 })); m.rotation.x = -Math.PI / 2; m.position.set(z.x + z.w / 2, 0, z.y + z.h / 2); m.receiveShadow = true; world.add(m); }
+const grid = new THREE.GridHelper(WW, 20, 0x333a44, 0x232830); grid.position.set(WW / 2, .4, WH / 2); world.add(grid);
+const hqFloor = box(2 * HH, 2, 2 * HH, M(0x30343c), CX, -2, CY); world.add(hqFloor);
+for (const [rx, ry, rw, rh] of [[CX - 40, 0, 80, TP], [CX - 40, BT, 80, WH - BT], [0, CY - 40, L, 80], [R, CY - 40, WW - R, 80]]) world.add(box(rw, .6, rh, M(0x1b1d22), rx + rw / 2, 0, ry + rh / 2, false));
+for (const w of WALLS) world.add(box(w.w, 46, w.h, M(0x7b8290), w.x + w.w / 2, 0, w.y + w.h / 2));
+for (const z of ZONES) { const t = labelTex(z.name, ' ', '#667'); const m = new THREE.Mesh(new THREE.PlaneGeometry(320, 96), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: .55 })); m.rotation.x = -Math.PI / 2; m.position.set(z.x < 1 ? 200 : WW - 200, .8, z.y < 1 ? 80 : WH - 80); world.add(m); }
+let seed = 7; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 46; i++) {  // trees in the park, containers in the yard, cars on the highway, shopfronts in the store district
+  const q = Math.floor(rr() * 4), zx = (q % 2) * CX, zy = Math.floor(q / 2) * CY; const x = zx + 120 + rr() * (CX - 240), y = zy + 120 + rr() * (CY - 240);
+  if (Math.abs(x - CX) < HH + 140 && Math.abs(y - CY) < HH + 140) continue;
+  if (Math.hypot(x - DISTRICT.claimNW.x, y - DISTRICT.claimNW.y) < 110 || Math.hypot(x - DISTRICT.claimNE.x, y - DISTRICT.claimNE.y) < 110 || Math.hypot(x - DISTRICT.claimSW.x, y - DISTRICT.claimSW.y) < 110 || Math.hypot(x - DISTRICT.claimSE.x, y - DISTRICT.claimSE.y) < 120) continue;
+  const g = new THREE.Group(); g.position.set(x, 0, y);
+  if (q === 2) { g.add(cyl(5, 30, M(0x4a3524))); const c = new THREE.Mesh(new THREE.ConeGeometry(26, 70, 8), M(0x2f6b34)); c.position.y = 62; c.castShadow = true; g.add(c); }
+  else if (q === 1) { g.add(box(70, 34, 28, M([0x9a3b2e, 0x2e6a9a, 0xb08a2c][i % 3]))); g.rotation.y = rr() * 3; }
+  else if (q === 3) { g.add(box(46, 14, 22, M([0x7a8088, 0x8a3030, 0x30508a][i % 3]))); g.add(box(24, 10, 20, M(0x222a33), -2, 14, 0)); g.rotation.y = rr() * 6; }
+  else { g.add(box(70, 50 + rr() * 30, 56, M(0x6b665c))); g.rotation.y = rr() * 3; }
+  world.add(g);
+}
+
+// ---- dynamic entities ------------------------------------------------------------------------------
+const dyn = new THREE.Group(); scene.add(dyn);
+let lastS = null, E;
+function clearAll() {
+  while (dyn.children.length) dyn.remove(dyn.children[0]);
+  E = { pads: new Map(), machines: new Map(), gates: new Map(), turrets: [], coils: new Map(), zomb: new Map(), bills: new Map(), acid: new Map(), ring: null, playerG: null };
+  // player
+  const g = new THREE.Group(); const sk = M(0xe6c9a8), cl = M(0x4a5d78);
+  g.add(cyl(9, 22, cl, 0, 0, 0), sph(7, sk, 0, 32, 0), cyl(7, 4, M(0x3a3a2a), 0, 36, 0));
+  const pack = box(12, 18, 6, M(0x7c7a52), -9, 10, 0); g.add(pack);
+  const arm = box(18, 4, 4, cl, 14, 22, 4); const gun = box(14, 5, 4, M(0x222222), 26, 22, 4); g.add(arm, gun);
+  const aimLine = new THREE.Mesh(new THREE.PlaneGeometry(240, 1.5), new THREE.MeshBasicMaterial({ color: 0xfff1a0, transparent: true, opacity: .18, depthWrite: false })); aimLine.rotation.x = -Math.PI / 2; aimLine.position.set(150, 1.5, 0); g.add(aimLine);
+  dyn.add(g); E.playerG = g;
+  const ringGeo = new THREE.RingGeometry(36, 43, 40, 1, 0, .01); E.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); E.ring.rotation.x = -Math.PI / 2; E.ring.visible = false; dyn.add(E.ring);
+  E.fx = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, fog: false })); E.fxPos = new Float32Array(256 * 6); E.fxCol = new Float32Array(256 * 6);
+  E.fx.geometry.setAttribute('position', new THREE.BufferAttribute(E.fxPos, 3)); E.fx.geometry.setAttribute('color', new THREE.BufferAttribute(E.fxCol, 3)); E.fx.frustumCulled = false; dyn.add(E.fx);
+}
+function buildMachine(m) {
+  const g = new THREE.Group(); g.position.set(m.x, 0, m.y); const c = new THREE.Color(m.col);
+  const mt = M(c), dk = M(c.clone().multiplyScalar(.45)), glow = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.2 });
+  const parts = {};
+  switch (m.id) {
+    case 'press': g.add(box(56, 26, 56, dk)); parts.plate = box(40, 10, 40, mt, 0, 28, 0); g.add(parts.plate, box(8, 60, 8, mt, 22, 0, 22), box(8, 60, 8, mt, -22, 0, -22)); break;
+    case 'kitchen': g.add(box(58, 32, 58, mt), cyl(6, 26, dk, 18, 32, 18), box(30, 4, 6, glow, 0, 20, 30)); break;
+    case 'foundry': g.add(box(60, 38, 60, dk), box(34, 12, 22, mt, 0, 38, 0), box(60, 4, 4, glow, 0, 20, 31), box(4, 30, 4, glow, 31, 4, 0)); break;
+    case 'bio': g.add(cyl(26, 44, dk), sph(26, mt, 0, 44, 0), cyl(8, 20, glow, 0, 58, 0)); break;
+    case 'greenhouse': g.add(box(96, 4, 76, dk), new THREE.Mesh(geoBox, new THREE.MeshStandardMaterial({ color: 0x6fe0a0, transparent: true, opacity: .35, roughness: .1 })));
+      g.children[1].scale.set(96, 44, 76); g.children[1].position.y = 26; for (let i = 0; i < 6; i++) g.add(sph(9, M(0x2faa4a), -34 + i * 14, 12, (i % 2 ? 14 : -14))); break;
+    case 'refinery': g.add(box(90, 14, 70, dk), cyl(14, 92, mt, -22, 14, 0), cyl(10, 70, mt, 18, 14, -12), cyl(5, 100, dk, 30, 14, 16), sph(7, glow, 30, 118, 16), cyl(10, 40, M(0xb8b8b8), -22, 106, 0)); break;
+    case 'solar': { g.add(box(96, 4, 70, dk)); for (let i = 0; i < 3; i++) { const p = box(26, 3, 56, M(0x1c3f8a, { metalness: .6, roughness: .25 }), -30 + i * 30, 16, 0); p.rotation.x = -.5; g.add(p, box(3, 16, 3, dk, -30 + i * 30, 4, 20)); } break; }
+    case 'helipad': { g.add(cyl(48, 4, M(0x80858f))); const hc = document.createElement('canvas'); hc.width = hc.height = 128; const hg = hc.getContext('2d'); hg.strokeStyle = '#ffd24d'; hg.lineWidth = 8; hg.beginPath(); hg.arc(64, 64, 56, 0, 7); hg.stroke(); hg.fillStyle = '#ffd24d'; hg.font = '800 84px system-ui'; hg.textAlign = 'center'; hg.fillText('H', 64, 93); const h = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc), transparent: true })); h.rotation.x = -Math.PI / 2; h.position.y = 4.5; g.add(h);
+      const heli = new THREE.Group(); heli.add(box(44, 18, 20, M(0x3b4a2f), 0, 8, 0), box(34, 4, 6, M(0x3b4a2f), -38, 16, 0), box(3, 18, 3, dk, 0, 26, 0)); const rot = box(110, 2, 6, M(0x222222), 0, 44, 0); heli.add(rot); parts.rotor = rot; heli.position.set(0, 4, 0); g.add(heli); break; }
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const spr = makeSprite(labelTex(m.name, 'ONLINE', '#9bff4d', 1), 110); spr.position.y = m.id === 'refinery' ? 150 : 90; g.add(spr);
+  dyn.add(g); return { g, spr, parts, key: '' };
+}
+function buildPad(pd) {
+  const g = new THREE.Group(); g.position.set(pd.x, 0, pd.y); const c = new THREE.Color(pd.col);
+  const slab = box(64, 3, 64, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1, roughness: .4 }), 0, 0, 0, false); g.add(slab);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 110, 20, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.position.y = 58; g.add(beam);
+  const spr = makeSprite(labelTex(pd.name, '$' + pd.cost, '#f77'), 120); spr.position.y = 126; g.add(spr);
+  dyn.add(g); return { g, slab, beam, spr, key: '' };
+}
+function buildZombie(z) {
+  const k = KIND[z.k], r = k.r, g = new THREE.Group(), col = new THREE.Color(k.col), body = M(col), dark = M(col.clone().multiplyScalar(.5)), skin = M(col.clone().lerp(new THREE.Color(0xcad8b0), .45));
+  g.add(cyl(r * .62, r * 1.7, body, 0, r * .9, 0), sph(r * .52, skin, 0, r * 3, 0), box(r * .5, r * .5, r * .5, dark, r * .55, r * 2.0, r * .45), box(r * .5, r * .5, r * .5, dark, r * .55, r * 2.0, -r * .45));
+  g.children[2].scale.set(r * 1.4, r * .35, r * .35); g.children[3].scale.set(r * 1.4, r * .35, r * .35);
+  const legs = [box(r * .4, r * 1.0, r * .4, dark, 0, 0, r * .25), box(r * .4, r * 1.0, r * .4, dark, 0, 0, -r * .25)]; g.add(...legs);
+  if (z.k === 'spitter') g.add(sph(r * .55, new THREE.MeshStandardMaterial({ color: 0x9cff3a, emissive: 0x5acc10, emissiveIntensity: .8 }), -r * .3, r * 1.5, 0), sph(r * .3, new THREE.MeshStandardMaterial({ color: 0x9cff3a, emissive: 0x5acc10 }), r * .3, r * 2.5, 0));
+  if (z.k === 'breacher') g.add(box(r * .3, r * 2, r * 1.3, M(0x4d3320), r * 1.1, r * .6, r * .3), sph(r * .6, M(0x332e2b), -r * .5, r * 2.3, 0));
+  if (z.k === 'boss') { g.add(sph(r * .55, M(0x6a2a88), -r * .4, r * 2.4, 0), box(r * .3, r * 2.4, r * 1.7, M(0x2a2a30), r * 1.1, r * .4, 0)); for (const sz of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(r * .18, r * .7, 6), M(0xe0d6b0)); h.position.set(0, r * 3.7, sz * r * .35); g.add(h); } }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const bar = null; dyn.add(g); return { g, legs, mats: [body, dark, skin], hb: null, hbf: -1 };
+}
+
+function setLabel(ent, title, sub, col, hpf, key) { if (ent.key === key) return; ent.key = key; setSpriteTex(ent.spr, labelTex(title, sub, col, hpf)); }
+const tmpFx = new THREE.Color();
+function syncScene(dt, time) {
+  if (S !== lastS) { clearAll(); lastS = S; }
+  const p = S.p;
+  // player
+  E.playerG.position.set(p.x, 0, p.y); E.playerG.rotation.y = -p.ang;
+  const bob = (keys.w || keys.a || keys.s || keys.d) ? Math.sin(time * 14) * 1.6 : 0; E.playerG.children[1].position.y = 32 + bob;
+  // pads
+  const seen = new Set();
+  for (const pd of visiblePads()) {
+    seen.add(pd.id); let e = E.pads.get(pd.id); if (!e) { e = buildPad(pd); E.pads.set(pd.id, e); }
+    const aff = S.cash >= pd.cost; e.g.visible = true;
+    setLabel(e, pd.name, '$' + pd.cost, aff ? '#9bff4d' : '#f77', undefined, pd.name + pd.cost + aff);
+    const pulse = .5 + .5 * Math.sin(time * 4); e.slab.material.emissiveIntensity = aff ? .6 + .9 * pulse : .12; e.beam.material.opacity = aff ? .16 + .22 * pulse : .04; e.beam.scale.y = aff ? 1 : .35; e.beam.position.y = aff ? 58 : 20;
+  }
+  for (const [id, e] of E.pads) e.g.visible = seen.has(id);
+  // hold ring
+  if (S.padOn && S.padHold > 0) { const th = Math.max(.02, 6.2832 * S.padHold / T.PAD_HOLD); E.ring.geometry.dispose(); E.ring.geometry = new THREE.RingGeometry(36, 43, 40, 1, 0, th); E.ring.position.set(S.padOn.x, 4, S.padOn.y); E.ring.visible = true; } else E.ring.visible = false;
+  // machines
+  for (const m of S.machines) {
+    let e = E.machines.get(m.id); if (!e) { e = buildMachine(m); E.machines.set(m.id, e); }
+    const hb = Math.round(10 * m.hp / m.max); setLabel(e, m.name, m.broken ? 'OFFLINE' : 'ONLINE', m.broken ? '#f55' : '#9bff4d', m.hp / m.max, m.id + m.broken + hb);
+    e.g.traverse(o => { if (o.isMesh && o.material.emissive) o.material.emissiveIntensity = m.broken ? 0 : o.material.emissiveIntensity || 1; });
+    if (e.parts.plate) e.parts.plate.position.y = 28 + (m.broken ? 0 : Math.abs(Math.sin(time * 3)) * 10);
+    if (e.parts.rotor) e.parts.rotor.rotation.y = time * (S.state === 'won' ? 30 : 0);
+    e.g.rotation.z = m.broken ? .03 : 0;
+  }
+  // gates
+  for (const g of S.gates) {
+    let e = E.gates.get(g.id); if (!e) { const r = g.rect; const mesh = box(r.w, 34, r.h, new THREE.MeshStandardMaterial({ color: 0x59d3ff, transparent: true, opacity: .6, emissive: 0x1a6a8a }), r.x + r.w / 2, 0, r.y + r.h / 2); dyn.add(mesh); e = { mesh }; E.gates.set(g.id, e); }
+    e.mesh.visible = !!g.bar; if (g.bar) { const f = g.bar.hp / g.bar.max; e.mesh.material.opacity = g.bar.hp > 0 ? .3 + .5 * f : .25; e.mesh.material.color.set(g.bar.hp > 0 ? 0x59d3ff : 0x553333); e.mesh.scale.y = g.bar.hp > 0 ? 34 * (.55 + .45 * f) : 8; e.mesh.position.y = e.mesh.scale.y / 2; }
+  }
+  // turrets + coils
+  if (S.own.foundry && !E.turrets.length) for (const tr of S.turrets) { const g = new THREE.Group(); g.position.set(tr.x, 0, tr.y); g.add(cyl(13, 14, M(0x555a63)), sph(10, M(0xff6a4d), 0, 20, 0)); const bar = box(22, 5, 5, M(0x222222), 11, 17, 0); g.add(bar); dyn.add(g); E.turrets.push({ g, tr }); }
+  for (const t of E.turrets) { t.g.visible = working('foundry'); t.g.rotation.y = -(t.tr.ang || 0); }
+  if (S.own.claimNE) for (const g of S.gates) if (S.own[g.id] && !E.coils.has(g.id)) { const cg = new THREE.Group(); cg.position.set(g.x + g.nx * 75, 0, g.y + g.ny * 75); cg.add(cyl(7, 46, M(0x445566)), sph(9, new THREE.MeshStandardMaterial({ color: 0x8fe8ff, emissive: 0x4fc8ff, emissiveIntensity: 1.5 }), 0, 54, 0)); dyn.add(cg); E.coils.set(g.id, cg); }
+  for (const [, cg] of E.coils) cg.children[1].material.emissiveIntensity = working('refinery') ? 1 + .6 * Math.sin(time * 9) : 0;
+  // zombies
+  seen.clear();
+  for (const z of S.zombies) {
+    let e = E.zomb.get(z); if (!e) { e = buildZombie(z); E.zomb.set(z, e); }
+    seen.add(z); const k = KIND[z.k]; e.g.position.set(z.x, 0, z.y);
+    const tgt = z.tx !== undefined ? 0 : 0; // facing: toward the survivor while in the open, else along movement
+    const dx = S.p.x - z.x, dy = S.p.y - z.y; const ang = Math.atan2(dy, dx); e.g.rotation.y = -(z.face !== undefined ? z.face : ang);
+    const wk = Math.sin(time * (k.sp > 100 ? 16 : 7) + z.spm * 20) * .5; e.legs[0].rotation.z = wk; e.legs[1].rotation.z = -wk; e.g.position.y = Math.abs(wk) * 1.2;
+    const fl = z.flash > 0; for (const m of e.mats) { m.emissive.set(fl ? 0xffffff : 0x000000); m.emissiveIntensity = fl ? .9 : 0; }
+  }
+  for (const [z, e] of E.zomb) if (!seen.has(z)) { dyn.remove(e.g); E.zomb.delete(z); }
+  // bills + acid
+  const bs = new Set();
+  for (const b of S.bills) {
+    bs.add(b); let m = E.bills.get(b);
+    if (!m) { m = b.type === 'cash' ? box(18, 3, 10, new THREE.MeshStandardMaterial({ color: 0x4fc36a, emissive: 0x1a7a30, emissiveIntensity: .7 })) : box(11, 11, 11, new THREE.MeshStandardMaterial({ color: b.type === 'ammo' ? 0x88aadd : 0xffbb66, emissive: b.type === 'ammo' ? 0x224466 : 0x664422 })); dyn.add(m); E.bills.set(b, m); }
+    const life = b.life || T.BILL_LIFE; m.visible = !(b.t > life - 3 && Math.floor(b.t * 8) % 2); m.position.set(b.x, 8 + Math.sin(time * 4 + b.x) * 2.5, b.y); m.rotation.y = time * 2;
+  }
+  for (const [b, m] of E.bills) if (!bs.has(b)) { dyn.remove(m); E.bills.delete(b); }
+  const as = new Set();
+  for (const a of S.acid) { as.add(a); let m = E.acid.get(a); if (!m) { m = sph(7, new THREE.MeshStandardMaterial({ color: 0x9cff3a, emissive: 0x5acc10, emissiveIntensity: 1 })); dyn.add(m); E.acid.set(a, m); } m.position.set(a.x, 22, a.y); }
+  for (const [a, m] of E.acid) if (!as.has(a)) { dyn.remove(m); E.acid.delete(a); }
+  // fx lines
+  let n = 0; for (const f of S.fx) { if (f.ring || n >= 255) continue; const i = n * 6; E.fxPos.set([f.x, 20, f.y, f.x2, 20, f.y2], i); tmpFx.set(f.col); E.fxCol.set([tmpFx.r, tmpFx.g, tmpFx.b, tmpFx.r, tmpFx.g, tmpFx.b], i); n++; }
+  E.fx.geometry.setDrawRange(0, n * 2); E.fx.geometry.attributes.position.needsUpdate = true; E.fx.geometry.attributes.color.needsUpdate = true;
+  // light + atmosphere
+  const dark = S.blackout, moon = S.bm;
+  hemi.intensity += ((dark ? .1 : 1.0) - hemi.intensity) * Math.min(1, dt * 3); sun.intensity += ((dark ? .08 : 2.2) - sun.intensity) * Math.min(1, dt * 3);
+  sun.color.set(moon ? 0xff8070 : 0xfff0dc); scene.background.set(dark ? 0x020305 : moon ? 0x2a0c0c : 0x0b0e13); scene.fog.color.copy(scene.background); scene.fog.near = dark ? 560 : 700; scene.fog.far = dark ? 860 : 1900;   // fog is measured from the camera, ~620 from the survivor
+  lamp.intensity = dark ? 2200 : 0; lamp.distance = 420; lamp.position.set(p.x, 120, p.y + 30);
+  sun.position.set(p.x + 260, 560, p.y + 160); sun.target.position.set(p.x, 0, p.y);
+}
+
+// ---- overlay (HUD + floating text) -----------------------------------------------------------------
+function bar(x, y, w, h, f, col) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, w * clamp(f, 0, 1), h); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.strokeRect(x, y, w, h); }
+function income() { let m = 0, a = 0; for (const e of S.log) { if (e[2] === 'manual') m += e[1]; else a += e[1]; } return { m, a, tot: m + a }; }
+function drawHUD() {
+  const p = S.p; ctx.textAlign = 'left';
+  ctx.fillStyle = '#9bff4d'; ctx.font = '800 30px system-ui'; ctx.fillText('$' + Math.floor(S.cash), 14, 36);
+  bar(14, 46, 150, 10, p.hp / T.PLAYER_HP, '#e54'); bar(14, 60, 150, 8, p.hunger / 100, '#fb4');
+  ctx.fillStyle = '#ddd'; ctx.font = '600 12px system-ui';
+  ctx.fillText(`HP ${Math.ceil(p.hp)}   hunger ${Math.ceil(p.hunger)}   rations ${p.rations}`, 14, 84);
+  ctx.fillText(p.reload > 0 ? 'RELOADING...' : `ammo ${p.mag} / ${p.ammo}${working('foundry') ? '  (free refill in HQ)' : ''}`, 14, 100);
+  ctx.textAlign = 'center'; ctx.font = '700 16px system-ui'; ctx.fillStyle = '#fff';
+  const head = S.phase === 'prep' ? `Wave ${S.wave + 1} in ${Math.ceil(S.timer)} s` : `WAVE ${S.wave}  -  ${S.zombies.length + S.queue.length} left`;
+  ctx.fillText(head + (S.cashMul > 1 ? '   [ENDLESS x2]' : ''), VW / 2, 26);
+  if (S.msgT > 0) { ctx.font = '800 20px system-ui'; ctx.fillStyle = '#ffe27a'; ctx.fillText(S.msg, VW / 2, 58); }
+  if (S.padOn) { ctx.font = '600 13px system-ui'; ctx.fillStyle = '#cde'; ctx.fillText((S.padOn.desc || '') + (S.cash < S.padOn.cost ? `   (need $${S.padOn.cost - Math.floor(S.cash)} more)` : ''), VW / 2, VH - 24); }
+  if (S.wave === 0 && !S.firstPadAt && S.t < 40) { ctx.font = '700 15px system-ui'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText('WASD move  -  mouse aim + hold to fire  -  stand on a glowing pad with enough cash to build it', VW / 2, VH - 48); }
+  if (showDebug) {   // the numbers the brief is judging
+    const i = income(), mp = i.tot ? Math.round(100 * i.m / i.tot) : 0;
+    ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(VW - 262, 8, 254, 112);
+    ctx.fillStyle = '#9fd'; ctx.font = '600 12px ui-monospace,monospace';
+    const lines = [`time ${S.t.toFixed(0)} s    wave ${S.wave}    kills ${S.kills}`, `first pad at ${S.firstPadAt === null ? '-' : S.firstPadAt.toFixed(1) + ' s'}    pads ${S.buys.length}`,
+      `income/30s  $${i.tot}  ($${(i.tot / 30).toFixed(1)}/s)`, `  manual ${mp}%   auto ${i.tot ? 100 - mp : 0}%`, `lifetime  manual $${S.manualTotal}  auto $${S.autoTotal}`, `gates ${S.gates.filter(g => g.bar && g.bar.hp > 0).length}/4   machines up ${S.machines.filter(m => !m.broken).length}/${S.machines.length}`, '[F3] hide debug'];
+    lines.forEach((s, n) => ctx.fillText(s, VW - 256, 24 + n * 15));
+  }
+  // minimap
+  const mw = 130, sx = mw / WW, ox = 10, oy = VH - mw - 10; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(ox, oy, mw, mw);
+  ctx.strokeStyle = '#aaa'; ctx.strokeRect(ox + L * sx, oy + TP * sx, 2 * HH * sx, 2 * HH * sx);
+  for (const m of S.machines) { ctx.fillStyle = m.broken ? '#f44' : m.col; ctx.fillRect(ox + m.x * sx - 2, oy + m.y * sx - 2, 4, 4); }
+  ctx.fillStyle = '#f55'; for (const z of S.zombies) ctx.fillRect(ox + z.x * sx - 1, oy + z.y * sx - 1, 2, 2);
+  ctx.fillStyle = '#fff'; ctx.fillRect(ox + p.x * sx - 2, oy + p.y * sx - 2, 4, 4);
+  if (S.state === 'dead' || S.state === 'won') {
+    ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(0, 0, VW, VH); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 40px system-ui';
+    if (S.state === 'dead') { ctx.fillText('YOU DIED', VW / 2, 250); ctx.font = '600 18px system-ui'; ctx.fillText(`wave ${S.wave}   pads built ${S.buys.length}   lifetime income $${S.manualTotal + S.autoTotal}`, VW / 2, 290); ctx.fillText('Enter - restart', VW / 2, 330); }
+    else { ctx.fillStyle = '#9bff4d'; ctx.fillText('EXTRACTED - YOU ESCAPED', VW / 2, 240); ctx.fillStyle = '#fff'; ctx.font = '600 18px system-ui'; ctx.fillText(`time ${S.t.toFixed(0)} s   wave ${S.wave}   manual $${S.manualTotal}  auto $${S.autoTotal}`, VW / 2, 285); ctx.fillText('E - Endless Prestige (2x cash)      R - restart', VW / 2, 325); }
+  }
+}
+
+
+let flash = 0, lastHp = 100; const proj = new THREE.Vector3();
+function drawOverlay() {
+  ctx.clearRect(0, 0, VW, VH);
+  ctx.font = '800 15px system-ui'; ctx.textAlign = 'center';
+  for (const t of S.texts) { proj.set(t.x, 30 + (1.1 - t.t) * 30, t.y).project(camera); if (proj.z > 1) continue; ctx.globalAlpha = clamp(t.t * 2, 0, 1); ctx.fillStyle = t.col; ctx.fillText(t.s, (proj.x * .5 + .5) * VW, (-proj.y * .5 + .5) * VH); }
+  ctx.globalAlpha = 1;
+  if (S.p.hp < lastHp - .5) flash = .35; lastHp = S.p.hp; if (flash > 0) { ctx.fillStyle = `rgba(255,30,30,${flash})`; ctx.fillRect(0, 0, VW, VH); }
+  drawHUD();
+}
+
+// ---- loop + test hooks ---------------------------------------------------------------------------------
+reset();
+const timer = new THREE.Timer(); timer.connect(document);
+function updateAim() { rayc.setFromCamera(new THREE.Vector2(mouse.nx, mouse.ny), camera); if (rayc.ray.intersectPlane(groundPlane, hit)) { aim.x = hit.x; aim.y = hit.z; } }
+const camTarget = new THREE.Vector3();
+function placeCamera(dt, snap) { const p = S.p; camTarget.set(clamp(p.x, 350, WW - 350), 0, clamp(p.y, 330, WH - 330)); const want = camTarget.clone().add(CAM_OFF); if (snap) camera.position.copy(want); else camera.position.lerp(want, Math.min(1, dt * 6)); camera.lookAt(camera.position.x, 0, camera.position.z - CAM_OFF.z); }
+let tAcc = 0;
+function render(dt, snap) { tAcc += dt; flash = Math.max(0, flash - dt); placeCamera(dt, snap); camera.updateMatrixWorld(); syncScene(dt, tAcc); renderer.render(scene, camera); drawOverlay(); }
+renderer.setAnimationLoop(() => {
+  timer.update(); const dt = Math.min(Math.max(timer.getDelta(), 0), 0.05);
+  if (!window.__paused) { updateAim(); update(dt); }
+  render(dt, false);
+});
+window.__tycoon = { get S() { return S; }, keys, mouse, aim, T, KIND, PADS, reset, buy, step(dt, n) { for (let i = 0; i < (n || 1); i++) update(dt); }, visiblePads, pause(v) { window.__paused = v; }, render, THREE, renderer, scene, camera };
+window.renderer = renderer; window.scene = scene;
+
+</script></body></html>
