@@ -9,6 +9,9 @@ import { buildWater } from './world/terrainMesh.js';
 import { Sky } from './engine/sky.js';
 import { Input } from './engine/input.js';
 import { CameraRig } from './engine/cameraRig.js';
+import { Player } from './entities/player.js';
+import { findSafeSpawn } from './entities/spawn.js';
+import { mulberry32 } from './world/noise.js';
 import { initPhysics } from './physics/world.js';
 import { addChunkColliders } from './physics/colliders.js';
 
@@ -53,12 +56,21 @@ async function boot() {
   const colliders = new Map();
   chunks.onLoad((key, cx, cz) => colliders.set(key, addChunkColliders(physics, layout, cx, cz, chunks.chunkSize)));
   chunks.onUnload((key) => { (colliders.get(key) || []).forEach((id) => physics.removeBody(id)); colliders.delete(key); });
-  const focus = { x: 0, y: 2, z: 0 };
+  ctx.rig = rig;
+  const spawn = findSafeSpawn(layout, mulberry32(seed + 1));
+  const focus = { x: spawn.x, y: spawn.y, z: spawn.z };
   chunks.update(focus, Infinity);
+  const player = new Player(ctx, spawn);
+  ctx.player = player;
+  ctx.entities.add(player);
 
   const game = window.__game = {
     ready: false, paused: false, ctx, seed,
-    teleport(x, z) { focus.x = x; focus.z = z; },
+    teleport(x, z) { player.teleport(x, z); },
+    setYaw(y) { rig.yaw = y; },
+    playerPos: () => player.pos(),
+    get player() { return player; },
+    dropPlayerBelowWorld() { const p = player.pos(); player.setPosition(p.x, -50, p.z); },
     loadedChunks: () => chunks.loaded.size,
     maxChunks: () => (2 * chunks.radius + 3) ** 2,
     hasChunkAt: (x, z) => chunks.has(x, z),
@@ -69,11 +81,14 @@ async function boot() {
     if (!game.paused) {
       const m = input.mouseDelta();
       rig.applyLook(m.x, m.y);
+      const fp = player.pending ?? player.pos();
+      focus.x = fp.x; focus.y = fp.y ?? focus.y; focus.z = fp.z;
+      player.update(dt, ctx);
       physics.step(dt);
       chunks.update(focus, 2);
       sky.update(dt, focus);
     }
-    rig.follow(focus, dt, { distance: 90, height: 10, physics });
+    rig.follow(player.pos(), dt, { distance: 4.5, height: 1.6, physics });
     renderer.render(scene, camera);
     input.endFrame();
   });
