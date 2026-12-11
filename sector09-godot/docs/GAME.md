@@ -51,7 +51,7 @@ Kills outside the HQ walls pay a **Danger Bonus** (double cash).
 - Each kill drops a cash bill. Bills blink at 7 s and vanish at 10 s, so collect them quickly.
 - A streak of kills without taking damage raises the payout by 5 % per kill, up to 1.5×.
 - On a **Blood Moon** (wave 10 and every tenth wave after it) every kill pays double.
-- Hunger drains from wave 3. Eat with Q. At zero hunger you take damage over time.
+- Hunger drains from wave 3, faster from wave 5 and again from wave 9. Eat with Q. At zero hunger you take damage over time.
 
 ## Weapons and food
 
@@ -92,8 +92,8 @@ are the slow, tanky threat that wrecks gates and, in tycoon mode, machines.
 | 10 | Blood Moon | 24 walkers, 12 runners, 4 spitters, 3 breachers | every kill pays double |
 
 Between waves there is a 25 s intermission. The first wave starts after 15 s. Use the break to build,
-buy, and eat. The Blackout waves turn off street lamps, so use the flashlight. Blood Moon waves spawn
-faster and hit harder.
+buy, and eat. The Blackout waves turn off street lamps, so use the flashlight. Endless waves (11 onward) keep
+growing: more infected and breachers, with a Blackout every third wave and a Blood Moon every tenth.
 
 ## Tycoon mode
 
@@ -126,11 +126,9 @@ manual (kill) and automatic income.
 - Waves 1–3 are for manual kills. Automation takes over by wave 6.
 - Keep the gates standing. A broken gate lets runners in fast.
 - Shove runners off you before they reach a gate.
-- Save the shells for breachers, or use the pistol's headshots.
 - Use the flashlight during Blackout waves, and eat before wave 3.
 
 ## Known gaps
 
 - Tycoon balance comes from the HTML prototype and has not had a human playtest.
 - Tesla coils, solar boost and machine models are checked by headless tests, not by a full play session.
-- The main menu and settings screens are functional but plain.
