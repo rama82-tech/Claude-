@@ -93,6 +93,7 @@ func _ready() -> void:
 	_vary_clothes()
 	anim = model.find_child("AnimationPlayer", true, false)
 	_find_clips()
+	ZombieKit.apply(model, kind)
 	shelter = get_tree().get_first_node_in_group("shelter")
 
 	agent = NavigationAgent3D.new()
