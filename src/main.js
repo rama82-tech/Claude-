@@ -5,7 +5,7 @@ import { showFatal } from './engine/fatal.js';
 import { parseSeed } from './world/seed.js';
 import { generateCity } from './world/cityGen.js';
 import { ChunkManager } from './world/chunks.js';
-import { buildWater } from './world/terrainMesh.js';
+import { buildWater } from './world/water.js';
 import { Sky } from './engine/sky.js';
 import { Input } from './engine/input.js';
 import { CameraRig } from './engine/cameraRig.js';
@@ -17,6 +17,7 @@ import { initPhysics } from './physics/world.js';
 import { addChunkColliders } from './physics/colliders.js';
 import { loadCharacterFactory } from './entities/characterModel.js';
 import { preloadTextures, textureSource } from './world/textures.js';
+import { PS2, PS2_HEIGHT } from './engine/style.js';
 import { loadPropTemplates } from './entities/propModels.js';
 import { buildPropChunk, setPropTemplates } from './world/props.js';
 import { buildTerrainChunk } from './world/terrainMesh.js';
@@ -38,15 +39,20 @@ async function boot() {
   const seed = parseSeed(location.search);
   const layout = generateCity(seed);
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(innerWidth, innerHeight, false);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !PS2 });
+  // PS2 look: render at a fixed internal height and let CSS scale the canvas up without smoothing
+  const fit = () => {
+    renderer.setPixelRatio(PS2 ? Math.min(1, PS2_HEIGHT / innerHeight) : Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight, false);
+  };
+  fit();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 2500);
   const sky = new Sky(scene, renderer);
-  scene.add(buildWater(layout));
+  const water = buildWater(layout);
+  scene.add(water);
   addEventListener('resize', () => {
-    renderer.setSize(innerWidth, innerHeight, false);
+    fit();
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   });
@@ -89,6 +95,9 @@ async function boot() {
     setYaw(y) { rig.yaw = y; },
     playerPos: () => player.pos(),
     get player() { return player; },
+    style: PS2 ? 'ps2' : 'hd',
+    renderHeight: () => renderer.domElement.height,
+    shadowsEnabled: () => renderer.shadowMap.enabled,
     textureSource: (n) => textureSource(n),
     propInstances: () => { let n = 0; chunks.root.traverse((o) => { if (o.isInstancedMesh) n += o.count; }); return n; },
     vehicleModelSource: () => (ctx.vehicles.length && ctx.vehicles.every((v) => v.modelSource === 'glb') ? 'glb' : 'code'),
@@ -114,6 +123,7 @@ async function boot() {
       for (const v of ctx.vehicles) v.update(dt);
       chunks.update(focus, 2);
       sky.update(dt, focus);
+      water.userData.update(dt, sky);
     }
     if (player.vehicle) {
       const behind = player.vehicle.yaw() + Math.PI;

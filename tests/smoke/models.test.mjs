@@ -55,3 +55,14 @@ test('Poly Haven props and trees are placed in the streamed chunks', async () =>
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
 });
+
+test('default style is PS2: low internal resolution, no real-time shadows', async () => {
+  const g = await openGame();
+  try {
+    await ready(g.page);
+    assert.equal(await g.page.evaluate(() => window.__game.style), 'ps2');
+    assert.ok((await g.page.evaluate(() => window.__game.renderHeight())) <= 480);
+    assert.equal(await g.page.evaluate(() => window.__game.shadowsEnabled()), false);
+    assert.deepEqual(g.errors, []);
+  } finally { await g.close(); }
+});

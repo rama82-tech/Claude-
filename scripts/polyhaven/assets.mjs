@@ -17,6 +17,6 @@ export const TEXTURE_SIZE = 256;
 // CC0 PBR textures from Poly Haven (scripts/polyhaven/textures.mjs); keys are the game's material names.
 export const POLYHAVEN_TEXTURES = {
   road: 'asphalt_02', sidewalk: 'concrete_pavement', brick: 'brick_wall_005', concrete: 'concrete_wall_004',
-  roof: 'bitumen', grass: 'grass_ground', sand: 'coast_sand_01',
+  roof: 'bitumen', grass: 'grass_ground', sand: 'aerial_beach_02', rock: 'coast_land_rocks_01',
 };
 export const TEXTURE_PX = 512;

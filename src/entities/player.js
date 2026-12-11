@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { buildHumanoid } from './humanoid.js';
+import { BlobShadow } from '../engine/blobShadow.js';
+import { PS2 } from '../engine/style.js';
 import { createHealth } from '../gameplay/health.js';
 import { SafePointTracker, RespawnMonitor, insideAnyBuilding } from './spawn.js';
 import { nearestEnterable, exitPosition } from './vehicle.js';
@@ -47,6 +49,7 @@ export class Player {
     this.model = ctx.models?.character ? ctx.models.character(colors) : buildHumanoid(colors);
     this.model.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     ctx.scene.add(this.model.root);
+    this.blob = PS2 ? new BlobShadow(ctx.scene, 0.9, 0.9) : null;
     this.placeModel();
   }
 
@@ -62,6 +65,8 @@ export class Player {
     const p = this.pos();
     this.model.root.position.set(p.x, p.y, p.z);
     this.model.root.rotation.y = this.facing;
+    this.blob?.update(p.x, p.y, p.z);
+    this.blob?.setVisible(this.model.root.visible);
   }
 
   setPosition(x, y, z) {
@@ -176,5 +181,5 @@ export class Player {
     this.J.destroy(q);
   }
 
-  dispose() { this.ctx.scene.remove(this.model.root); }
+  dispose() { this.ctx.scene.remove(this.model.root); this.blob?.dispose(); }
 }

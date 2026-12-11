@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { pbr } from './textures.js';
+import { pbr, TEXTURE_METERS } from './textures.js';
 import { buildFacadeTextures } from './facade.js';
+import { PS2 } from '../engine/style.js';
 
 const cache = new Map();
 let nightGlow = 0;
@@ -36,12 +37,39 @@ function speckle(g, w, h, base, amount, count) {
 /** Poly Haven PBR material when its textures are loaded, otherwise the supplied canvas-textured fallback. */
 function pbrOr(name, fallback, extra = {}) {
   const t = pbr(name);
+  if (t && PS2) return new THREE.MeshLambertMaterial({ map: t.map, ...(extra.color !== undefined ? { color: extra.color } : {}), vertexColors: !!extra.vertexColors });
   return t ? new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, normalScale: new THREE.Vector2(1, 1), roughnessMap: t.roughnessMap, roughness: 1, ...extra }) : fallback();
 }
 
 function facadeMaterial(kind, extra) {
-  const t = buildFacadeTextures(kind);
+  const t = buildFacadeTextures(kind, PS2 ? 128 : 512);
+  if (PS2) return new THREE.MeshLambertMaterial({ ...(t ? { map: t.map, emissiveMap: t.emissiveMap } : { color: 0x7d8ca0 }), emissive: t ? 0xffffff : 0x000000, emissiveIntensity: nightGlow, vertexColors: true });
   return new THREE.MeshStandardMaterial({ ...(t ?? { color: 0x7d8ca0 }), emissive: t ? 0xffffff : 0x000000, emissiveIntensity: nightGlow, vertexColors: true, ...extra });
+}
+
+/** Terrain blends four Poly Haven sets (grass, sand, rock, ground) per fragment using the per-vertex `splat` weights. */
+function terrainMaterial() {
+  const m = PS2 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const sets = { tGrass: pbr('grass'), tSand: pbr('sand'), tRock: pbr('rock'), tGround: pbr('concrete') };
+  if (!Object.values(sets).every(Boolean)) { m.color.set(0x6a8a50); return m; } // textures unavailable: plain tinted terrain
+  m.onBeforeCompile = (shader) => {
+    for (const [k, v] of Object.entries(sets)) shader.uniforms[k] = { value: v.map };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 splat; varying vec4 vSplat; varying vec3 vWorldPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat; vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D tGrass; uniform sampler2D tSand; uniform sampler2D tRock; uniform sampler2D tGround;
+        varying vec4 vSplat; varying vec3 vWorldPos;
+        // two scales multiplied together break up visible tiling
+        vec3 layer(sampler2D t, float metres) { vec2 p = vWorldPos.xz; vec3 detail = texture2D(t, p / (metres * 4.7) + 0.37).rgb; return texture2D(t, p / metres).rgb * (0.55 + 0.9 * dot(detail, vec3(0.333))); }`)
+      .replace('#include <map_fragment>', `vec3 splatCol = vSplat.x * layer(tGrass, ${TEXTURE_METERS.grass.toFixed(1)}) * vec3(0.72, 0.95, 0.55)
+          + vSplat.y * layer(tSand, ${TEXTURE_METERS.sand.toFixed(1)}) * vec3(1.7, 1.5, 1.2)
+          + vSplat.z * layer(tRock, ${TEXTURE_METERS.rock.toFixed(1)})
+          + vSplat.w * layer(tGround, ${TEXTURE_METERS.concrete.toFixed(1)});
+        diffuseColor.rgb *= splatCol;`);
+  };
+  return m;
 }
 
 const makers = {
@@ -73,7 +101,7 @@ const makers = {
   glass: () => facadeMaterial('glass', { roughness: 1, metalness: 0.35 }),
   apartment: () => facadeMaterial('apartment', { roughness: 1, metalness: 0.05 }),
   water: () => new THREE.MeshStandardMaterial({ color: 0x2a6f97, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.88 }),
-  terrain: () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+  terrain: terrainMaterial,
 };
 
 export function getMaterial(name) {

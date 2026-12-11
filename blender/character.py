@@ -6,6 +6,7 @@ rotation about the game's X axis. Output: build/blender/character.glb (mesh + sk
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
+import bmesh
 from mathutils import Vector, Quaternion
 from lib import reset, material, box, export_glb, g, join, OUT, use_game_axes
 
@@ -25,37 +26,117 @@ def world(name):
     return p
 
 
+def smoothstep(a, b, v):
+    t = min(1.0, max(0.0, (v - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def loft(name, rings, mat, axis='y', sides=14, cap_start=True, cap_end=True):
+    """Smooth tube through elliptical rings. axis 'y': ring = (y, cx, cz, rx, rz); axis 'z': ring = (z, cx, cy, rx, ry)."""
+    bm = bmesh.new()
+    cols = []
+    for ring in rings:
+        t, c0, c1, r0, r1 = ring
+        col = []
+        for k in range(sides):
+            a = k / sides * math.tau
+            u, v = c0 + r0 * math.cos(a), c1 + r1 * math.sin(a)
+            col.append(bm.verts.new((u, t, v) if axis == 'y' else (u, v, t)))
+        cols.append(col)
+    for i in range(len(cols) - 1):
+        for k in range(sides):
+            bm.faces.new((cols[i][k], cols[i][(k + 1) % sides], cols[i + 1][(k + 1) % sides], cols[i + 1][k]))
+    if cap_start:
+        bm.faces.new(cols[0])
+    if cap_end:
+        bm.faces.new(list(reversed(cols[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    o = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(mat)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    return o
+
+
+def ellipsoid(name, centre, radii, mat, subdiv=2):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdiv, radius=1, location=centre)
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = radii
+    bpy.ops.object.transform_apply(scale=True)
+    o.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    return o
+
+
+def bind(o, weights):
+    """weights(vertex_co) -> {bone: weight}; builds the vertex groups before the parts are joined."""
+    groups = {}
+    for v in o.data.vertices:
+        for bone, w in weights(v.co).items():
+            if w <= 1e-4:
+                continue
+            if bone not in groups:
+                groups[bone] = o.vertex_groups.new(name=bone)
+            groups[bone].add([v.index], w, 'REPLACE')
+    return o
+
+
+def to(bone):
+    return lambda co: {bone: 1.0}
+
+
+def blend(bone, parent, y_hi, y_lo):
+    """Rigid to `bone` below y_lo, to `parent` above y_hi, smooth in between (shoulders, hips, neck)."""
+    def w(co):
+        t = smoothstep(y_hi, y_lo, co.y)
+        return {bone: t, parent: 1 - t}
+    return w
+
+
 def build_mesh():
-    shirt = material('shirt', [0.85, 0.63, 0.1], 0.8)
+    shirt = material('shirt', [0.85, 0.63, 0.1], 0.85)
     pants = material('pants', [0.16, 0.23, 0.35], 0.8)
-    skin = material('skin', [0.88, 0.69, 0.56], 0.7)
-    hair = material('hair', [0.12, 0.09, 0.07], 0.9)
-    shoes = material('shoes', [0.08, 0.08, 0.1], 0.7)
-    h = HIPS_Y
-    parts = [  # (name, center, size, material, bone, bevel)
-        ('torso', (0, h + 0.3, 0), (0.42, 0.6, 0.22), shirt, 'hips', 0.03),
-        ('head', (0, h + 0.62 + 0.13, 0), (0.22, 0.26, 0.22), skin, 'head', 0.03),
-        ('hair', (0, h + 0.62 + 0.25, -0.01), (0.235, 0.09, 0.235), hair, 'head', 0.02),
-        ('lArm', (-0.27, h + 0.56 - 0.27, 0), (0.1, 0.55, 0.1), shirt, 'leftArm', 0.02),
-        ('rArm', (0.27, h + 0.56 - 0.27, 0), (0.1, 0.55, 0.1), shirt, 'rightArm', 0.02),
-        ('lHand', (-0.27, h + 0.56 - 0.58, 0), (0.09, 0.1, 0.09), skin, 'leftArm', 0.015),
-        ('rHand', (0.27, h + 0.56 - 0.58, 0), (0.09, 0.1, 0.09), skin, 'rightArm', 0.015),
-        ('lLeg', (-0.11, h - 0.45, 0), (0.16, 0.9, 0.16), pants, 'leftLeg', 0.02),
-        ('rLeg', (0.11, h - 0.45, 0), (0.16, 0.9, 0.16), pants, 'rightLeg', 0.02),
-        ('lShoe', (-0.11, 0.05, 0.04), (0.17, 0.1, 0.26), shoes, 'leftLeg', 0.02),
-        ('rShoe', (0.11, 0.05, 0.04), (0.17, 0.1, 0.26), shoes, 'rightLeg', 0.02),
-    ]
-    objs, bones = [], []
-    for name, c, s, m, bone, bev in parts:
-        o = box(name, c, s, m, bevel=bev)
-        objs.append(o)
-        bones.append(bone)
-    # vertex groups before joining: one bone per part, weight 1
-    for o, bone in zip(objs, bones):
-        vg = o.vertex_groups.new(name=bone)
-        vg.add(list(range(len(o.data.vertices))), 1.0, 'REPLACE')
-    mesh = join(objs, 'person')
-    return mesh
+    skin = material('skin', [0.88, 0.69, 0.56], 0.55)
+    hair = material('hair', [0.1, 0.07, 0.05], 0.7)
+    shoes = material('shoes', [0.07, 0.07, 0.09], 0.6)
+    eyes = material('eyes', [0.02, 0.02, 0.03], 0.3)
+    parts = []
+
+    # torso: hips, waist, chest, shoulders
+    parts.append(bind(loft('torso', [
+        (0.90, 0, 0, 0.185, 0.115), (1.00, 0, 0, 0.195, 0.12), (1.14, 0, 0, 0.17, 0.105), (1.28, 0, 0, 0.195, 0.115),
+        (1.42, 0, 0, 0.215, 0.12), (1.51, 0, 0, 0.19, 0.105), (1.56, 0, 0, 0.085, 0.075)], shirt, sides=16), to('hips')))
+    parts.append(bind(loft('neck', [(1.52, 0, 0, 0.058, 0.058), (1.64, 0, 0.005, 0.052, 0.055)], skin, sides=10), blend('head', 'hips', 1.62, 1.52)))
+    # head, face, hair
+    parts.append(bind(ellipsoid('head', (0, 1.73, 0.01), (0.092, 0.118, 0.105), skin, 3), to('head')))
+    parts.append(bind(ellipsoid('nose', (0, 1.715, 0.108), (0.015, 0.025, 0.02), skin, 1), to('head')))
+    for sx in (-1, 1):
+        parts.append(bind(ellipsoid(f'eye{sx}', (sx * 0.036, 1.745, 0.095), (0.0105, 0.009, 0.007), eyes, 1), to('head')))
+        parts.append(bind(ellipsoid(f'ear{sx}', (sx * 0.092, 1.725, 0.0), (0.012, 0.03, 0.02), skin, 1), to('head')))
+    cap = ellipsoid('hair', (0, 1.745, -0.008), (0.099, 0.123, 0.112), hair, 3)
+    bm = bmesh.new(); bm.from_mesh(cap.data)  # keep the crown and back only: remove the face and underside
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < 1.735 or (v.co.z > 0.035 and v.co.y < 1.79)], context='VERTS')
+    bm.to_mesh(cap.data); bm.free()
+    parts.append(bind(cap, to('head')))
+    # arms: shirt sleeve, bare forearm, hand
+    for sx, bone in ((-1, 'leftArm'), (1, 'rightArm')):
+        x = sx * 0.262
+        parts.append(bind(loft(f'sleeve{sx}', [(1.565, x, 0, 0.03, 0.03), (1.545, x, 0, 0.056, 0.056), (1.51, x, 0, 0.066, 0.066), (1.42, x, 0, 0.06, 0.06), (1.30, x, 0, 0.05, 0.05), (1.24, x, 0, 0.047, 0.047)], shirt, sides=12, cap_end=True), blend(bone, 'hips', 1.50, 1.38)))
+        parts.append(bind(loft(f'forearm{sx}', [(1.24, x, 0, 0.044, 0.044), (1.10, x, 0, 0.038, 0.04), (0.92, x, 0, 0.03, 0.032), (0.86, x, 0, 0.028, 0.03)], skin, sides=10), to(bone)))
+        parts.append(bind(ellipsoid(f'hand{sx}', (x, 0.80, 0.005), (0.033, 0.065, 0.026), skin, 2), to(bone)))
+    # legs: trousers and shoes
+    for sx, bone in ((-1, 'leftLeg'), (1, 'rightLeg')):
+        x = sx * 0.1
+        parts.append(bind(loft(f'trouser{sx}', [
+            (0.96, x, 0, 0.1, 0.105), (0.80, x, 0, 0.088, 0.092), (0.58, x, 0, 0.068, 0.072), (0.47, x, 0.004, 0.062, 0.068),
+            (0.30, x, 0, 0.056, 0.058), (0.12, x, 0, 0.052, 0.054), (0.08, x, 0, 0.054, 0.056)], pants, sides=14), blend(bone, 'hips', 1.0, 0.84)))
+        parts.append(bind(loft(f'shoe{sx}', [(-0.08, x, 0.05, 0.05, 0.04), (-0.02, x, 0.05, 0.058, 0.05), (0.10, x, 0.045, 0.062, 0.045), (0.2, x, 0.035, 0.05, 0.03), (0.25, x, 0.03, 0.03, 0.02)], shoes, axis='z', sides=12), to(bone)))
+    return join(parts, 'person')
 
 
 def build_armature():

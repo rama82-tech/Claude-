@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { psxify } from '../engine/style.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 /** Default byte source: files under public/models served next to the page. */
@@ -17,7 +18,7 @@ export function parseGlb(bytes) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  return new Promise((resolve, reject) => loader.parse(buf, '', resolve, reject));
+  return new Promise((resolve, reject) => loader.parse(buf, '', (gltf) => { psxify(gltf.scene); resolve(gltf); }, reject));
 }
 
 export { THREE };

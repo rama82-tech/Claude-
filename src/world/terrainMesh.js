@@ -2,25 +2,33 @@ import * as THREE from 'three';
 import { getMaterial } from './materials.js';
 
 const N = 32; // cells per side -> 33x33 vertices
-const grass = new THREE.Color(0x4f7f3a), rock = new THREE.Color(0x77705f), sand = new THREE.Color(0xcdbb8a), ground = new THREE.Color(0x8d8f8c);
+const smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** Material weights at a terrain point (they sum to 1): beach sand at the waterline, rock on high hills, plateau ground in the city, grass elsewhere. */
+export function terrainSplat(layout, x, z, y) {
+  const plateau = 0.35 * layout.size;
+  const sand = 1 - smoothstep(layout.waterLevel + 0.2, layout.waterLevel + 1.4, y);
+  const rock = (1 - sand) * smoothstep(18, 28, y);
+  const ground = (1 - sand - rock) * (1 - smoothstep(plateau + 20, plateau + 60, Math.max(Math.abs(x), Math.abs(z))));
+  return { grass: Math.max(0, 1 - sand - rock - ground), sand, rock, ground };
+}
 
 export function buildTerrainChunk(layout, cx, cz, chunkSize) {
   const x0 = cx * chunkSize, z0 = cz * chunkSize, step = chunkSize / N;
   const positions = new Float32Array((N + 1) * (N + 1) * 3);
   const colors = new Float32Array((N + 1) * (N + 1) * 3);
-  const c = new THREE.Color();
-  const plateau = 0.35 * layout.size;
+  const splat = new Float32Array((N + 1) * (N + 1) * 4);
   let k = 0;
   for (let j = 0; j <= N; j++) {
     for (let i = 0; i <= N; i++) {
       const x = x0 + i * step, z = z0 + j * step, y = layout.heightAt(x, z);
       positions[k * 3] = x; positions[k * 3 + 1] = y; positions[k * 3 + 2] = z;
-      if (y < layout.waterLevel + 1.2) c.copy(sand);
-      else if (y > 22) c.copy(rock).lerp(grass, Math.max(0, 1 - (y - 22) / 30));
-      else if (Math.max(Math.abs(x), Math.abs(z)) < plateau + 20) c.copy(ground);
-      else c.copy(grass);
-      const shade = 0.92 + 0.16 * ((Math.sin(x * 0.37) * Math.cos(z * 0.41) + 1) / 2);
-      colors[k * 3] = c.r * shade; colors[k * 3 + 1] = c.g * shade; colors[k * 3 + 2] = c.b * shade;
+      const w = terrainSplat(layout, x, z, y);
+      splat.set([w.grass, w.sand, w.rock, w.ground], k * 4);
+      // large-scale tint variation plus damp, darker sand at the waterline
+      const wet = 1 - 0.3 * (1 - smoothstep(layout.waterLevel, layout.waterLevel + 0.7, y));
+      const shade = (0.88 + 0.24 * ((Math.sin(x * 0.037) * Math.cos(z * 0.041) + 1) / 2)) * wet;
+      colors[k * 3] = shade; colors[k * 3 + 1] = shade; colors[k * 3 + 2] = shade;
       k++;
     }
   }
@@ -32,17 +40,10 @@ export function buildTerrainChunk(layout, cx, cz, chunkSize) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('splat', new THREE.BufferAttribute(splat, 4));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, getMaterial('terrain'));
   mesh.receiveShadow = true;
-  return mesh;
-}
-
-export function buildWater(layout) {
-  const s = layout.size * 3;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(s, s), getMaterial('water'));
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = layout.waterLevel;
   return mesh;
 }

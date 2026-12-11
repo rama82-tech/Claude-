@@ -6,8 +6,9 @@ function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 166452
  * Canvas-built facade maps for one repeat of a building wall: diffuse, roughness and emissive (night windows).
  * 4 floors x 4 bays; `kind` 'glass' is a curtain wall, 'apartment' has punched windows in plaster.
  */
-export function buildFacadeTextures(kind, size = 512) {
+export function buildFacadeTextures(kind, outSize = 512) {
   if (typeof document === 'undefined') return null;
+  const size = 512; // always drawn at 512 and shrunk, so line widths stay proportional
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c; };
   const [cd, cr, ce] = [mk(), mk(), mk()];
   const [d, r, e] = [cd, cr, ce].map((c) => c.getContext('2d'));
@@ -43,8 +44,15 @@ export function buildFacadeTextures(kind, size = 512) {
   } else { // subtle plaster noise
     for (let i = 0; i < 2500; i++) { const v = 150 + R() * 60; d.fillStyle = `rgba(${v},${v - 6},${v - 14},0.08)`; d.fillRect(R() * size, R() * size, 3, 3); }
   }
+  const shrink = (c) => {
+    if (outSize >= size) return c;
+    const o = document.createElement('canvas'); o.width = o.height = outSize;
+    o.getContext('2d').drawImage(c, 0, 0, outSize, outSize);
+    return o;
+  };
   const tex = (c, srgb) => {
-    const t = new THREE.CanvasTexture(c);
+    const t = new THREE.CanvasTexture(shrink(c));
+    if (outSize < size) { t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; }
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;

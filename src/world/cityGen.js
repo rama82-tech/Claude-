@@ -16,11 +16,14 @@ function makeHeightAt(noise, size) {
   const innerHalf = 0.35 * size;
   const coastZ = innerHalf - 0.04 * size;
   const hillAmp = 0.06 * size;
+  // the shoreline wanders instead of running dead straight
+  const wobble = (x) => size * (0.004 * Math.sin(x * 0.0113 + 1.3) + 0.0022 * Math.sin(x * 0.0291 + 4.1) + 0.001 * Math.sin(x * 0.071 + 0.4));
   return (x, z) => {
     const d = Math.max(Math.abs(x), Math.abs(z));
     const t = smooth(innerHalf, Math.min(half, innerHalf + 0.1 * size), d);
     let h = PLATEAU_Y + hillAmp * t * (0.3 + 0.7 * noise.height(x, z));
-    h = h + (SEA_Y - h) * smooth(coastZ, coastZ + 0.03 * size, z);
+    const cz = coastZ + wobble(x);
+    h = h + (SEA_Y - h) * smooth(cz, cz + 0.045 * size, z);
     return h;
   };
 }

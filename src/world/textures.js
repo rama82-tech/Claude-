@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { PS2, lowRes } from '../engine/style.js';
 
 /** Real-world size in metres that one repeat of each Poly Haven (CC0) PBR texture covers. */
-export const TEXTURE_METERS = { road: 3.2, sidewalk: 2, brick: 1.3, concrete: 1.8, roof: 3, grass: 4, sand: 4 };
+export const TEXTURE_METERS = { road: 3.2, sidewalk: 2, brick: 1.3, concrete: 1.8, roof: 3, grass: 4, sand: 5, rock: 6 };
 
 const loaded = new Map();
 
@@ -21,6 +22,11 @@ export async function preloadTextures(base = (import.meta.env?.BASE_URL ?? '/'),
   await Promise.all(Object.keys(TEXTURE_METERS).map(async (name) => {
     try {
       const dir = `${base}textures/${name}`;
+      if (PS2) { // diffuse only, shrunk to 128 px: no normal or roughness maps on this hardware
+        const map = lowRes(await load(loader, `${dir}/diff.jpg`, true, 1));
+        loaded.set(name, { map });
+        return;
+      }
       const [map, normalMap, roughnessMap] = await Promise.all([
         load(loader, `${dir}/diff.jpg`, true, anisotropy), load(loader, `${dir}/nor.jpg`, false, anisotropy), load(loader, `${dir}/rough.jpg`, false, anisotropy),
       ]);

@@ -1,5 +1,7 @@
 import { VEHICLE_TYPES } from './vehicleTypes.js';
 import { buildVehicleMesh } from './vehicleMesh.js';
+import { BlobShadow } from '../engine/blobShadow.js';
+import { PS2 } from '../engine/style.js';
 import { instantiateVehicleModel } from './vehicleModels.js';
 import { createHealth } from '../gameplay/health.js';
 import { insideAnyBuilding } from './spawn.js';
@@ -81,6 +83,7 @@ export class Vehicle {
     this.modelSource = template ? 'glb' : 'code';
     this.mesh = template ? instantiateVehicleModel(template, s) : buildVehicleMesh(s);
     ctx.scene?.add(this.mesh.root);
+    this.blob = PS2 && ctx.scene ? new BlobShadow(ctx.scene, s.half.x * 2.5, s.half.z * 2.3) : null;
     this.off = ctx.physics.addPreStep((dt) => this.applyForces(dt));
     ctx.vehicles?.push(this);
     this.sync();
@@ -164,6 +167,7 @@ export class Vehicle {
     const p = this.position(), q = this.quat();
     this.mesh.root.position.set(p.x, p.y, p.z);
     this.mesh.root.quaternion.set(q.x, q.y, q.z, q.w);
+    this.blob?.update(p.x, this.ctx.layout ? this.ctx.layout.heightAt(p.x, p.z) + 0.12 : p.y - 0.5, p.z, this.yaw());
     const s = this.spec;
     this.mounts.forEach((m, i) => {
       const w = this.mesh.wheels[i];
@@ -189,6 +193,7 @@ export class Vehicle {
     this.disposed = true;
     this.off?.();
     this.ctx.scene?.remove(this.mesh.root);
+    this.blob?.dispose();
     this.ctx.physics.removeBody(this.bodyId);
     const i = this.ctx.vehicles?.indexOf(this);
     if (i >= 0) this.ctx.vehicles.splice(i, 1);
