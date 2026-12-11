@@ -3,3 +3,6 @@ dist/
 .superpowers/
 tests/smoke/out/
 build/ozz-wasm
+build/polyhaven
+build/blender/props
+build/blender/scenes

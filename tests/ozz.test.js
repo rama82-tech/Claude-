@@ -37,12 +37,13 @@ describe('ozz-animation runtime (WASM)', () => {
   it('a 50/50 blend of idle and walk lies between the two poses', () => {
     const inst = skeleton.createInstance();
     const idle = joint(inst.evaluate([{ animation: anims.idle, ratio: 0, weight: 1 }]), 'leftLeg');
-    const walk = joint(inst.evaluate([{ animation: anims.walk, ratio: 0.25, weight: 1 }]), 'leftLeg');
+    const walk = joint(inst.evaluate([{ animation: anims.walk, ratio: 0, weight: 1 }]), 'leftLeg');
     const mix = joint(inst.evaluate([
       { animation: anims.idle, ratio: 0, weight: 0.5 },
-      { animation: anims.walk, ratio: 0.25, weight: 0.5 },
+      { animation: anims.walk, ratio: 0, weight: 0.5 },
     ]), 'leftLeg');
     const full = dist(idle, walk);
+    expect(full).toBeGreaterThan(0.1); // the two poses must actually differ for the blend to mean anything
     expect(dist(idle, mix)).toBeGreaterThan(0.1 * full);
     expect(dist(idle, mix)).toBeLessThan(0.9 * full);
     expect(dist(walk, mix)).toBeLessThan(0.9 * full);

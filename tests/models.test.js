@@ -29,6 +29,16 @@ describe('character model', () => {
     expect(existsSync('public/models/character.skel.ozz')).toBe(true);
     for (const c of CLIPS) expect(existsSync(`public/models/${c}.anim.ozz`)).toBe(true);
   });
+  it('has an upright skeleton: no wrapper node, identity rest rotations, root joint at the origin', async () => {
+    const doc = await load('build/models/character.src.glb');
+    const skin = doc.getRoot().listSkins()[0];
+    for (const j of skin.listJoints()) {
+      const q = j.getRotation();
+      expect(Math.abs(q[3])).toBeGreaterThan(0.999);
+    }
+    expect(skin.listJoints().map((j) => j.getName()).sort()).toEqual(['head', 'hips', 'leftArm', 'leftLeg', 'rightArm', 'rightLeg', 'root']);
+    expect(doc.getRoot().listNodes().map((n) => n.getName())).not.toContain('skeleton');
+  });
   it('source file carries all six animations', async () => {
     const doc = await load('build/models/character.src.glb');
     expect(doc.getRoot().listAnimations().map((a) => a.getName()).sort()).toEqual([...CLIPS].sort());

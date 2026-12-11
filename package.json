@@ -13,7 +13,9 @@
     "preview": "vite preview --port 4173 --strictPort",
     "test:smoke": "node --test --test-concurrency=1 'tests/smoke/*.test.mjs'",
     "models": "node scripts/models/build-models.mjs",
-    "ozz:wasm": "bash scripts/ozz/build-wasm.sh"
+    "ozz:wasm": "bash scripts/ozz/build-wasm.sh",
+    "fetch:polyhaven": "node scripts/polyhaven/fetch.mjs",
+    "blender": "bash scripts/blender/run.sh"
   },
   "repository": {
     "type": "git",
@@ -41,7 +43,9 @@
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
+    "gl-matrix": "^3.4.4",
     "playwright-core": "^1.66.0",
+    "sharp": "^0.35.6",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }
