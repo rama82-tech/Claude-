@@ -22,6 +22,12 @@ var _hurt := 0.0
 var _over: Control
 var _toast: Label
 var _weapons: Label
+var _cash: Label
+var _tags: Label
+var _hunger: ProgressBar
+var _food: Label
+var _moon_tag: Label
+var _won: Control
 
 
 func _ready() -> void:
@@ -79,6 +85,10 @@ void fragment() {
 	hb.offset_left = 28; hb.offset_bottom = -26
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(hb)
+	_cash = _outlined(UIKit.label("$0", 34, Color(0.55, 1.0, 0.6)))
+	hb.add_child(_cash)
+	_tags = _outlined(UIKit.label("", 15, Color(1.0, 0.85, 0.4)))
+	hb.add_child(_tags)
 	_health_txt = _outlined(UIKit.label("HEALTH 100", 16, UIKit.TEXT))
 	hb.add_child(_health_txt)
 	_health = ProgressBar.new()
@@ -90,6 +100,15 @@ void fragment() {
 	_health.add_theme_stylebox_override("fill", fill)
 	_health.add_theme_stylebox_override("background", bg)
 	hb.add_child(_health)
+	_food = _outlined(UIKit.label("FOOD", 15, UIKit.TEXT))
+	hb.add_child(_food)
+	_hunger = ProgressBar.new()
+	_hunger.custom_minimum_size = Vector2(300, 8)
+	_hunger.max_value = 100.0; _hunger.show_percentage = false
+	var hfill := StyleBoxFlat.new(); hfill.bg_color = Color(0.9, 0.62, 0.2)
+	_hunger.add_theme_stylebox_override("fill", hfill)
+	_hunger.add_theme_stylebox_override("background", bg)
+	hb.add_child(_hunger)
 
 	# ammo, bottom right
 	_ammo = _outlined(UIKit.label("12 / 60", 34, Color.WHITE))
@@ -114,6 +133,13 @@ void fragment() {
 	_toast.modulate.a = 0.0
 	_root.add_child(_toast)
 
+	_moon_tag = _outlined(UIKit.label("", 22, Color(1.0, 0.3, 0.2)))
+	_moon_tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_moon_tag.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_moon_tag.offset_top = 82
+	_moon_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_root.add_child(_moon_tag)
+
 	_prompt = _outlined(UIKit.label("", 19, UIKit.ACCENT))
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; _prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -134,8 +160,13 @@ void fragment() {
 			_hit_kill = killed or head)
 		player.died.connect(_game_over)
 	if director:
-		director.wave_started.connect(func(n: int) -> void: _show_banner("WAVE %d" % n))
+		director.wave_started.connect(func(n: int) -> void:
+			var t: String = director.plan.get("title", "")
+			var hot: bool = director.blood_moon
+			_show_banner("WAVE %d  ·  %s" % [n, t.to_upper()] if t != "" and n > 2 else "WAVE %d" % n,
+				Color(1.0, 0.15, 0.1) if hot else Color(0.92, 0.25, 0.18)))
 		director.wave_cleared.connect(func(n: int) -> void: _show_banner("WAVE %d CLEARED" % n, UIKit.ACCENT))
+		director.victory.connect(_victory)
 
 
 func _outlined(l: Label) -> Label:
@@ -188,12 +219,26 @@ func _process(delta: float) -> void:
 			_wave.text = "SECTOR 09"
 			_sub.text = "They are coming. First wave in %d s" % ceili(maxf(director.break_t, 0.0)) if director.active else ""
 		else:
-			_wave.text = "WAVE %d" % director.wave
+			var title: String = director.plan.get("title", "")
+			_wave.text = "WAVE %d  ·  %s" % [director.wave, title.to_upper()] if title != "" else "WAVE %d" % director.wave
 			if director.remaining() > 0:
 				_sub.text = "%d infected left · %d kills" % [director.remaining(), director.kills]
+			elif director.active:
+				_sub.text = "INTERMISSION  %d s  ·  supply terminal open (E)  ·  %d kills" % [ceili(maxf(director.break_t, 0.0)), director.kills]
 			else:
-				_sub.text = "Next wave in %d s · %d kills" % [ceili(maxf(director.break_t, 0.0)), director.kills]
+				_sub.text = "%d kills" % director.kills
+		_moon_tag.text = "BLOOD MOON  ·  2x CASH" if director.blood_moon else "BLACKOUT  ·  use your flashlight" if director.blackout else ""
 	_prompt.text = prompt_text
+	_cash.text = "$%d" % player.cash
+	var tags: Array[String] = []
+	if player.streak >= 2:
+		tags.append("STREAK %d  x%.2f" % [player.streak, player.cash_multiplier()])
+	if director and director.blood_moon:
+		tags.append("BLOOD MOON x2")
+	_tags.text = "   ".join(tags)
+	_hunger.value = player.hunger
+	_food.text = "FOOD  %d%s      Q eat: %d beans · %d rations" % [ceili(player.hunger), "  STARVING" if player.hunger <= 0.0 else "", player.food.beans, player.food.ration]
+	_food.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3) if player.hunger < 20.0 else UIKit.TEXT)
 	_hit_t -= delta
 	_hurt = maxf(_hurt - delta * 1.2, 0.0)
 	var m := _vignette.material as ShaderMaterial
@@ -240,3 +285,33 @@ func _game_over() -> void:
 	_over.modulate.a = 0.0
 	create_tween().tween_property(_over, "modulate:a", 1.0, 0.6)
 	retry.grab_focus()
+
+
+## Wave 10 cleared.
+func _victory() -> void:
+	await get_tree().create_timer(1.5).timeout
+	if player.dead or _over:
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	player.ui_open = true
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.add_child(UIKit.label("The Blood Moon is over. Sector 09 holds.", 20, UIKit.TEXT))
+	v.add_child(UIKit.label("Infected killed: %d      Cash: $%d" % [director.kills, player.cash], 20, UIKit.WARM))
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var go_on: Button
+	go_on = UIKit.button("KEEP FIGHTING", func() -> void:
+		_won.queue_free(); _won = null
+		player.ui_open = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		director.continue_endless(), 220)
+	var menu := UIKit.button("MAIN MENU", func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"), 200)
+	row.add_child(go_on); row.add_child(menu)
+	v.add_child(row)
+	_won = UIKit.dialog("YOU SURVIVED THE NIGHT", v, func() -> void: pass)
+	var back := _won.get_meta("back", null) as Button
+	if back:
+		back.visible = false
+	_root.add_child(_won)
+	go_on.grab_focus()

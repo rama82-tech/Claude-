@@ -26,6 +26,8 @@ const LOOKS := {
 	"shelter_wall": ["concrete_slab_wall", Color(0.95, 0.95, 0.95), 2.6, 0.0, 1.0, true],
 	"shelter_cap": ["brushed_concrete", Color(0.8, 0.8, 0.8), 1.5, 0.0, 1.0, true],
 	"sandbag": ["hessian_230", Color(0.82, 0.8, 0.68), 0.9, 0.0, 1.0, false],
+	# defences
+	"plank": ["old_planks_02", Color(0.95, 0.88, 0.8), 1.2, 0.0, 1.0, false],
 	"terminal": ["rusty_painted_metal", Color(0.62, 0.62, 0.62), 1.4, 0.4, 1.0, true],
 }
 

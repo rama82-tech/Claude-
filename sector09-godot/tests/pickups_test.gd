@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless check of pickups and weapons: food heals (and is left alone at full health), the
 ## shotgun and machete are picked up, switched to and kill zombies, shells and the supply
-## terminal refill ammo. Exits 1 on failure.
+## terminal shop sells ammo. Exits 1 on failure.
 ##   godot --headless --path . --script res://tests/pickups_test.gd
 
 var fails := 0
@@ -66,10 +66,10 @@ func _run() -> void:
 	_check(is_instance_valid(full) and pl.health == 100.0, "food left on the ground at full health")
 	pl.health = 40.0
 	await _wait(0.3)
-	_check(pl.health == 65.0 and not is_instance_valid(full), "beans healed 25 (health %.0f)" % pl.health)
+	_check(pl.health == 55.0 and not is_instance_valid(full), "beans healed 15 (health %.0f)" % pl.health)
 	pl.health = 40.0
 	await _walk_onto(map, "ration")
-	_check(pl.health == 90.0, "ration healed 50 (health %.0f)" % pl.health)
+	_check(pl.health == 70.0, "ration healed 30 (health %.0f)" % pl.health)
 
 	# shotgun
 	await _walk_onto(map, "shotgun")
@@ -115,8 +115,9 @@ func _run() -> void:
 	pl.switch_to("shotgun")
 	_check(pl.weapon == "shotgun", "switched to the shotgun")
 
-	# terminal
+	# terminal shop
 	pl.reserves.pistol = 3
-	_check(pl.refill_ammo() and pl.reserves.pistol == 96, "supply terminal refills the pistol")
+	pl.cash = 100
+	_check(map.shop.buy("pistol_ammo") and pl.reserves.pistol == 27 and pl.cash == 80, "the shop sells pistol ammo ($20 for 24)")
 	print("pickups test: %s" % ("OK" if fails == 0 else "%d FAILED" % fails))
 	quit(1 if fails > 0 else 0)

@@ -19,15 +19,44 @@ The Sector 09 map and The Last Survivor character from the browser game, rebuilt
   rig re-dressed as an infected (grey-green skin, torn bloody shirt, no pack or gear) with its own clips
   ZIdle, ZWalk (dragging foot), ZRun, ZAttack, ZHit and ZDeath. `scripts/zombie.gd` chases the survivor
   over a navigation mesh, attacks in reach, flinches when shot or shoved, and falls when killed.
-- **Waves:** `scripts/wave_director.gd` sends wave n with 4 + 3n infected (at most 14 at once) along the
-  four roads, out of sight of the survivor. From wave 2 some are runners, and each wave has 10 % more
-  health. There is a 12 s break between waves. The navigation mesh is baked at start-up with Recast,
-  Godot's built-in navmesh baker, from the Terrain3D surface plus every prop collider; it takes about 0.2 s.
+- **Four kinds of infected** (`scripts/zombie.gd`, KINDS table):
+
+  | Kind | Behaviour | HP | Drop | Counter |
+  |---|---|---|---|---|
+  | Walker | slow, comes in swarms, goes for the nearest barricade or the survivor | 100 | $10 | pistol headshots, wooden barricades |
+  | Runner | fast, weaves, rushes any gate with no barricade | 55 | $20 | shove (Space) + shotgun, spike traps |
+  | Breacher | huge, slow, barely flinches, does 3x damage to barricades | 520 | $50 | focus fire before it reaches the wall |
+  | Spitter | stops outside sentry range and lobs acid over the wall | 70 | $35 | run out of the gate and flank it |
+
+  Each wave also has 6 % more health than the last. Acid leaves a puddle that burns you and eats barricades.
+- **Waves 1-10** (`scripts/wave_director.gd`, gates 0 N / 1 E / 2 S / 3 W). Zombies spawn on the roads
+  44 m out, at least 25 m from the survivor; 25 s of intermission between waves.
+
+  | Wave | What comes |
+  |---|---|
+  | 1-2 Warm-up | walkers only, from 1-2 gates; about $240 to buy the first barricades and beans |
+  | 3-4 Flanking | runners join and attack from all four gates; hunger starts to drain |
+  | 5 The Siege | the first breacher with a walker swarm |
+  | 6-8 The Blackout | streetlights die one by one, spitters appear in the dark: use the flashlight (F) to see the acid coming |
+  | 9 | lights back on, two breachers |
+  | 10 Blood Moon | red sky, double spawn rate, three breachers, double cash on every kill |
+
+  Clear wave 10 for the victory screen, then keep fighting through endless, tougher waves. The navigation
+  mesh is baked at start-up with Recast, Godot's built-in navmesh baker, from the Terrain3D surface plus
+  every prop collider.
+- **Economy.** Dead zombies drop cash bills (`scripts/cash_bill.gd`) that blink at 7 s and vanish at 10 s.
+  Kills without taking damage build a streak: +5 % per kill up to **1.5x**. A kill made outside the HQ walls
+  pays **2x** (the Danger Bonus, e.g. flanking a spitter), and a Blood Moon doubles everything again.
+  Hunger drains from wave 3 (Q eats; at 0 you starve). Between waves a 25 s countdown runs and the supply
+  terminal (E) opens the shop: beans $15, rations $35, pistol ammo $20, shells $30, shotgun $150,
+  machete $60, and per gate a wooden barricade $40 (repair $3-30), a spike trap $60 and a sentry turret $220
+  (`scripts/shop_ui.gd`, `scripts/shelter.gd`). The shop locks again when the next wave starts. The four
+  concrete HQ walls are fixed; the gates are the weak points. Barricades block zombies but not the survivor.
 - **Weapons and food:** pickups float over a glowing ring; walk over one to take it. The shotgun lies
   in the yard: 8 pellets a shot, 6 shells a load, and shell boxes top it up. The machete is in the
-  store: a melee swing for 60 damage. Cans of beans heal 25 and ration packs heal 50; food stays on
-  the ground while you are at full health. More food, and shells once you have the shotgun, appear
-  after each wave. Switch weapons with 1 / 2 / 3 or the mouse wheel. Models come from
+  store: a melee swing for 60 damage. Cans of beans heal 15 (+35 food) and ration packs heal 30 (+70 food); food stays on
+  the ground while you are full. A little more food, and shells once you have the shotgun, appear
+  after each wave, and the shop sells the rest. Switch weapons with 1 / 2 / 3 or the mouse wheel. Models come from
   `assets/scenario/*.glb` when present (see [its README](assets/scenario/README.md) for the
   Scenario prompts); until then the stand-ins are built in `scripts/items.gd`.
 - **Materials:** Poly Haven PBR textures (`assets/polyhaven/textures`, CC0) on the guns (gunmetal,
@@ -36,7 +65,7 @@ The Sector 09 map and The Last Survivor character from the browser game, rebuilt
   sandbags, rusty painted supply terminal). `scripts/ph_materials.gd` maps them triplanar, so they
   tile at real-world size on the code-built meshes.
 - **Combat:** a hitscan pistol from the centre of the screen. It does 34 damage, and a headshot does
-  triple. A magazine holds 12 rounds, with 60 in reserve. The HQ supply terminal refills the reserve (E).
+  triple. A magazine holds 12 rounds, with 60 in reserve; the shop sells more.
   Resting by the HQ fire heals you while no infected is near. The HUD shows the wave, health, ammo, a
   crosshair with a hit marker, and a red flash when you are hurt. When the survivor dies, a game-over
   screen offers Retry or Main menu. Sounds are generated in code (`scripts/sfx.gd`).
@@ -51,9 +80,11 @@ screen shows progress while the terrain is generated. In game, Esc opens the pau
 start at night or day, mouse sensitivity, field of view, grass, shadows, fullscreen and v-sync.
 
 WASD move · Shift sprint · left mouse fire · right mouse aim · 1 / 2 / 3 or wheel weapons · Space shove ·
-R reload · E use · F flashlight · T day/night · Esc pause.
+R reload · Q eat · E use / shop · F flashlight · T day/night · Esc pause.
 
-`tests/pickups_test.gd` checks food, the shotgun, the machete, shells, switching and the terminal.
+`tests/pickups_test.gd` checks food, the shotgun, the machete, shells, switching and the terminal shop.
+`tests/economy_test.gd` checks the four kinds, the wave plan, cash drops and decay, the multipliers, hunger, the
+shop, barricade chewing, acid, the Blackout and the Blood Moon.
 `tests/combat_test.gd` is a headless check of the fight. It checks that zombies spawn and close in, a
 shot kills one, reload works, they hurt the survivor, and the game-over screen appears. Run it with
 `godot --headless --path . --script res://tests/combat_test.gd`; it exits with 1 on a failure.
@@ -61,9 +92,9 @@ shot kills one, reload works, they hurt the survivor, and the game-over screen a
 `tests/menu_screenshots.gd` clicks through every menu and saves screenshots to `shots/`
 (run windowed: `godot --path . --script res://tests/menu_screenshots.gd`).
 
-Arguments after `--` skip the menu and are for screenshots: `--day`, `--view=overview|hq|store|yard|park|hwy|char`,
+Arguments after `--` skip the menu and are for screenshots: `--day`, `--view=overview|hq|store|yard|park|hwy|char|gate|zoo`,
 `--demo` (walk forward), `--run`, `--aim`, `--fire` (keep shooting), `--wave-now` (first wave at once, close
-by and in front of the camera), `--wave=N` (start at wave N), `--nozombies`, `--give=shotgun,machete` (start with items), `--clean` (no HUD); `--view=items` lays out
+by and in front of the camera), `--wave=N` (start at wave N), `--nozombies`, `--give=shotgun,machete` (start with items), `--cash=N`, `--clean` (no HUD); `--view=items` lays out
 one of each pickup for a close-up. For example:
 
 ```

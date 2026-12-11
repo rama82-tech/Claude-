@@ -9,8 +9,8 @@ class_name Items
 const DEFS := {
 	"shotgun": {"name": "Shotgun", "kind": "weapon", "size": 0.98, "grip": Vector3(-0.1, -0.03, 0)},
 	"machete": {"name": "Machete", "kind": "weapon", "size": 0.6, "grip": Vector3(-0.2, 0, 0)},
-	"beans": {"name": "Can of beans", "kind": "food", "size": 0.12, "heal": 25.0},
-	"ration": {"name": "Ration pack", "kind": "food", "size": 0.26, "heal": 50.0},
+	"beans": {"name": "Can of beans", "kind": "food", "size": 0.12, "heal": 15.0, "hunger": 35.0},
+	"ration": {"name": "Ration pack", "kind": "food", "size": 0.26, "heal": 30.0, "hunger": 70.0},
 	"shells": {"name": "Shotgun shells", "kind": "ammo", "size": 0.16, "shells": 12},
 }
 const DIR := "res://assets/scenario/"

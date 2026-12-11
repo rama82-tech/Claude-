@@ -56,6 +56,10 @@ var shot_view := ""
 var director: Node            # wave_director.gd
 var combat_hud: CanvasLayer   # combat_hud.gd
 var nav_region: NavigationRegion3D
+var shelter: Node3D           # shelter.gd: barricades, traps and turrets at the four gates
+var shop: CanvasLayer         # shop_ui.gd
+var _blackout_k := 0.0        # 0 = lamps on, 1 = every streetlight dead
+var _lamp_order: Array[int] = []
 var _fire_pos := Vector3(-10, 0, 10)
 var _terminal_pos := Vector3(10, 0, -10)
 var _terminal_cd := 0.0
@@ -859,6 +863,11 @@ func _apply_time() -> void:
 		moon.light_color = Color(1.0, 0.92, 0.82); moon.light_energy = 1.4
 	for l in street_lights:
 		l.visible = night
+	if night and director != null and director.blood_moon:   # Blood Moon: a red sky and a red moon
+		sky.sky_top_color = Color(0.12, 0.01, 0.01); sky.sky_horizon_color = Color(0.45, 0.07, 0.04)
+		sky.ground_horizon_color = Color(0.2, 0.03, 0.02)
+		env.fog_light_color = Color(0.25, 0.05, 0.04); env.ambient_light_energy = 0.7
+		moon.light_color = Color(1.0, 0.25, 0.15); moon.light_energy = 0.8
 
 
 # ------------------------------------------------------------------ zombies
@@ -890,6 +899,9 @@ func _start_combat() -> void:
 	director = load("res://scripts/wave_director.gd").new()
 	director.name = "Waves"
 	director.map = self
+	shelter = load("res://scripts/shelter.gd").new()
+	shelter.map = self
+	add_child(shelter)
 	add_child(director)
 	if "--nozombies" in args:
 		director.active = false
@@ -901,10 +913,20 @@ func _start_combat() -> void:
 			director.wave = maxi(int(a.substr(7)) - 1, 0)
 	_spawn_start_pickups()
 	director.wave_cleared.connect(_on_wave_cleared)
+	director.wave_started.connect(_on_wave_started)
 	combat_hud = load("res://scripts/combat_hud.gd").new()
 	combat_hud.player = player
 	combat_hud.director = director
 	add_child(combat_hud)
+	shop = load("res://scripts/shop_ui.gd").new()
+	shop.player = player
+	shop.director = director
+	shop.shelter = shelter
+	add_child(shop)
+	player.message.connect(combat_hud.toast)
+	for a in args:
+		if a.begins_with("--cash="):
+			player.add_cash(int(a.substr(7)))
 	player.died.connect(func() -> void:
 		if pause_menu:
 			pause_menu.queue_free())
@@ -923,16 +945,57 @@ func _spawn_start_pickups() -> void:
 	spawn_pickup("shells", _free_spot(zones.yard, prng))
 
 
-## After each wave: more food, and shells once the survivor has the shotgun.
+## After each wave: a little free food and, with the shotgun, shells; the rest is for sale.
 func _on_wave_cleared(n: int) -> void:
-	if get_tree().get_nodes_in_group("pickups").size() > 12:
+	if n < 10 and get_tree().get_nodes_in_group("pickups").size() <= 12:
+		var names := ["store", "yard", "park", "hwy"]
+		spawn_pickup("ration" if n % 3 == 0 else "beans", _free_spot(zones[names[randi() % names.size()]], rng))
+		if "shotgun" in player.owned:
+			spawn_pickup("shells", _free_spot(zones[names[randi() % names.size()]], rng))
+		combat_hud.toast("Supplies dropped around the sector")
+	if shop and not player.dead:
+		combat_hud.toast("Intermission: the supply terminal is open")
+
+
+## Wave mood: the Blackout (waves 6-8) and the Blood Moon (wave 10) both happen at night.
+func _on_wave_started(_n: int) -> void:
+	if director.blackout or director.blood_moon:
+		night = true
+	_apply_time()
+	if director.blood_moon:
+		combat_hud.toast("BLOOD MOON: every kill pays double")
+	elif director.blackout:
+		combat_hud.toast("The streetlights are failing. Use your flashlight (F)")
+
+
+## A zombie died: it drops cash, worth more with a clean streak, outside the walls and on a Blood Moon.
+func on_zombie_killed(z: Node3D) -> void:
+	if player == null or player.dead:
 		return
-	var names := ["store", "yard", "park", "hwy", "hq"]
-	for i in 2:
-		spawn_pickup("ration" if (n + i) % 3 == 0 else "beans", _free_spot(zones[names[randi() % names.size()]], rng))
-	if "shotgun" in player.owned:
-		spawn_pickup("shells", _free_spot(zones[names[randi() % names.size()]], rng))
-	combat_hud.toast("Supplies dropped around the sector")
+	var mult: float = player.cash_multiplier()
+	var tags: Array[String] = []
+	if player.streak >= 2:
+		tags.append("streak x%.2f" % mult)
+	if shelter and not shelter.in_safe_zone(player.global_position):
+		mult *= 2.0
+		tags.append("danger bonus x2")
+	if director.blood_moon:
+		mult *= 2.0
+		tags.append("blood moon x2")
+	var value := int(round(float(z.get("cash_value")) * mult))
+	spawn_cash(z.global_position, value)
+	player.register_kill()
+	if "danger bonus x2" in tags and combat_hud:
+		combat_hud.toast("DANGER BONUS  $%d" % value)
+
+
+func spawn_cash(at: Vector3, value: int) -> Node3D:
+	var c: Node3D = load("res://scripts/cash_bill.gd").new()
+	c.value = value
+	c.player = player
+	props.add_child(c)
+	c.global_position = Vector3(at.x, ground_y(at.x, at.z) + 0.1, at.z)
+	return c
 
 
 func spawn_pickup(id: String, at: Vector3) -> Node3D:
@@ -960,7 +1023,8 @@ func _free_spot(r: Rect2, g: RandomNumberGenerator) -> Vector3:
 	return p
 
 
-## Resting by the HQ fire heals when no zombie is close; E at the supply terminal refills ammo.
+## Resting by the HQ fire heals when no zombie is close; E at the supply terminal opens the shop
+## (only between waves).
 func _combat_tick(delta: float) -> void:
 	_terminal_cd -= delta
 	if player == null or player.dead or combat_hud == null:
@@ -978,15 +1042,17 @@ func _combat_tick(delta: float) -> void:
 		else:
 			player.heal(7.0 * delta)
 			prompt = "Resting by the fire…"
-	if Vector2(p.x - _terminal_pos.x, p.z - _terminal_pos.z).length() < 3.0:
-		prompt = "E  —  take ammo from the supply terminal"
+	if shop and shop.is_open():
+		prompt = ""
+	elif Vector2(p.x - _terminal_pos.x, p.z - _terminal_pos.z).length() < 3.0:
+		var open: bool = director.intermission() and director.wave >= 0
+		prompt = "E  —  supply terminal" if open else "Supply terminal locked until the wave is cleared"
 		if Input.is_action_just_pressed("interact") and _terminal_cd <= 0.0:
-			_terminal_cd = 1.0
-			if player.refill_ammo():
-				$Sfx.play("reload")
-				combat_hud.toast("Ammo refilled")
+			_terminal_cd = 0.5
+			if open:
+				shop.open()
 			else:
-				combat_hud.toast("Ammo already full")
+				combat_hud.toast("Locked: clear the wave first")
 	combat_hud.prompt_text = prompt
 
 
@@ -1088,6 +1154,8 @@ func _shot_camera(view: String) -> void:
 		cam.fov = 45.0
 		var gy := ground_y(0, 3.2)
 		cam.look_at_from_position(Vector3(0, gy + 1.25, -0.4), Vector3(0, gy + 0.3, 3.2))
+	elif view == "gate" or view == "zoo":
+		_stage_view(cam, view)
 	elif view == "char":   # portrait in front of the survivor
 		var p := player.global_position
 		cam.fov = 35.0
@@ -1107,6 +1175,42 @@ func _shot_camera(view: String) -> void:
 	terrain.set_camera(cam)
 
 
+## Screenshot stages: --view=gate (the south gate defended, zombies outside) and
+## --view=zoo (the four kinds in a line on the road).
+func _stage_view(cam: Camera3D, view: String) -> void:
+	var kinds := ["walker", "runner", "breacher", "spitter"]
+	var zscript: GDScript = load("res://scripts/zombie.gd")
+	var root := Node3D.new(); root.name = "Staged"; add_child(root)
+	if view == "gate":
+		shelter.build_barricade(2); shelter.build_trap(2); shelter.build_turret(2)
+		shelter.barricades[2].damage(120.0)
+		for i in 7:
+			var z: CharacterBody3D = zscript.new()
+			z.target = player; z.kind = kinds[i % 3]
+			root.add_child(z)
+			var x := -9.0 + i * 3.0
+			var zz := 26.0 + (i % 3) * 3.0
+			z.global_position = Vector3(x, ground_y(x, zz) + 0.2, zz)
+		var sp: CharacterBody3D = zscript.new()
+		sp.target = player; sp.kind = "spitter"; root.add_child(sp)
+		sp.global_position = Vector3(5.0, ground_y(5.0, 38.0) + 0.2, 38.0)
+		cam.fov = 62.0
+		cam.look_at_from_position(Vector3(-6, ground_y(-6, 7) + 9.0, 7), Vector3(1, ground_y(1, 27) + 0.5, 27))
+	else:
+		for i in 4:
+			var z: CharacterBody3D = zscript.new()
+			z.target = player; z.kind = kinds[i]
+			root.add_child(z)
+			var x := -4.5 + i * 3.0
+			z.global_position = Vector3(x, ground_y(x, 26.0) + 0.2, 26.0)
+			z.rotation.y = PI
+		cam.fov = 50.0
+		cam.look_at_from_position(Vector3(0, ground_y(0, 33) + 2.3, 33.5), Vector3(0, ground_y(0, 26) + 1.1, 26))
+	director.active = false
+	for z in root.get_children():
+		z.set_physics_process(false)
+
+
 func _build_hud() -> void:
 	var layer := CanvasLayer.new(); add_child(layer)
 	hud = Label.new()
@@ -1123,9 +1227,7 @@ func _process(delta: float) -> void:
 		var k := 0.85 + sin(_t * 13.0 + sin(_t * 7.0) * 2.0) * 0.1 + randf_range(-0.05, 0.05)
 		fire_light.light_energy = 5.0 * k
 		fire_flame.scale = Vector3(1, k * 1.1, 1)
-	for i in street_lights.size():   # one lamp keeps failing
-		if i == 3 and night:
-			street_lights[i].light_energy = 0.2 if sin(_t * 23.0) * sin(_t * 9.0 + 1.0) > 0.55 else 3.0
+	_update_lamps(delta)
 	if shot_view == "char" and shot_cam:   # keep framing the survivor from the front
 		var p := player.global_position
 		var f: Vector3 = (player.get("model") as Node3D).global_basis.z.normalized()
@@ -1139,7 +1241,38 @@ func _process(delta: float) -> void:
 	_combat_tick(delta)
 
 
+## Streetlights: one lamp always flickers; in a Blackout they die one after another over ~3 s
+## (and come back the same way once it is over).
+func _update_lamps(delta: float) -> void:
+	var out_goal := 1.0 if director != null and director.blackout else 0.0
+	var prev := _blackout_k
+	_blackout_k = move_toward(_blackout_k, out_goal, delta / 3.0)
+	if _lamp_order.is_empty():
+		for i in street_lights.size():
+			_lamp_order.append(i)
+		_lamp_order.shuffle()
+	var n := street_lights.size()
+	for rank in n:
+		var i: int = _lamp_order[rank]
+		var edge := (rank + 1.0) / (n + 1.0) * 0.9 + 0.02   # the lamp dies when the blackout passes this mark
+		var l := street_lights[i]
+		var e := 3.0
+		if i == 3 and night:
+			e = 0.2 if sin(_t * 23.0) * sin(_t * 9.0 + 1.0) > 0.55 else 3.0
+		if _blackout_k >= edge + 0.04:
+			e = 0.0
+		elif _blackout_k > edge - 0.04 and _blackout_k != 0.0:     # sputtering as it goes
+			e = 3.0 if sin(_t * 41.0) > 0.0 else 0.3
+		l.light_energy = e
+		l.visible = night and e > 0.01
+	if prev != _blackout_k and night and director.blackout:
+		moon.light_energy = lerpf(0.45, 0.14, _blackout_k)
+		world_env.environment.ambient_light_energy = lerpf(0.55, 0.28, _blackout_k)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
+	if director != null and (director.blackout or director.blood_moon):
+		pass   # no day/night toggle while the wave's mood is on
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
 		night = not night
 		_apply_time()

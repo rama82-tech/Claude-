@@ -20,6 +20,10 @@ func _ready() -> void:
 	streams.hit = _make(0.16, _hit)
 	streams.shove = _make(0.25, _shove)
 	streams.hurt = _make(0.3, _hurt)
+	streams.siren = _make(1.8, _siren)
+	streams.cash = _make(0.22, _cash)
+	streams.spit = _make(0.35, _spit)
+	streams.build = _make(0.5, _build)
 	streams.groan = [_make(1.3, _groan.bind(0.0)), _make(1.1, _groan.bind(1.0)), _make(1.5, _groan.bind(2.0))]
 	for i in 6:
 		var p := AudioStreamPlayer.new(); add_child(p); _pool_2d.append(p)
@@ -107,3 +111,36 @@ func _groan(t: float, s: Dictionary, kind: float) -> float:
 	s.lp += (voice - s.lp) * 0.12                # throaty low-pass
 	var env := clampf(t / 0.2, 0.0, 1.0) * clampf((dur - t) / 0.4, 0.0, 1.0)
 	return s.lp * env * 0.55
+
+
+## Wave siren: a rising-and-falling wail.
+func _siren(t: float, s: Dictionary) -> float:
+	var f: float = 380.0 + 260.0 * sin(TAU * t / 0.9)
+	s.ph += TAU * f / RATE
+	var env: float = clampf(t / 0.15, 0.0, 1.0) * clampf((1.8 - t) / 0.5, 0.0, 1.0)
+	return (sin(s.ph) + 0.35 * sin(s.ph * 2.0)) * env * 0.4
+
+
+## Cash pick-up: two quick bright blips.
+func _cash(t: float, _s: Dictionary) -> float:
+	var f: float = 1320.0 if t < 0.08 else 1760.0
+	var local: float = t if t < 0.08 else t - 0.08
+	return sin(TAU * f * t) * exp(-local * 22.0) * 0.5
+
+
+## Acid spat or splashing: a wet squelch.
+func _spit(t: float, s: Dictionary) -> float:
+	s.lp += (_noise() - s.lp) * 0.25
+	var bubble: float = sin(TAU * (260.0 + 500.0 * t) * t) * 0.5
+	return (s.lp * 2.0 + bubble) * exp(-t * 11.0)
+
+
+## Hammering a barricade together: three wooden thuds.
+func _build(t: float, s: Dictionary) -> float:
+	var v: float = 0.0
+	for c in [0.0, 0.16, 0.32]:
+		if t > c:
+			var local: float = t - c
+			s.lp += (_noise() - s.lp) * 0.3
+			v += (s.lp * 1.5 + sin(TAU * 140.0 * local)) * exp(-local * 38.0)
+	return v * 0.55

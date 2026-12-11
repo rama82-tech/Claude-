@@ -58,3 +58,4 @@ PBR sets (colour, OpenGL normal, roughness), downloaded at 1k. The shelter textu
 | brushed_concrete | [Brushed Concrete](https://polyhaven.com/a/brushed_concrete) | HQ wall caps |
 | hessian_230 | [Hessian 230](https://polyhaven.com/a/hessian_230) | HQ sandbags |
 | rusty_painted_metal | [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) | HQ supply terminal |
+| old_planks_02 | [Old Planks 02](https://polyhaven.com/a/old_planks_02) | wooden barricades at the HQ gates |

@@ -15,6 +15,10 @@ signal hit_enemy(headshot: bool, killed: bool)
 signal fired
 signal item_taken(id: String)
 signal died
+signal cash_changed(cash: int)
+signal streak_changed(streak: int)
+signal message(text: String)
+signal ate(id: String)
 
 const WALK_SPEED := 4.2
 const AIM_SPEED := 2.6
@@ -28,6 +32,9 @@ const WEAPONS := {
 	"shotgun": {"mag": 6, "delay": 0.85, "damage": 16.0, "pellets": 8, "spread": 0.065, "range": 35.0, "reload": 1.6},
 	"machete": {"mag": 0, "delay": 0.55, "damage": 60.0, "reach": 2.1},
 }
+const SHELL_CAP := 60
+const PISTOL_CAP := 120
+const STREAK_MAX := 10           # 10 kills in a row = the 1.5x cap
 const ORDER := ["pistol", "shotgun", "machete"]
 const LOWER_BONES := ["hips", "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"]
 
@@ -69,6 +76,13 @@ var reserve: int:
 	get: return reserves.get(weapon, 0)
 	set(v): reserves[weapon] = v
 var kills := 0
+var cash := 0
+var streak := 0                  # kills in a row without taking damage
+var hunger := 100.0
+var hunger_rate := 0.0           # points per second, set by the wave director
+var food := {"beans": 0, "ration": 0}
+var ui_open := false             # the shop is open: no shooting, no mouse look
+var _starve_t := 0.0
 var fire_t := 0.0
 var hipfire_t := 0.0
 var recoil := 0.0
@@ -126,7 +140,7 @@ func _ready() -> void:
 func _setup_input() -> void:
 	var keys := {
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-		"sprint": [KEY_SHIFT], "shove": [KEY_SPACE], "reload": [KEY_R], "flashlight": [KEY_F],
+		"sprint": [KEY_SHIFT], "shove": [KEY_SPACE], "reload": [KEY_R], "flashlight": [KEY_F], "eat": [KEY_Q],
 	}
 	for action in keys:
 		if InputMap.has_action(action):
@@ -255,6 +269,8 @@ func apply_settings() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if ui_open:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k := MOUSE_SENS * GameSettings.mouse_sens
 		yaw -= event.relative.x * k
@@ -268,6 +284,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("shove") and shove_t <= 0.0 and stamina >= 25.0:
 		shove_t = 0.45; stamina -= 25.0
 		_do_shove()
+	if event.is_action_pressed("eat"):
+		eat()
 	if event.is_action_pressed("reload"):
 		start_reload()
 	if event.is_action_pressed("fire"):
@@ -301,18 +319,19 @@ func take_item(id: String) -> bool:
 	var s := _sfx()
 	match d.kind:
 		"food":
-			if health >= max_health:
+			if health >= max_health and hunger >= 90.0:
 				return false
-			heal(d.heal)
+			heal(float(d.heal))
+			hunger = minf(hunger + float(d.hunger), 100.0)
 		"ammo":
-			if not "shotgun" in owned or reserves.shotgun >= 36:
+			if not "shotgun" in owned or reserves.shotgun >= SHELL_CAP:
 				return false
-			reserves.shotgun = mini(reserves.shotgun + int(d.shells), 36)
+			reserves.shotgun = mini(reserves.shotgun + int(d.shells), SHELL_CAP)
 		"weapon":
 			if id in owned:
-				if id != "shotgun" or reserves.shotgun >= 36:
+				if id != "shotgun" or reserves.shotgun >= SHELL_CAP:
 					return false
-				reserves.shotgun = mini(reserves.shotgun + 12, 36)
+				reserves.shotgun = mini(reserves.shotgun + 12, SHELL_CAP)
 			else:
 				owned.append(id)
 				owned.sort_custom(func(a: String, b: String) -> bool: return ORDER.find(a) < ORDER.find(b))
@@ -325,13 +344,55 @@ func take_item(id: String) -> bool:
 	return true
 
 
-## Refill at the HQ supply terminal. Returns false when there is nothing to refill.
-func refill_ammo() -> bool:
-	var did: bool = reserves.pistol < 96 or ("shotgun" in owned and reserves.shotgun < 24)
-	reserves.pistol = maxi(reserves.pistol, 96)
-	if "shotgun" in owned:
-		reserves.shotgun = maxi(reserves.shotgun, 24)
-	return did
+# ------------------------------------------------------------------ economy and hunger
+func cash_multiplier() -> float:
+	return 1.0 + minf(streak, STREAK_MAX) * 0.05
+
+
+func add_cash(n: int) -> void:
+	cash += n
+	cash_changed.emit(cash)
+
+
+## Spend cash at the shop. False (and nothing taken) when the survivor cannot afford it.
+func spend(n: int) -> bool:
+	if n > cash:
+		return false
+	cash -= n
+	cash_changed.emit(cash)
+	return true
+
+
+## A zombie died to this survivor: the streak grows.
+func register_kill() -> void:
+	streak += 1
+	streak_changed.emit(streak)
+
+
+func break_streak() -> void:
+	if streak > 0:
+		streak = 0
+		streak_changed.emit(0)
+
+
+## Q: eat a can of beans, else a ration pack, from the inventory.
+func eat() -> bool:
+	if dead:
+		return false
+	for id in ["beans", "ration"]:
+		if int(food[id]) > 0:
+			if health >= max_health and hunger >= 99.0:
+				message.emit("Not hungry")
+				return false
+			food[id] = int(food[id]) - 1
+			heal(float(Items.DEFS[id].heal))
+			hunger = minf(hunger + float(Items.DEFS[id].hunger), 100.0)
+			var s := _sfx()
+			if s: s.play("reload", -2.0, 1.3)
+			ate.emit(id)
+			return true
+	message.emit("No food - buy some at the supply terminal")
+	return false
 
 
 ## Hold a weapon model in the pistol hand, lined up with the pistol (its barrel is the mesh's -Z,
@@ -520,12 +581,14 @@ func _do_shove() -> void:
 
 
 ## Called by zombies when an attack lands.
-func take_damage(amount: float, from: Vector3) -> void:
+func take_damage(amount: float, from: Vector3, knock := true) -> void:
 	if dead:
 		return
 	health = maxf(health - amount, 0.0)
-	var away := global_position - from; away.y = 0.0
-	velocity += away.normalized() * 2.5
+	break_streak()
+	if knock:
+		var away := global_position - from; away.y = 0.0
+		velocity += away.normalized() * 2.5
 	hurt.emit(amount)
 	var s := _sfx()
 	if s: s.play("hurt")
@@ -558,6 +621,13 @@ func _fall(k: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	fire_t -= delta; hipfire_t -= delta
+	if not dead:
+		hunger = maxf(hunger - hunger_rate * delta, 0.0)
+		if hunger <= 0.0 and hunger_rate > 0.0:   # starving
+			_starve_t += delta
+			if _starve_t >= 1.0:
+				_starve_t = 0.0
+				take_damage(2.0, global_position, false)
 	recoil = maxf(recoil - delta * 6.0, 0.0)
 	muzzle_light.light_energy = maxf(muzzle_light.light_energy - delta * 90.0, 0.0)
 	if dead:
