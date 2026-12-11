@@ -17,15 +17,18 @@ describe('bucketBuildings', () => {
 });
 
 describe('buildBuildingChunk', () => {
-  it('creates 20 vertices per building (4 walls + roof)', () => {
+  it('gives every building walls and a roof; larger buildings add a parapet and rooftop plant', () => {
     const l = generateCity(2, { size: 600 });
     const key = [...bucketBuildings(l.buildings, 128).keys()][0];
     const [cx, cz] = key.split(',').map(Number);
-    const count = bucketBuildings(l.buildings, 128).get(key).length;
+    const list = bucketBuildings(l.buildings, 128).get(key);
     const group = buildBuildingChunk(l, cx, cz, 128);
     let verts = 0;
     group.traverse((o) => { if (o.geometry) verts += o.geometry.getAttribute('position').count; });
-    expect(verts).toBe(count * 20);
+    const houses = list.filter((b) => b.style === 'house').length;
+    const others = list.length - houses;
+    expect(verts).toBeGreaterThanOrEqual(houses * 20 + others * (20 + 4 * 16 + 20));
+    group.traverse((o) => { if (o.geometry) expect(o.geometry.getAttribute('color').count).toBe(o.geometry.getAttribute('position').count); });
   });
   it('returns an empty group for a chunk with no buildings', () => {
     const l = generateCity(2, { size: 600 });

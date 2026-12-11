@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Sky as SkyDome } from 'three/examples/jsm/objects/Sky.js';
+import { setNightGlow } from '../world/materials.js';
 
 /** Sun elevation (rad, 0 at 06:00 and 18:00, PI/2 at noon) and light intensity for a time of day in hours. */
 export function sunState(hours) {
@@ -34,7 +35,25 @@ export class Sky {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.6;
+    // image-based lighting: the sky is rendered to a small cube map so glass, paint and wet asphalt reflect it
+    this.renderer = renderer;
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.envDome = new SkyDome();
+    this.envDome.scale.setScalar(50);
+    this.envScene = new THREE.Scene();
+    this.envScene.add(this.envDome);
+    this.envHours = -99;
     this.setTimeOfDay(14);
+  }
+
+  refreshEnvironment() {
+    const src = this.dome.material.uniforms, dst = this.envDome.material.uniforms;
+    for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) dst[k].value = src[k].value;
+    dst.sunPosition.value.copy(src.sunPosition.value);
+    this.envTarget?.dispose();
+    this.envTarget = this.pmrem.fromScene(this.envScene, 0.02);
+    this.scene.environment = this.envTarget.texture;
+    this.envHours = this.hours;
   }
 
   setTimeOfDay(hours) {
@@ -46,8 +65,11 @@ export class Sky {
     this.dir = dir;
     this.sun.intensity = intensity;
     const day = Math.min(1, Math.max(0, Math.sin(raw) * 4 + 0.3));
-    this.hemi.intensity = 0.12 + 0.9 * day;
+    this.hemi.intensity = 0.05 + 0.35 * day;
+    this.scene.environmentIntensity = 0.02 + 0.07 * day;
+    if (Math.abs(this.hours - this.envHours) > 0.3 && this.pmrem) this.refreshEnvironment();
     this.scene.fog.color.copy(NIGHT_FOG).lerp(DAY_FOG, day);
+    setNightGlow(Math.min(1, Math.max(0, 1 - day * 1.6)) * 1.4);
   }
 
   /** Keeps shadows and the dome centred on the focus; one game day lasts 20 real minutes. */
