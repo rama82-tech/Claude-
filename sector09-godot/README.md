@@ -59,6 +59,9 @@ The Sector 09 map and The Last Survivor character from the browser game, rebuilt
   after each wave, and the shop sells the rest. Switch weapons with 1 / 2 / 3 or the mouse wheel. Models come from
   `assets/scenario/*.glb` when present (see [its README](assets/scenario/README.md) for the
   Scenario prompts); until then the stand-ins are built in `scripts/items.gd`.
+- **Terrain and trees:** the ground uses six Poly Haven PBR textures (grass, dirt, asphalt, concrete, rock, pavers)
+  packed for Terrain3D, and the hills carry 1500 Poly Haven firs placed with the Terrain3D instancer, which swaps
+  three levels of detail by distance (`scripts/ph_trees.gd`). Park trees are Poly Haven island trees.
 - **Materials:** Poly Haven PBR textures (`assets/polyhaven/textures`, CC0) on the guns (gunmetal,
   walnut stock, leather grip), the machete, the food (rusty tin, worn paper labels, olive PVC
   ration pouch) and the HQ shelter (precast concrete walls, brushed concrete caps, burlap

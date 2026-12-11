@@ -37,8 +37,13 @@ with `-si 0.06 -sa`).
 | rock_moss_set_01.glb | [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) | park, hills |
 | boulder_01.glb | [Boulder 01](https://polyhaven.com/a/boulder_01) | hills |
 
-The Poly Haven pines (`pine_tree_01`, `fir_tree_01`) were left out: their geometry is
-0.5–1 GB, so the hill forest stays procedural.
+The full-size Poly Haven pines (`pine_tree_01`, `fir_tree_01`) were left out: their geometry is
+0.5–1 GB. The hill forest uses `fir_sapling_medium` instead (below).
+
+| File | Poly Haven asset | Used for |
+|---|---|---|
+| fir_sapling_medium.glb, _lod1, _lod2 | [Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium) | the 1500 firs of the hill forest: three variants, each as LOD0-LOD2 (simplified with gltfpack, 512 px textures, needle alpha cut out of the black background) loaded as Terrain3D instancer assets by `scripts/ph_trees.gd` |
+| island_tree_02.glb | [Island Tree 02](https://polyhaven.com/a/island_tree_02) | park trees, next to island_tree_01 |
 
 ## Textures (`textures/`, CC0)
 
@@ -59,3 +64,19 @@ PBR sets (colour, OpenGL normal, roughness), downloaded at 1k. The shelter textu
 | hessian_230 | [Hessian 230](https://polyhaven.com/a/hessian_230) | HQ sandbags |
 | rusty_painted_metal | [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) | HQ supply terminal |
 | old_planks_02 | [Old Planks 02](https://polyhaven.com/a/old_planks_02) | wooden barricades at the HQ gates |
+
+### Terrain textures (`terrain/`)
+
+Downloaded at 1k and channel-packed with numpy/Pillow the way the Terrain3D docs ask
+(`*_alb.png` = albedo RGB + displacement in alpha; `*_nrm.png` = OpenGL normal RGB + roughness in
+alpha), imported as VRAM compressed with mipmaps and Normal Map disabled. `PH_UV` in
+`scripts/sector09.gd` sets how many metres one tile covers.
+
+| slot | Poly Haven page | used for |
+|---|---|---|
+| grass | [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01) | open ground, park |
+| dirt | [Brown Mud Dry](https://polyhaven.com/a/brown_mud_dry) | yard, highway zone, store lot, bare patches |
+| asphalt | [Asphalt 02](https://polyhaven.com/a/asphalt_02) | roads and the highway blockade |
+| concrete | [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001) | HQ floor |
+| rock | [Gray Rocks](https://polyhaven.com/a/gray_rocks) | hill slopes |
+| tile | [Patterned Concrete Pavers](https://polyhaven.com/a/patterned_concrete_pavers) | store floor |

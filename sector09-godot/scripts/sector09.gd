@@ -8,6 +8,8 @@ extends Node3D
 
 const CELL := 4.0
 const HALF := 80.0
+## uv_scale of the Poly Haven terrain textures (1 / the metres one tile covers)
+const PH_UV := {"grass": 0.2, "dirt": 0.22, "asphalt": 0.18, "concrete": 0.16, "rock": 0.15, "tile": 0.4}
 const TERRAIN_SIZE := 512           # heightmap pixels (1 m each), centred on the map
 
 # static obstacles in cells (inclusive), same data as the browser game
@@ -239,7 +241,8 @@ func _create_terrain() -> Terrain3D:
 	t.free_editor_textures = false
 	add_child(t, true)
 
-	# texture set (albedo+height, normal+roughness), all generated
+	# texture set (albedo+height, normal+roughness): Poly Haven PBR textures channel-packed as Terrain3D
+	# wants them (assets/polyhaven/terrain); a generated noise texture stands in for any that is missing
 	var specs := [
 		["Grass",    Color(0.16, 0.2, 0.1),   Color(0.26, 0.3, 0.14),  0.012, 0.85, "grass"],
 		["Dirt",     Color(0.2, 0.16, 0.11),  Color(0.33, 0.27, 0.19), 0.02,  0.9,  "dirt"],
@@ -250,9 +253,19 @@ func _create_terrain() -> Terrain3D:
 	]
 	for i in specs.size():
 		var s: Array = specs[i]
-		await _progress(0.05 + i * 0.07, "Generating %s texture" % String(s[0]).to_lower())
-		var ta: Terrain3DTextureAsset = await _make_texture_asset(s[0], s[1], s[2], s[4], s[5])
-		ta.uv_scale = s[3]
+		var ta: Terrain3DTextureAsset
+		var packed := "res://assets/polyhaven/terrain/%s_alb.png" % s[5]
+		if ResourceLoader.exists(packed):
+			await _progress(0.05 + i * 0.07, "Loading %s texture (Poly Haven)" % String(s[0]).to_lower())
+			ta = Terrain3DTextureAsset.new()
+			ta.name = s[0]
+			ta.albedo_texture = load(packed)
+			ta.normal_texture = load("res://assets/polyhaven/terrain/%s_nrm.png" % s[5])
+			ta.uv_scale = PH_UV[s[5]]
+		else:
+			await _progress(0.05 + i * 0.07, "Generating %s texture" % String(s[0]).to_lower())
+			ta = await _make_texture_asset(s[0], s[1], s[2], s[4], s[5])
+			ta.uv_scale = s[3]
 		t.assets.set_texture_asset(i, ta)
 
 	var grass_ma := Terrain3DMeshAsset.new()
@@ -267,6 +280,10 @@ func _create_terrain() -> Terrain3D:
 	gm.alpha_scissor_threshold = 0.4
 	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	t.assets.set_mesh_asset(0, grass_ma)
+	if PHTrees.available():   # ids 1-3: the three Poly Haven fir variants (see scripts/ph_trees.gd)
+		var firs := PHTrees.fir_assets()
+		for i in firs.size():
+			t.assets.set_mesh_asset(1 + i, firs[i])
 
 	t.material.world_background = Terrain3DMaterial.NONE
 	t.material.auto_shader_enabled = true
@@ -639,7 +656,8 @@ func _road_markings() -> void:
 
 ## Park tree: Poly Haven island_tree_01 (5 m), with a trunk-sized collider.
 func _tree(p: Vector3, s: float) -> void:
-	var t := _ph_place("island_tree_01", p, rng.randf() * TAU, s * 0.95)
+	var second := rng.randf() < 0.4 and ResourceLoader.exists("res://assets/polyhaven/island_tree_02.glb")
+	var t := _ph_place("island_tree_02" if second else "island_tree_01", p, rng.randf() * TAU, s * (1.5 if second else 0.95))
 	var body := StaticBody3D.new(); var cs := CollisionShape3D.new()
 	var sh := CylinderShape3D.new(); sh.radius = 0.3; sh.height = 3.0
 	cs.shape = sh; cs.position.y = 1.5; body.add_child(cs); t.add_child(body)
@@ -797,8 +815,36 @@ func _fence_line(a: Vector3, b: Vector3) -> void:
 	body.add_child(cs); props.add_child(body)
 
 
-## Hundreds of pines on the hills, drawn with two MultiMeshes.
+## The hill forest. With the Poly Haven firs (scripts/ph_trees.gd) it is Terrain3D instances, which
+## switch between three levels of detail by distance; without them it falls back to cones.
 func _forest() -> void:
+	if PHTrees.available() and terrain.assets.get_mesh_asset(3) != null:
+		var frng := RandomNumberGenerator.new(); frng.seed = 5150
+		var by_id: Array = [[], [], []]
+		var shade: Array = [[], [], []]
+		var tries := 0
+		var placed := 0
+		while placed < 1500 and tries < 40000:
+			tries += 1
+			var x := frng.randf_range(-250, 250)
+			var z := frng.randf_range(-250, 250)
+			var out: float = max(absf(x), absf(z)) - HALF
+			if out < 6.0 or road_w(x, z, 6.0) > 0.0:
+				continue
+			var r := frng.randf()
+			var id := 0 if r < 0.4 else 1 if r < 0.8 else 2
+			var s := frng.randf_range(0.85, 1.55) * (1.0 if id < 2 else 1.25)
+			var basis := Basis(Vector3.UP, frng.randf() * TAU).scaled(Vector3(s, s * frng.randf_range(0.9, 1.15), s))
+			by_id[id].append(Transform3D(basis, Vector3(x, ground_y(x, z), z)))
+			var v := frng.randf_range(0.7, 1.0)   # instance colour: the tree materials multiply it in, so it must not be black
+			shade[id].append(Color(v, v, v * 0.97, 1.0))
+			placed += 1
+		for id in 3:
+			var xs: Array[Transform3D] = []
+			xs.assign(by_id[id])
+			terrain.instancer.add_transforms(1 + id, xs, PackedColorArray(shade[id]))
+		print("forest: %d Poly Haven firs" % placed)
+		return
 	var trunk := CylinderMesh.new(); trunk.top_radius = 0.15; trunk.bottom_radius = 0.3; trunk.height = 5.0; trunk.radial_segments = 6
 	var crown := CylinderMesh.new(); crown.top_radius = 0.0; crown.bottom_radius = 2.0; crown.height = 7.0; crown.radial_segments = 7
 	var xs: Array[Transform3D] = []
@@ -1142,6 +1188,7 @@ func _shot_camera(view: String) -> void:
 		"yard": [Vector3(30, 15, -10), Vector3(54, 1, -50)],
 		"park": [Vector3(-26, 12, 26), Vector3(-50, 1, 50)],
 		"hwy": [Vector3(28, 13, 26), Vector3(50, 1, 48)],
+		"forest": [Vector3(-60, 14, 60), Vector3(-130, 12, 130)],
 	}
 	var cam := Camera3D.new()
 	shot_cam = cam; shot_view = view
