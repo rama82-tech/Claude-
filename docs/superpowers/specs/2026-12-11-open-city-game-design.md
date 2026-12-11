@@ -1,8 +1,8 @@
-# Harbor City: a GTA-style open-world game for the browser
+# GSA: a GTA-style open-world game for the browser
 
 Status: **awaiting approval** (nothing is built yet)
 Date: 2026-12-11
-Working title: *Harbor City* (an original game; placeholder name, easy to change)
+Title: *GSA* (chosen by the user; an original game)
 
 ## Intent and why
 
