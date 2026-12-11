@@ -1,5 +1,6 @@
 import { VEHICLE_TYPES } from './vehicleTypes.js';
 import { buildVehicleMesh } from './vehicleMesh.js';
+import { instantiateVehicleModel } from './vehicleModels.js';
 import { createHealth } from '../gameplay/health.js';
 import { insideAnyBuilding } from './spawn.js';
 
@@ -76,7 +77,9 @@ export class Vehicle {
     this.mounts = [{ x: mx, y: my, z: zf, front: true }, { x: -mx, y: my, z: zf, front: true }, { x: mx, y: my, z: -zf, front: false }, { x: -mx, y: my, z: -zf, front: false }];
     this.compress = [0, 0, 0, 0];
     this.spin = 0;
-    this.mesh = buildVehicleMesh(s);
+    const template = ctx.models?.vehicles?.[type];
+    this.modelSource = template ? 'glb' : 'code';
+    this.mesh = template ? instantiateVehicleModel(template, s) : buildVehicleMesh(s);
     ctx.scene?.add(this.mesh.root);
     this.off = ctx.physics.addPreStep((dt) => this.applyForces(dt));
     ctx.vehicles?.push(this);

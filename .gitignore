@@ -2,3 +2,4 @@ node_modules/
 dist/
 .superpowers/
 tests/smoke/out/
+build/ozz-wasm

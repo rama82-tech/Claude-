@@ -81,5 +81,5 @@ export function buildHumanoid({ shirt, pants, skin }) {
     current = next;
   };
   play('idle');
-  return { root, mixer, play, parts: PARTS };
+  return { root, mixer, play, update: (dt) => mixer.update(dt), parts: PARTS };
 }

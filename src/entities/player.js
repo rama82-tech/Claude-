@@ -42,7 +42,9 @@ export class Player {
     this.gravityVec = new J.Vec3(0, -GRAVITY, 0);
     this.tmp = new J.Vec3(0, 0, 0);
 
-    this.model = buildHumanoid({ shirt: 0xd9a21b, pants: 0x2a3a5a, skin: 0xe0b090 });
+    const colors = { shirt: 0xd9a21b, pants: 0x2a3a5a, skin: 0xe0b090 };
+    // ozz-driven GLB character when the model assets are loaded, otherwise the code-built humanoid
+    this.model = ctx.models?.character ? ctx.models.character(colors) : buildHumanoid(colors);
     this.model.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     ctx.scene.add(this.model.root);
     this.placeModel();
@@ -131,7 +133,7 @@ export class Player {
     }
     const p = this.pos();
     this.model.play(!grounded ? 'run' : moving ? (speed > SPEEDS.run ? 'run' : speed > SPEEDS.walk ? 'run' : 'walk') : input.lookDown() ? 'aim' : 'idle');
-    this.model.mixer.update(dt);
+    this.model.update(dt);
     this.placeModel();
 
     this.tracker.record(p, grounded, dt);
