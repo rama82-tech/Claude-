@@ -17,6 +17,11 @@ import { initPhysics } from './physics/world.js';
 import { addChunkColliders } from './physics/colliders.js';
 import { loadCharacterFactory } from './entities/characterModel.js';
 import { preloadTextures, textureSource } from './world/textures.js';
+import { loadPropTemplates } from './entities/propModels.js';
+import { buildPropChunk, setPropTemplates } from './world/props.js';
+import { buildTerrainChunk } from './world/terrainMesh.js';
+import { buildRoadChunk } from './world/roadMesh.js';
+import { buildBuildingChunk } from './world/buildingMesh.js';
 import { loadVehicleModels } from './entities/vehicleModels.js';
 
 const params = new URLSearchParams(location.search);
@@ -47,13 +52,14 @@ async function boot() {
   });
 
   await preloadTextures(undefined, renderer.capabilities.getMaxAnisotropy());
+  setPropTemplates(await loadPropTemplates().catch((err) => { console.warn('prop models unavailable', err); return {}; }));
   const ctx = { renderer, scene, camera, layout, physics, events: new EventBus(), entities: new Set(), vehicles: [], player: null, models: {} };
   // meshopt GLB models + ozz animation; any failure falls back to the code-built meshes
   try {
     const [character, vehicles] = await Promise.all([loadCharacterFactory(), loadVehicleModels()]);
     ctx.models = { character, vehicles };
   } catch (err) { console.warn('model assets unavailable, using built-in meshes', err); }
-  const chunks = new ChunkManager(ctx, { chunkSize: 128, radius: 3 });
+  const chunks = new ChunkManager(ctx, { chunkSize: 128, radius: 3, builders: [buildTerrainChunk, buildRoadChunk, buildBuildingChunk, buildPropChunk] });
   ctx.chunks = chunks;
   const input = new Input(canvas);
   const rig = new CameraRig(camera);
@@ -84,6 +90,7 @@ async function boot() {
     playerPos: () => player.pos(),
     get player() { return player; },
     textureSource: (n) => textureSource(n),
+    propInstances: () => { let n = 0; chunks.root.traverse((o) => { if (o.isInstancedMesh) n += o.count; }); return n; },
     vehicleModelSource: () => (ctx.vehicles.length && ctx.vehicles.every((v) => v.modelSource === 'glb') ? 'glb' : 'code'),
     spawnCar(type, x, z, yaw) { return new Vehicle(ctx, type, { x, y: layout.heightAt(x, z) + 1.2, z }, yaw).id; },
     inVehicle: () => !!player.vehicle,

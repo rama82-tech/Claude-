@@ -9,7 +9,7 @@ PY="${BPY_PYTHON:-python3}"
 mkdir -p build/blender
 node scripts/blender/dump-config.mjs
 STEPS=("$@")
-[ ${#STEPS[@]} -eq 0 ] && STEPS=(character vehicles props scenes)
+[ ${#STEPS[@]} -eq 0 ] && STEPS=(character vehicles props trees)
 for s in "${STEPS[@]}"; do
   echo "== blender/$s.py"
   "$PY" -I "blender/$s.py"

@@ -65,8 +65,8 @@ export class Sky {
     this.dir = dir;
     this.sun.intensity = intensity;
     const day = Math.min(1, Math.max(0, Math.sin(raw) * 4 + 0.3));
-    this.hemi.intensity = 0.05 + 0.35 * day;
-    this.scene.environmentIntensity = 0.02 + 0.07 * day;
+    this.hemi.intensity = 0.06 + 0.7 * day;
+    this.scene.environmentIntensity = 0.03 + 0.12 * day;
     if (Math.abs(this.hours - this.envHours) > 0.3 && this.pmrem) this.refreshEnvironment();
     this.scene.fog.color.copy(NIGHT_FOG).lerp(DAY_FOG, day);
     setNightGlow(Math.min(1, Math.max(0, 1 - day * 1.6)) * 1.4);

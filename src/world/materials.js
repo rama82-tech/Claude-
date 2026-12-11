@@ -59,7 +59,7 @@ const makers = {
       g.strokeStyle = 'rgba(70,70,70,0.5)'; g.strokeRect(0, 0, w, h);
     }, [1, 1]), roughness: 0.9,
   })),
-  grass: () => pbrOr('grass', () => new THREE.MeshStandardMaterial({ map: canvasTexture(64, 64, (g, w, h) => speckle(g, w, h, '#4f7f3a', 70, 700), [10, 10]), roughness: 1 })),
+  grass: () => pbrOr('grass', () => new THREE.MeshStandardMaterial({ map: canvasTexture(64, 64, (g, w, h) => speckle(g, w, h, '#4f7f3a', 70, 700), [10, 10]), roughness: 1 }), { color: 0xa8cf86 }),
   sand: () => new THREE.MeshStandardMaterial({ color: 0xcdbb8a, roughness: 1 }),
   concrete: () => pbrOr('concrete', () => new THREE.MeshStandardMaterial({ map: canvasTexture(64, 64, (g, w, h) => speckle(g, w, h, '#9a9c9e', 50, 500)), roughness: 0.9, vertexColors: true }), { vertexColors: true }),
   roof: () => pbrOr('roof', () => getMaterial('concrete'), { vertexColors: true }),

@@ -32,15 +32,21 @@ def tri_count(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
 
 
-def decimate(o, budget, _error=None):
+def decimate(o, budget):
+    """Collapse-decimate toward the triangle budget; very dense, disconnected meshes (foliage) need several passes."""
     cur = tri_count(o)
-    if cur <= budget:
-        return cur
     bpy.context.view_layer.objects.active = o
-    m = o.modifiers.new('decimate', 'DECIMATE')
-    m.ratio = max(0.002, budget / cur)
-    bpy.ops.object.modifier_apply(modifier='decimate')
-    return tri_count(o)
+    for _ in range(4):
+        if cur <= budget * 1.25:
+            break
+        m = o.modifiers.new('decimate', 'DECIMATE')
+        m.ratio = max(0.001, budget / cur)
+        bpy.ops.object.modifier_apply(modifier='decimate')
+        new = tri_count(o)
+        if new >= cur * 0.95:
+            break
+        cur = new
+    return cur
 
 
 def rebase(o):

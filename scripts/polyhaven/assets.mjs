@@ -8,7 +8,6 @@ export const POLYHAVEN_ASSETS = {
   concrete_road_barrier: { tris: 800,  height: 0.8, use: 'road' },
   wooden_crate_01:       { tris: 600,  height: 0.9, use: 'harbour' },
   covered_car:           { tris: 2500, height: 1.5, use: 'street' },
-  jacaranda_tree:        { tris: 7000, height: 9,   use: 'park', error: 0.2 },
   painted_wooden_bench:  { tris: 630,  height: 0.9, use: 'sidewalk' },
   ship_pinnace:          { tris: 6000, height: 12,  use: 'harbour' },
   dutch_ship_medium:     { tris: 8000, height: 22,  use: 'harbour' },

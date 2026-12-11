@@ -45,3 +45,13 @@ test('city surfaces use the Poly Haven PBR textures', async () => {
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
 });
+
+test('Poly Haven props and trees are placed in the streamed chunks', async () => {
+  const g = await openGame();
+  try {
+    await ready(g.page);
+    const n = await g.page.evaluate(() => window.__game.propInstances());
+    assert.ok(n >= 20, `expected street props around the spawn, got ${n}`);
+    assert.deepEqual(g.errors, []);
+  } finally { await g.close(); }
+});
