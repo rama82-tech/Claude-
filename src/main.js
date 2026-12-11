@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { startLoop } from './engine/loop.js';
 import { EventBus } from './engine/events.js';
 import { showFatal } from './engine/fatal.js';
+import { parseSeed } from './world/seed.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game');
@@ -27,7 +28,8 @@ function boot() {
   });
 
   const ctx = { renderer, scene, camera, events: new EventBus(), entities: new Set(), player: null };
-  window.__game = { ready: false, ctx };
+  const seed = parseSeed(location.search);
+  window.__game = { ready: false, ctx, seed };
   startLoop(() => renderer.render(scene, camera));
   window.__game.ready = true;
 }
