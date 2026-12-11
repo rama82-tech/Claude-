@@ -7,6 +7,8 @@ import { generateCity } from './world/cityGen.js';
 import { ChunkManager } from './world/chunks.js';
 import { buildWater } from './world/terrainMesh.js';
 import { Sky } from './engine/sky.js';
+import { Input } from './engine/input.js';
+import { CameraRig } from './engine/cameraRig.js';
 import { initPhysics } from './physics/world.js';
 import { addChunkColliders } from './physics/colliders.js';
 
@@ -40,6 +42,14 @@ async function boot() {
   const ctx = { renderer, scene, camera, layout, physics, events: new EventBus(), entities: new Set(), player: null };
   const chunks = new ChunkManager(ctx, { chunkSize: 128, radius: 3 });
   ctx.chunks = chunks;
+  const input = new Input(canvas);
+  const rig = new CameraRig(camera);
+  ctx.input = input;
+  const overlay = document.getElementById('overlay');
+  const setPaused = (p) => { game.paused = p; overlay.classList.toggle('show', p); if (p) overlay.textContent = 'Click to resume'; };
+  input.onLockChange((locked) => { if (!locked) setPaused(true); });
+  overlay.addEventListener('click', () => { input.requestLock(); setPaused(false); });
+  canvas.addEventListener('click', () => { if (!input.locked && !game.paused) input.requestLock(); });
   const colliders = new Map();
   chunks.onLoad((key, cx, cz) => colliders.set(key, addChunkColliders(physics, layout, cx, cz, chunks.chunkSize)));
   chunks.onUnload((key) => { (colliders.get(key) || []).forEach((id) => physics.removeBody(id)); colliders.delete(key); });
@@ -47,7 +57,7 @@ async function boot() {
   chunks.update(focus, Infinity);
 
   const game = window.__game = {
-    ready: false, ctx, seed,
+    ready: false, paused: false, ctx, seed,
     teleport(x, z) { focus.x = x; focus.z = z; },
     loadedChunks: () => chunks.loaded.size,
     maxChunks: () => (2 * chunks.radius + 3) ** 2,
@@ -56,12 +66,16 @@ async function boot() {
   };
 
   startLoop((dt) => {
-    physics.step(dt);
-    chunks.update(focus, 2);
-    sky.update(dt, focus);
-    camera.position.set(focus.x + 60, focus.y + 45, focus.z + 80);
-    camera.lookAt(focus.x, focus.y, focus.z);
+    if (!game.paused) {
+      const m = input.mouseDelta();
+      rig.applyLook(m.x, m.y);
+      physics.step(dt);
+      chunks.update(focus, 2);
+      sky.update(dt, focus);
+    }
+    rig.follow(focus, dt, { distance: 90, height: 10, physics });
     renderer.render(scene, camera);
+    input.endFrame();
   });
   game.ready = true;
 }
