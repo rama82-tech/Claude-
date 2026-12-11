@@ -18,7 +18,7 @@ test('world streams chunks around the focus point', async () => {
     await g.page.waitForFunction(() => window.__game.hasChunkAt(0, 0), null, { timeout: 30000 });
     await g.page.waitForTimeout(1500);
     mkdirSync('tests/smoke/out', { recursive: true });
-    await g.page.screenshot({ path: 'tests/smoke/out/world.png' });
+    await g.page.screenshot({ path: 'tests/smoke/out/city.png' });
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
 });

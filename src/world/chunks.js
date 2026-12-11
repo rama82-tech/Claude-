@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildTerrainChunk } from './terrainMesh.js';
 import { buildRoadChunk } from './roadMesh.js';
+import { buildBuildingChunk } from './buildingMesh.js';
 
 export function chunkKey(x, z, chunkSize) {
   return `${Math.floor(x / chunkSize)},${Math.floor(z / chunkSize)}`;
@@ -17,7 +18,7 @@ const parse = (key) => key.split(',').map(Number);
 
 export class ChunkManager {
   /** builders: (layout,cx,cz,chunkSize) => Object3D, added to every chunk group. */
-  constructor(ctx, { chunkSize = 128, radius = 3, builders = [buildTerrainChunk, buildRoadChunk] } = {}) {
+  constructor(ctx, { chunkSize = 128, radius = 3, builders = [buildTerrainChunk, buildRoadChunk, buildBuildingChunk] } = {}) {
     this.ctx = ctx;
     this.chunkSize = chunkSize;
     this.radius = radius;

@@ -6,6 +6,7 @@ import { parseSeed } from './world/seed.js';
 import { generateCity } from './world/cityGen.js';
 import { ChunkManager } from './world/chunks.js';
 import { buildWater } from './world/terrainMesh.js';
+import { Sky } from './engine/sky.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game');
@@ -24,13 +25,8 @@ function boot() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight, false);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87a6c9);
-  scene.fog = new THREE.Fog(0x87a6c9, 250, 700);
   const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 2500);
-  scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x6b6a58, 1.1));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
-  sun.position.set(120, 200, 80);
-  scene.add(sun);
+  const sky = new Sky(scene, renderer);
   scene.add(buildWater(layout));
   addEventListener('resize', () => {
     renderer.setSize(innerWidth, innerHeight, false);
@@ -52,8 +48,9 @@ function boot() {
     hasChunkAt: (x, z) => chunks.has(x, z),
   };
 
-  startLoop(() => {
+  startLoop((dt) => {
     chunks.update(focus, 2);
+    sky.update(dt, focus);
     camera.position.set(focus.x + 60, focus.y + 45, focus.z + 80);
     camera.lookAt(focus.x, focus.y, focus.z);
     renderer.render(scene, camera);

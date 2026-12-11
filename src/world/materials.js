@@ -3,6 +3,7 @@ import * as THREE from 'three';
 const cache = new Map();
 
 function canvasTexture(w, h, draw, repeat) {
+  if (typeof document === 'undefined') return null; // no canvas in Node (unit tests)
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -53,9 +54,9 @@ const makers = {
   }),
   glass: () => new THREE.MeshStandardMaterial({
     map: canvasTexture(64, 64, (g, w, h) => {
-      g.fillStyle = '#4b5666'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#7d8ca0'; g.fillRect(0, 0, w, h);
       for (let y = 4; y < h; y += 16) for (let x = 4; x < w; x += 16) {
-        g.fillStyle = Math.random() < 0.25 ? '#f1d98a' : '#8fb3d1'; g.fillRect(x, y, 10, 10);
+        g.fillStyle = Math.random() < 0.25 ? '#f1d98a' : '#b9d6ee'; g.fillRect(x, y, 10, 10);
       }
     }), roughness: 0.25, metalness: 0.4,
   }),
