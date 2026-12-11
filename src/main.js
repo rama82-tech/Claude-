@@ -16,6 +16,7 @@ import { mulberry32 } from './world/noise.js';
 import { initPhysics } from './physics/world.js';
 import { addChunkColliders } from './physics/colliders.js';
 import { loadCharacterFactory } from './entities/characterModel.js';
+import { preloadTextures, textureSource } from './world/textures.js';
 import { loadVehicleModels } from './entities/vehicleModels.js';
 
 const params = new URLSearchParams(location.search);
@@ -45,6 +46,7 @@ async function boot() {
     camera.updateProjectionMatrix();
   });
 
+  await preloadTextures(undefined, renderer.capabilities.getMaxAnisotropy());
   const ctx = { renderer, scene, camera, layout, physics, events: new EventBus(), entities: new Set(), vehicles: [], player: null, models: {} };
   // meshopt GLB models + ozz animation; any failure falls back to the code-built meshes
   try {
@@ -81,6 +83,7 @@ async function boot() {
     setYaw(y) { rig.yaw = y; },
     playerPos: () => player.pos(),
     get player() { return player; },
+    textureSource: (n) => textureSource(n),
     vehicleModelSource: () => (ctx.vehicles.length && ctx.vehicles.every((v) => v.modelSource === 'glb') ? 'glb' : 'code'),
     spawnCar(type, x, z, yaw) { return new Vehicle(ctx, type, { x, y: layout.heightAt(x, z) + 1.2, z }, yaw).id; },
     inVehicle: () => !!player.vehicle,

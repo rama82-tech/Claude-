@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 PY="${BPY_PYTHON:-python3}"
 mkdir -p build/blender
-node scripts/blender/dump-vehicle-types.mjs
+node scripts/blender/dump-config.mjs
 STEPS=("$@")
 [ ${#STEPS[@]} -eq 0 ] && STEPS=(character vehicles props scenes)
 for s in "${STEPS[@]}"; do

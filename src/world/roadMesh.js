@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getMaterial } from './materials.js';
+import { TEXTURE_METERS } from './textures.js';
 
 const SIDEWALK = 3;
 
@@ -54,16 +55,50 @@ export function roadQuads(layout, cx, cz, chunkSize) {
   return out;
 }
 
-function geometryFrom(quads, yOf, uvScale) {
+/** Flat quads with continuous world-scale UVs (one texture repeat = `meters` metres). */
+function geometryFrom(quads, yOf, meters) {
   const pos = [], uv = [], idx = [];
   for (const q of quads) {
     const base = pos.length / 3;
     const y = yOf(q);
     pos.push(q.x0, y, q.z0, q.x1, y, q.z0, q.x1, y, q.z1, q.x0, y, q.z1);
-    const u = (q.x1 - q.x0) / uvScale, v = (q.z1 - q.z0) / uvScale;
-    if (q.along === 'x') uv.push(0, 0, 0, (q.x1 - q.x0) / 8, 1, (q.x1 - q.x0) / 8, 1, 0);
-    else if (q.along === 'z') uv.push(0, 0, 1, 0, 1, (q.z1 - q.z0) / 8, 0, (q.z1 - q.z0) / 8);
-    else uv.push(0, 0, u, 0, u, v, 0, v);
+    uv.push(q.x0 / meters, q.z0 / meters, q.x1 / meters, q.z0 / meters, q.x1 / meters, q.z1 / meters, q.x0 / meters, q.z1 / meters);
+    idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Lane markings for the road quads: a dashed centre line and solid edge lines. Each is a rect with `uvLen` metres per dash repeat. */
+export function markingQuads(roadList) {
+  const dashed = [], solid = [];
+  for (const q of roadList) {
+    if (q.along === 'x') {
+      const zc = (q.z0 + q.z1) / 2;
+      dashed.push({ x0: q.x0, x1: q.x1, z0: zc - 0.1, z1: zc + 0.1, along: 'x' });
+      solid.push({ x0: q.x0, x1: q.x1, z0: q.z0 + 0.35, z1: q.z0 + 0.5 }, { x0: q.x0, x1: q.x1, z0: q.z1 - 0.5, z1: q.z1 - 0.35 });
+    } else {
+      const xc = (q.x0 + q.x1) / 2;
+      dashed.push({ x0: xc - 0.1, x1: xc + 0.1, z0: q.z0, z1: q.z1, along: 'z' });
+      solid.push({ x0: q.x0 + 0.35, x1: q.x0 + 0.5, z0: q.z0, z1: q.z1 }, { x0: q.x1 - 0.5, x1: q.x1 - 0.35, z0: q.z0, z1: q.z1 });
+    }
+  }
+  return { dashed, solid };
+}
+
+function dashGeometry(quads, yOf) {
+  const pos = [], uv = [], idx = [];
+  const PERIOD = 6; // metres per dash repeat
+  for (const q of quads) {
+    const base = pos.length / 3;
+    const y = yOf(q);
+    pos.push(q.x0, y, q.z0, q.x1, y, q.z0, q.x1, y, q.z1, q.x0, y, q.z1);
+    if (q.along === 'x') uv.push(q.x0 / PERIOD, 0, q.x1 / PERIOD, 0, q.x1 / PERIOD, 1, q.x0 / PERIOD, 1);
+    else uv.push(0, q.z0 / PERIOD, 1, q.z0 / PERIOD, 1, q.z1 / PERIOD, 0, q.z1 / PERIOD);
     idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
   }
   const g = new THREE.BufferGeometry();
@@ -78,15 +113,25 @@ export function buildRoadChunk(layout, cx, cz, chunkSize) {
   const q = roadQuads(layout, cx, cz, chunkSize);
   const group = new THREE.Group();
   const flat = (lift) => (r) => layout.heightAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2) + lift;
-  const add = (list, mat, lift, uvScale) => {
+  const add = (list, mat, lift, geo = geometryFrom) => {
     if (!list.length) return;
-    const m = new THREE.Mesh(geometryFrom(list, flat(lift), uvScale), getMaterial(mat));
+    const m = new THREE.Mesh(geo(list, flat(lift), TEXTURE_METERS[mat === 'asphalt' ? 'road' : mat]), getMaterial(mat));
     m.receiveShadow = true;
     group.add(m);
+    return m;
   };
-  add(q.road, 'road', 0.05, 8);
-  add(q.asphalt, 'asphalt', 0.06, 8);
-  add(q.sidewalk, 'sidewalk', 0.15, 3);
-  add(q.grass, 'grass', 0.1, 8);
+  add(q.road, 'road', 0.05);
+  add(q.asphalt, 'asphalt', 0.06);
+  add(q.sidewalk, 'sidewalk', 0.15);
+  add(q.grass, 'grass', 0.1);
+  const marks = markingQuads(q.road);
+  const mk = (list, mat) => {
+    if (!list.length) return;
+    const m = new THREE.Mesh(dashGeometry(list, flat(0.07)), getMaterial(mat));
+    m.receiveShadow = true; m.renderOrder = 1;
+    group.add(m);
+  };
+  mk(marks.dashed, 'marking');
+  mk(marks.solid, 'markingSolid');
   return group;
 }

@@ -15,7 +15,8 @@
     "models": "node scripts/models/build-models.mjs",
     "ozz:wasm": "bash scripts/ozz/build-wasm.sh",
     "fetch:polyhaven": "node scripts/polyhaven/fetch.mjs",
-    "blender": "bash scripts/blender/run.sh"
+    "blender": "bash scripts/blender/run.sh",
+    "textures": "node scripts/polyhaven/textures.mjs"
   },
   "repository": {
     "type": "git",

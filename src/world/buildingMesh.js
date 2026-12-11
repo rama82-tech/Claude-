@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { getMaterial } from './materials.js';
 import { chunkKey } from './chunks.js';
+import { TEXTURE_METERS } from './textures.js';
 
-const WALL = { house: ['brick', 4], apartment: ['glass', 12], warehouse: ['concrete', 8], tower: ['glass', 12] };
+const WALL = { house: ['brick', TEXTURE_METERS.brick], apartment: ['glass', 12], warehouse: ['concrete', TEXTURE_METERS.concrete], tower: ['glass', 12] };
 const bucketCache = new WeakMap();
 
 export function bucketBuildings(buildings, chunkSize) {
@@ -48,7 +49,8 @@ function addBox(walls, roofs, b, y0, tile) {
   walls.quad([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [[0, 0], [b.w / tile, 0], [b.w / tile, v], [0, v]]); // -z
   walls.quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [[0, 0], [b.d / tile, 0], [b.d / tile, v], [0, v]]); // +x
   walls.quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [[0, 0], [b.d / tile, 0], [b.d / tile, v], [0, v]]); // -x
-  roofs.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  const rt = TEXTURE_METERS.roof;
+  roofs.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [[x0 / rt, z1 / rt], [x1 / rt, z1 / rt], [x1 / rt, z0 / rt], [x0 / rt, z0 / rt]]);
 }
 
 export function buildBuildingChunk(layout, cx, cz, chunkSize) {
@@ -67,7 +69,7 @@ export function buildBuildingChunk(layout, cx, cz, chunkSize) {
     group.add(m);
   };
   for (const [name, soup] of Object.entries(walls)) if (soup.pos.length) mesh(soup, name);
-  mesh(roofs, 'concrete');
+  mesh(roofs, 'roof');
   return group;
 }
 

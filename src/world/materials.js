@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pbr } from './textures.js';
 
 const cache = new Map();
 
@@ -24,34 +25,38 @@ function speckle(g, w, h, base, amount, count) {
   }
 }
 
+/** Poly Haven PBR material when its textures are loaded, otherwise the supplied canvas-textured fallback. */
+function pbrOr(name, fallback, extra = {}) {
+  const t = pbr(name);
+  return t ? new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, normalScale: new THREE.Vector2(1, 1), roughnessMap: t.roughnessMap, roughness: 1, ...extra }) : fallback();
+}
+
 const makers = {
-  // road: dashed centre line runs along v (texture y)
-  road: () => new THREE.MeshStandardMaterial({
-    map: canvasTexture(64, 128, (g, w, h) => {
-      speckle(g, w, h, '#2b2d31', 90, 900);
-      g.fillStyle = '#d9c24a';
-      g.fillRect(w / 2 - 1, 0, 2, h * 0.5);
-      g.fillStyle = '#9aa0a8';
-      g.fillRect(2, 0, 1, h); g.fillRect(w - 3, 0, 1, h);
-    }), roughness: 0.95,
+  // road surface (world-scale UVs); lane markings are a separate decal layer
+  road: () => pbrOr('road', () => new THREE.MeshStandardMaterial({ map: canvasTexture(64, 64, (g, w, h) => speckle(g, w, h, '#2b2d31', 90, 600)), roughness: 0.95 })),
+  marking: () => new THREE.MeshStandardMaterial({
+    map: canvasTexture(8, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#e8d44a'; g.fillRect(0, 0, w, h * 0.5); }),
+    transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false,
   }),
-  asphalt: () => new THREE.MeshStandardMaterial({ map: canvasTexture(64, 64, (g, w, h) => speckle(g, w, h, '#2b2d31', 90, 600), [8, 8]), roughness: 0.95 }),
-  sidewalk: () => new THREE.MeshStandardMaterial({
+  markingSolid: () => new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+  asphalt: () => getMaterial('road'),
+  sidewalk: () => pbrOr('sidewalk', () => new THREE.MeshStandardMaterial({
     map: canvasTexture(64, 64, (g, w, h) => {
       speckle(g, w, h, '#a7a8a4', 40, 300);
       g.strokeStyle = 'rgba(70,70,70,0.5)'; g.strokeRect(0, 0, w, h);
     }, [1, 1]), roughness: 0.9,
-  }),
-  grass: () => new THREE.MeshStandardMaterial({ map: canvasTexture(64, 64, (g, w, h) => speckle(g, w, h, '#4f7f3a', 70, 700), [10, 10]), roughness: 1 }),
+  })),
+  grass: () => pbrOr('grass', () => new THREE.MeshStandardMaterial({ map: canvasTexture(64, 64, (g, w, h) => speckle(g, w, h, '#4f7f3a', 70, 700), [10, 10]), roughness: 1 })),
   sand: () => new THREE.MeshStandardMaterial({ color: 0xcdbb8a, roughness: 1 }),
-  concrete: () => new THREE.MeshStandardMaterial({ map: canvasTexture(64, 64, (g, w, h) => speckle(g, w, h, '#9a9c9e', 50, 500)), roughness: 0.9 }),
-  brick: () => new THREE.MeshStandardMaterial({
+  concrete: () => pbrOr('concrete', () => new THREE.MeshStandardMaterial({ map: canvasTexture(64, 64, (g, w, h) => speckle(g, w, h, '#9a9c9e', 50, 500)), roughness: 0.9 })),
+  roof: () => pbrOr('roof', () => getMaterial('concrete')),
+  brick: () => pbrOr('brick', () => new THREE.MeshStandardMaterial({
     map: canvasTexture(64, 64, (g, w, h) => {
       g.fillStyle = '#8c4a3a'; g.fillRect(0, 0, w, h);
       g.strokeStyle = '#c9b8a6'; g.lineWidth = 1;
       for (let y = 0; y < h; y += 8) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 8) % 2 ? 0 : 8; x < w; x += 16) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 8); g.stroke(); } }
     }), roughness: 0.85,
-  }),
+  })),
   glass: () => new THREE.MeshStandardMaterial({
     map: canvasTexture(64, 64, (g, w, h) => {
       g.fillStyle = '#7d8ca0'; g.fillRect(0, 0, w, h);

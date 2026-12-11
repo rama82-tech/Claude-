@@ -34,3 +34,14 @@ test('walking swings the ozz-animated legs and vehicles use GLB meshes', async (
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
 });
+
+test('city surfaces use the Poly Haven PBR textures', async () => {
+  const g = await openGame();
+  try {
+    await ready(g.page);
+    for (const n of ['road', 'sidewalk', 'brick', 'concrete', 'roof', 'grass']) {
+      assert.equal(await g.page.evaluate((k) => window.__game.textureSource(k), n), 'polyhaven', n);
+    }
+    assert.deepEqual(g.errors, []);
+  } finally { await g.close(); }
+});

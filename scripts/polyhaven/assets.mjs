@@ -14,3 +14,10 @@ export const POLYHAVEN_ASSETS = {
   dutch_ship_medium:     { tris: 8000, height: 22,  use: 'harbour' },
 };
 export const TEXTURE_SIZE = 256;
+
+// CC0 PBR textures from Poly Haven (scripts/polyhaven/textures.mjs); keys are the game's material names.
+export const POLYHAVEN_TEXTURES = {
+  road: 'asphalt_02', sidewalk: 'concrete_pavement', brick: 'brick_wall_005', concrete: 'concrete_wall_004',
+  roof: 'bitumen', grass: 'grass_ground', sand: 'coast_sand_01',
+};
+export const TEXTURE_PX = 512;
