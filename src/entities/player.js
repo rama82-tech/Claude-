@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildHumanoid } from './humanoid.js';
 import { createHealth } from '../gameplay/health.js';
 import { SafePointTracker, RespawnMonitor, insideAnyBuilding } from './spawn.js';
+import { nearestEnterable, exitPosition } from './vehicle.js';
 
 export const SPEEDS = { walk: 1.8, run: 4.5, sprint: 7 };
 const RADIUS = 0.35, HEIGHT = 1.8, GRAVITY = 20, JUMP_V = Math.sqrt(2 * GRAVITY * 1.0);
@@ -88,7 +89,11 @@ export class Player {
       this.tracker.point = { x, y: layout.heightAt(x, z), z };
       return;
     }
-    if (!this.onFoot) return;
+    if (input.pressed('KeyF')) {
+      if (this.onFoot) { const v = nearestEnterable(this.pos(), ctx.vehicles ?? []); if (v) this.enter(v); }
+      else { this.exit(); return; }
+    }
+    if (!this.onFoot) { this.drive(dt, ctx); return; }
 
     // desired horizontal velocity relative to the camera
     const yaw = ctx.rig.yaw;
@@ -135,6 +140,38 @@ export class Player {
     const inside = this.checkTimer > 0.25 ? insideAnyBuilding(layout, p.x, p.y + 0.9, p.z) : false;
     if (this.checkTimer > 0.25) this.checkTimer = 0;
     if (this.monitor.update(dt, { y: p.y, groundY, waterLevel: layout.waterLevel, insideBuilding: inside })) this.respawn();
+  }
+
+  enter(v) {
+    this.vehicle = v; v.driver = this; this.onFoot = false;
+    this.model.root.visible = false;
+    this.velocity = { x: 0, y: 0, z: 0 };
+  }
+
+  exit() {
+    const v = this.vehicle;
+    const p = exitPosition(v, this.ctx.layout);
+    v.driver = null; v.throttle = 0; v.steer = 0; v.brake = 0.6;
+    this.vehicle = null; this.onFoot = true;
+    this.model.root.visible = true;
+    this.setPosition(p.x, p.y + 0.2, p.z);
+    this.monitor.reset();
+  }
+
+  drive(dt, ctx) {
+    const { input } = ctx, v = this.vehicle;
+    const w = input.held('KeyW'), s = input.held('KeyS');
+    const fs = v.forwardSpeed();
+    v.throttle = w ? 1 : s && fs <= 1 ? -0.6 : 0;
+    v.brake = s && fs > 1 ? 1 : w && fs < -1 ? 1 : 0;
+    const target = (input.held('KeyD') ? 1 : 0) - (input.held('KeyA') ? 1 : 0);
+    v.steer += (target - v.steer) * Math.min(1, dt * 6);
+    v.handbrake = input.held('Space');
+    if (input.pressed('KeyR') && v.isFlipped()) v.rightCar();
+    const p = v.position();
+    const q = new this.J.RVec3(p.x, p.y, p.z);
+    this.character.SetPosition(q);
+    this.J.destroy(q);
   }
 
   dispose() { this.ctx.scene.remove(this.model.root); }

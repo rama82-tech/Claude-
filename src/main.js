@@ -9,6 +9,7 @@ import { buildWater } from './world/terrainMesh.js';
 import { Sky } from './engine/sky.js';
 import { Input } from './engine/input.js';
 import { CameraRig } from './engine/cameraRig.js';
+import { Vehicle } from './entities/vehicle.js';
 import { Player } from './entities/player.js';
 import { findSafeSpawn } from './entities/spawn.js';
 import { mulberry32 } from './world/noise.js';
@@ -42,7 +43,7 @@ async function boot() {
     camera.updateProjectionMatrix();
   });
 
-  const ctx = { renderer, scene, camera, layout, physics, events: new EventBus(), entities: new Set(), player: null };
+  const ctx = { renderer, scene, camera, layout, physics, events: new EventBus(), entities: new Set(), vehicles: [], player: null };
   const chunks = new ChunkManager(ctx, { chunkSize: 128, radius: 3 });
   ctx.chunks = chunks;
   const input = new Input(canvas);
@@ -63,6 +64,9 @@ async function boot() {
   const player = new Player(ctx, spawn);
   ctx.player = player;
   ctx.entities.add(player);
+  const cars = ['sedan', 'sports', 'truck'];
+  [...layout.roadNodes].sort((a, b) => Math.hypot(a.x - spawn.x, a.z - spawn.z) - Math.hypot(b.x - spawn.x, b.z - spawn.z))
+    .slice(0, 3).forEach((n, i) => new Vehicle(ctx, cars[i], { x: n.x, y: layout.heightAt(n.x, n.z) + 1.2, z: n.z }, 0));
 
   const game = window.__game = {
     ready: false, paused: false, ctx, seed,
@@ -70,6 +74,10 @@ async function boot() {
     setYaw(y) { rig.yaw = y; },
     playerPos: () => player.pos(),
     get player() { return player; },
+    spawnCar(type, x, z, yaw) { return new Vehicle(ctx, type, { x, y: layout.heightAt(x, z) + 1.2, z }, yaw).id; },
+    inVehicle: () => !!player.vehicle,
+    vehicleSpeed: () => player.vehicle?.speed() ?? 0,
+    distanceToNearestCar: () => Math.min(...ctx.vehicles.map((v) => Math.hypot(v.position().x - player.pos().x, v.position().z - player.pos().z))),
     dropPlayerBelowWorld() { const p = player.pos(); player.setPosition(p.x, -50, p.z); },
     loadedChunks: () => chunks.loaded.size,
     maxChunks: () => (2 * chunks.radius + 3) ** 2,
@@ -85,10 +93,15 @@ async function boot() {
       focus.x = fp.x; focus.y = fp.y ?? focus.y; focus.z = fp.z;
       player.update(dt, ctx);
       physics.step(dt);
+      for (const v of ctx.vehicles) v.update(dt);
       chunks.update(focus, 2);
       sky.update(dt, focus);
     }
-    rig.follow(player.pos(), dt, { distance: 4.5, height: 1.6, physics });
+    if (player.vehicle) {
+      const behind = player.vehicle.yaw() + Math.PI;
+      if (!game.paused) rig.yaw += Math.atan2(Math.sin(behind - rig.yaw), Math.cos(behind - rig.yaw)) * Math.min(1, dt * 2);
+      rig.follow(player.vehicle.position(), dt, { distance: 8, height: 2.6, physics });
+    } else rig.follow(player.pos(), dt, { distance: 4.5, height: 1.6, physics });
     renderer.render(scene, camera);
     input.endFrame();
   });

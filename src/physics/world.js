@@ -31,6 +31,10 @@ export class PhysicsWorld {
     this.ids = new Map();        // numeric id -> BodyID
     this.userData = new Map();   // numeric id -> arbitrary game object
     this.accumulator = 0;
+    this.preStep = [];
+    this._v3 = new Jolt.Vec3(0, 0, 0);
+    this._r3 = new Jolt.RVec3(0, 0, 0);
+    this._q = new Jolt.Quat(0, 0, 0, 1);
     this.bpFilter = new Jolt.DefaultBroadPhaseLayerFilter(jolt.GetObjectVsBroadPhaseLayerFilter(), LAYER_MOVING);
     this.objFilter = new Jolt.DefaultObjectLayerFilter(jolt.GetObjectLayerPairFilter(), LAYER_MOVING);
     this.bodyFilter = new Jolt.BodyFilter();
@@ -46,6 +50,7 @@ export class PhysicsWorld {
     this.accumulator += dt;
     let n = 0;
     while (this.accumulator >= STEP && n < 5) {
+      for (const fn of this.preStep) fn(STEP);
       this.jolt.Step(STEP, 1);
       this.accumulator -= STEP;
       n++;
@@ -60,10 +65,12 @@ export class PhysicsWorld {
     return id;
   }
 
-  _create(shapeOrSettings, pos, motion, layer, activate, extra) {
+  addPreStep(fn) { this.preStep.push(fn); return () => { this.preStep = this.preStep.filter((f) => f !== fn); }; }
+
+  _create(shapeOrSettings, pos, motion, layer, activate, extra, yaw = 0) {
     const J = this.Jolt;
     const p = new J.RVec3(pos.x, pos.y, pos.z);
-    const rot = new J.Quat(0, 0, 0, 1);
+    const rot = yaw ? J.Quat.prototype.sRotation(new J.Vec3(0, 1, 0), yaw) : new J.Quat(0, 0, 0, 1);
     const cs = new J.BodyCreationSettings(shapeOrSettings, p, rot, motion, layer);
     if (extra) extra(cs);
     const body = this.bodies.CreateBody(cs);
@@ -106,7 +113,7 @@ export class PhysicsWorld {
     return id;
   }
 
-  addDynamicBox(center, half, mass) {
+  addDynamicBox(center, half, mass, opts = {}) {
     const J = this.Jolt;
     const h = new J.Vec3(half.x, half.y, half.z);
     const shape = new J.BoxShape(h, 0.05, null);
@@ -114,7 +121,34 @@ export class PhysicsWorld {
     return this._create(shape, center, J.EMotionType_Dynamic, LAYER_MOVING, true, (cs) => {
       cs.mOverrideMassProperties = J.EOverrideMassProperties_CalculateInertia;
       cs.mMassPropertiesOverride.mMass = mass;
-    });
+    }, opts.yaw ?? 0);
+  }
+
+  rotationOf(id) {
+    const q = this.bodies.GetRotation(this.ids.get(id));
+    return { x: q.GetX(), y: q.GetY(), z: q.GetZ(), w: q.GetW() };
+  }
+  angularVelocityOf(id) {
+    const v = this.bodies.GetAngularVelocity(this.ids.get(id));
+    return { x: v.GetX(), y: v.GetY(), z: v.GetZ() };
+  }
+  pointVelocity(id, p) {
+    this._r3.Set(p.x, p.y, p.z);
+    const v = this.bodies.GetPointVelocity(this.ids.get(id), this._r3);
+    return { x: v.GetX(), y: v.GetY(), z: v.GetZ() };
+  }
+  applyImpulse(id, imp, p) {
+    this._v3.Set(imp.x, imp.y, imp.z);
+    this._r3.Set(p.x, p.y, p.z);
+    this.bodies.AddImpulse(this.ids.get(id), this._v3, this._r3);
+  }
+  setPositionAndRotation(id, pos, q) {
+    this._r3.Set(pos.x, pos.y, pos.z);
+    this._q.Set(q.x, q.y, q.z, q.w);
+    this.bodies.SetPositionAndRotation(this.ids.get(id), this._r3, this._q, this.Jolt.EActivation_Activate);
+    this._v3.Set(0, 0, 0);
+    this.bodies.SetLinearVelocity(this.ids.get(id), this._v3);
+    this.bodies.SetAngularVelocity(this.ids.get(id), this._v3);
   }
 
   /** Registers a body created elsewhere (vehicles, characters) so raycasts and removal know it. */
