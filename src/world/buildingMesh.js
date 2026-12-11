@@ -70,3 +70,7 @@ export function buildBuildingChunk(layout, cx, cz, chunkSize) {
   mesh(roofs, 'concrete');
   return group;
 }
+
+export function buildingsInChunk(layout, cx, cz, chunkSize) {
+  return bucketsFor(layout, chunkSize).get(`${cx},${cz}`) ?? [];
+}

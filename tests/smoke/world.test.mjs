@@ -22,3 +22,16 @@ test('world streams chunks around the focus point', async () => {
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
 });
+
+test('physics ground exists under loaded chunks', async () => {
+  const g = await openGame();
+  try {
+    await ready(g.page);
+    const y = await g.page.evaluate(() => {
+      const n = window.__game.ctx.layout.roadNodes.reduce((a, b) => (Math.hypot(a.x, a.z) < Math.hypot(b.x, b.z) ? a : b));
+      return window.__game.groundY(n.x, n.z);
+    });
+    assert.ok(y !== null && Math.abs(y - 2) < 0.5, `ground y at the road node nearest the origin was ${y}`);
+    assert.deepEqual(g.errors, []);
+  } finally { await g.close(); }
+});
