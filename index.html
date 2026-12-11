@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GSA</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23e8b923%27/%3E%3C/svg%3E" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b0e14; overflow: hidden; font-family: system-ui, sans-serif; color: #e8ecf4; }
+    canvas#game { display: block; width: 100vw; height: 100vh; }
+    #fatal { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; text-align: center; padding: 2rem; background: #0b0e14; font-size: 1.1rem; line-height: 1.5; }
+    #fatal.show { display: flex; }
+    #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); font-size: 1.4rem; cursor: pointer; }
+    #overlay.show { display: flex; }
+    #hud { position: fixed; inset: 0; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud"></div>
+  <div id="overlay">Click to play</div>
+  <div id="fatal" role="alert"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
