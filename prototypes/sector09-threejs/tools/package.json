@@ -1,0 +1,16 @@
+{
+  "name": "sector09-threejs-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4",
+    "@gltf-transform/extensions": "^4",
+    "@gltf-transform/functions": "^4",
+    "esbuild": "^0.25",
+    "sharp": "^0.34",
+    "three": "0.187.0"
+  }
+}

@@ -54,14 +54,7 @@
   <button id="restartBtn">Try again</button>
 </div>
 
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
-  }
-}
-</script>
-<script type="module" src="./main.js"></script>
+<!-- game.min.js is main.js bundled with three.js r187 (see BUILD.md). No network needed. -->
+<script type="module" src="./game.min.js"></script>
 </body>
 </html>

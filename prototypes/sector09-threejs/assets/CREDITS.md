@@ -8,3 +8,5 @@ All models and textures here come from the three.js examples (https://github.com
 - `textures/brick_diffuse.jpg`: HQ walls, from examples/textures.
 - `textures/crate.gif`: gate barricades, from examples/textures.
 - `textures/hardwood2_diffuse.jpg`: HQ floor, from examples/textures.
+
+The files were slimmed for size (unused animations and texture-coordinate sets removed, meshes quantized, textures resized). See ../BUILD.md.
