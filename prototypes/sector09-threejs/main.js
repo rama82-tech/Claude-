@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // Sector 09 in three.js (r187). A playable slice of the Godot game: the HQ with four gates,
 // the survivor (Soldier.glb), the infected (zombie.glb, the Godot project's own model), waves,
-// a pistol and a rifle (Poly Haven, CC0), cash, the Scrap Press and gate pads.
+// a pistol and a rifle (Poly Haven, CC0), cash, the Scrap Press and gate pads. The map around
+// the HQ (roads, checkpoints, wrecks, the field hospital) is built from Polyfork models (CC BY 4.0).
 // The survivor and textures come from the three.js examples (MIT).
 // Numbers mirror scripts/wave_director.gd, zombie.gd and tycoon.gd in sector09-godot.
 
@@ -210,12 +212,131 @@ function syncPads() {
 
 // ---------------------------------------------------------------- models
 const gltf = new GLTFLoader();
+gltf.setMeshoptDecoder(MeshoptDecoder);                       // the map props are meshopt-compressed
 const models = {};
 function loadModel(name) {
   return new Promise((resolve, reject) => gltf.load(ASSETS + 'models/' + name, (g) => resolve(g), undefined, reject));
 }
 function findClip(clips, re) {
   return clips.find((c) => re.test(c.name)) || clips[0];
+}
+
+// ---------------------------------------------------------------- the map (Polyfork, CC BY 4.0)
+// The HQ sits on a crossroad. Four roads run out from the gates: they are the infected's lanes,
+// so nothing solid stands on them. Each road ends at a fallen checkpoint; the quarters between
+// the roads hold a field hospital (NE), a construction yard (SE), abandoned traffic and a petrol
+// station (SW) and a few houses (NW). Models rest on y = 0 with their front facing +Z.
+const MAP = {
+  road: 'two-lane-road-tile-7fa838', pole: 'checkpoint-barrier-pole-59c197', sandbag: 'sandbag-wall-section-7075ee',
+  wire: 'barbed-wire-fence-section-a01906', ammo: 'ammunition-crate-a5c550', canopy: 'camouflage-net-canopy-ce6249',
+  truck: 'military-cargo-truck-652f66', saloon: 'saloon-car-06e7d9', hatch: 'small-hatchback-car-7e8ab3',
+  police: 'police-cruiser-a2d25e', ambulance: 'ambulance-van-29919a', bus: 'city-bus-49fd97',
+  fence: 'mesh-site-fence-run-a798a0', tower: 'site-lighting-tower-674c45', cabin: 'site-cabin-e9ee10',
+  toilet: 'portable-toilet-a3f1a2', skip: 'builder-s-skip-191d35', cone: 'site-traffic-cone-d3ce94',
+  generator: 'site-generator-298792', precast: 'precast-concrete-stack-8945ac', heap: 'spoil-heap-9aaa11',
+  barrier: 'crash-barrier-run-b47d1d', tent: 'sideline-medical-tent-ce1649', tree: 'dead-tree-6795fa',
+  rock: 'field-rock-5e37c6', house: 'small-detached-house-36b4fa', bighouse: 'larger-detached-house-006295',
+  petrol: 'petrol-station-9f44f3', skull: 'minefield-warning-sign-296d9e', ruin: 'battle-damaged-wall-module-021883',
+};
+const ROAD_START = HALF + 4, ROAD_TILE = 8, ROAD_TILES = 10, CHECKPOINT = 58;
+const placements = [];   // { k, x, z, r (degrees), s (scale), solid (true | false | half-size in m) }
+function put(k, x, z, r = 0, solid = true, s = 1) { placements.push({ k, x, z, r, s, solid }); }
+function layoutMap() {
+  // roads and checkpoints, per gate: d runs out along the road, side runs across it
+  for (let g = 0; g < 4; g++) {
+    const [ox, oz] = GATE_POS[g];
+    const at = (d, side) => [ox * d - oz * side, oz * d + ox * side];
+    // A road tile runs along its Z axis; barriers and sandbags are long in X. So the same turn
+    // lays a road tile along this road and a barrier across it.
+    const along = ox !== 0 ? 90 : 0, across = along;
+    const facingHq = Math.atan2(-ox, -oz) * 180 / Math.PI;
+    for (let i = 0; i < ROAD_TILES; i++) put('road', ...at(ROAD_START + i * ROAD_TILE, 0), along, false);
+    put('pole', ...at(CHECKPOINT, 1.3), across, false);
+    put('sandbag', ...at(CHECKPOINT - 2, 6.5), across);
+    put('sandbag', ...at(CHECKPOINT - 2, -6.5), across);
+    put('sandbag', ...at(CHECKPOINT + 1, 10.5), across);
+    put('barrier', ...at(CHECKPOINT + 2, -2), across);
+    put('tower', ...at(CHECKPOINT - 5, -6.5), along + 90);
+    put('skull', ...at(CHECKPOINT - 6, 5.5), facingHq, false);
+    put('wire', ...at(CHECKPOINT - 1, -11), across);
+    // a line of cones down one edge of each road, near the walls
+    for (let d = ROAD_START; d < 40; d += 3.5) put('cone', ...at(d, 4.6), 0, false);
+  }
+  // NE: field hospital behind barbed wire. The rifle pickup sits south of it, by the east road.
+  for (const x of [26, 31, 36]) put('tent', x, -28, 180);
+  put('canopy', 28, -35, 0, false); put('canopy', 33.5, -35, 15, false);
+  put('ammo', 27, -35, 20); put('ammo', 29, -36.2, -10); put('ammo', 34.5, -34, 80);
+  for (const x of [24, 28, 32, 36, 40]) put('wire', x, -21.5, 0);
+  put('toilet', 41, -27, 180); put('toilet', 42.5, -27, 180); put('generator', 41, -33, 90);
+  put('ambulance', 10.5, -30, 0); put('truck', 10.8, -44, 180);
+  // SE: construction yard
+  for (const x of [24, 28, 36, 40, 44]) put('fence', x, 22.5, 0);
+  for (const z of [26.5, 30.5, 34.5, 38.5]) put('fence', 46.5, z, 90);
+  put('cabin', 31, 32, 90); put('skip', 24.5, 28, 0); put('precast', 39, 28, 0); put('heap', 41, 38, 30);
+  put('generator', 24.5, 35, 90); put('toilet', 36, 40.5, 0); put('tower', 23, 41, 0);
+  put('barrier', 6.6, 46, 90); put('barrier', 6.6, 50, 90);
+  // SW: abandoned traffic and the petrol station
+  put('bus', -10.5, 34, 8); put('saloon', -9.5, 50, -14); put('police', -40, 10.2, 80);
+  put('hatch', -26, 9.8, 95); put('petrol', -38, 38, 90); put('saloon', -54, 9.5, 100);
+  // NW: houses and a shot-up wall
+  put('house', -34, -34, 90); put('bighouse', -34, -50, 90); put('house', -52, -32, 0);
+  put('ruin', -24, -24, 0); put('ruin', -28, -24, 0); put('ruin', -24, -28, 90);
+  put('police', -10.5, -28, 172); put('hatch', -27, -10, 272); put('sandbag', -30, -20.5, 0);
+  // the town further out, past the checkpoints
+  put('house', -15, -76, 90); put('bighouse', 15, -82, -90); put('house', 76, -15, 0);
+  put('bighouse', 82, 15, 180); put('house', -15, 80, 90); put('house', 15, 74, -90);
+  put('bighouse', -80, 15, 180); put('house', -74, -15, 0); put('petrol', 70, 62, 0);
+  // dead trees and rocks, scattered off the roads and away from everything else
+  let seed = 9;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const clear = (x, z, r) => placements.every((p) => p.k === 'road' || p.k === 'cone' || Math.hypot(p.x - x, p.z - z) > r + 3);
+  for (const [k, n] of [['tree', 34], ['rock', 30]]) {
+    for (let made = 0, tries = 0; made < n && tries < 4000; tries++) {
+      const x = (rnd() * 2 - 1) * 92, z = (rnd() * 2 - 1) * 92;
+      if (Math.abs(x) < 8 || Math.abs(z) < 8) continue;                          // keep the roads open
+      if (Math.abs(x) < 24 && Math.abs(z) < 24) continue;                         // and the HQ's surroundings
+      if (Math.hypot(x - RIFLE_PICKUP[0], z - RIFLE_PICKUP[1]) < 6) continue;
+      if (!clear(x, z, 3)) continue;
+      put(k, x, z, rnd() * 360, k === 'tree' ? 0.35 : true, k === 'tree' ? 0.8 + rnd() * 0.5 : 0.8 + rnd() * 1.6);
+      made++;
+    }
+  }
+}
+// Draws every placement with one InstancedMesh per model part, and turns solid ones into
+// collision boxes for the same pushOut the walls use.
+function buildMap(models) {
+  layoutMap();
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  for (const [k, id] of Object.entries(MAP)) {
+    const list = placements.filter((p) => p.k === k);
+    const data = models[id];
+    if (!list.length || !data) continue;
+    data.scene.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(data.scene);
+    const hx = (bounds.max.x - bounds.min.x) / 2, hz = (bounds.max.z - bounds.min.z) / 2;
+    data.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material.flatShading = true;                          // the files carry no normals
+      o.material.needsUpdate = true;
+      const inst = new THREE.InstancedMesh(o.geometry, o.material, list.length);
+      list.forEach((p, i) => {
+        q.setFromAxisAngle(up, p.r * Math.PI / 180);
+        m.compose(new THREE.Vector3(p.x, k === 'road' ? -0.03 : 0, p.z), q, new THREE.Vector3(p.s, p.s, p.s));
+        inst.setMatrixAt(i, m.multiply(o.matrixWorld));
+      });
+      inst.castShadow = k !== 'road';
+      inst.receiveShadow = true;
+      inst.computeBoundingSphere();
+      scene.add(inst);
+    });
+    for (const p of list) {
+      if (!p.solid) continue;
+      const a = p.r * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+      let ex = (c * hx + sn * hz) * p.s * 0.9, ez = (sn * hx + c * hz) * p.s * 0.9;
+      if (typeof p.solid === 'number') ex = ez = p.solid * p.s;
+      walls.push({ minX: p.x - ex, maxX: p.x + ex, minZ: p.z - ez, maxZ: p.z + ez });
+    }
+  }
 }
 
 // ---------------------------------------------------------------- the survivor
@@ -847,8 +968,10 @@ function frame() {
 // ---------------------------------------------------------------- start
 async function boot() {
   try {
-    const [soldier, zombie, pistol, rifle] = await Promise.all(
-      ['Soldier.glb', 'zombie.glb', 'pistol.glb', 'rifle.glb'].map(loadModel));
+    const mapIds = Object.values(MAP);
+    const [soldier, zombie, pistol, rifle, ...mapModels] = await Promise.all(
+      ['Soldier.glb', 'zombie.glb', 'pistol.glb', 'rifle.glb', ...mapIds.map((id) => '../map/' + id + '.glb')].map(loadModel));
+    buildMap(Object.fromEntries(mapIds.map((id, i) => [id, mapModels[i]])));
     zombieTemplate = zombie;
     gunModels.pistol = pistol;
     gunModels.rifle = rifle;
@@ -874,4 +997,4 @@ $('#restartBtn').addEventListener('click', () => location.reload());
 boot();
 
 // test and debug hooks
-Object.assign(window, { game: { state, player: () => player, zombies, pads, barricades, tryBuy, spawnOne, startWave, fire, damagePlayer, selectWeapon, poseGun, camera, setFreeCam(v) { freeCam = v; }, GUN_POSE, rifleDrop: () => rifleDrop, get yaw() { return yaw; }, setYaw(v) { yaw = v; } } });
+Object.assign(window, { game: { state, player: () => player, zombies, pads, barricades, tryBuy, spawnOne, startWave, fire, damagePlayer, selectWeapon, walls, placements, poseGun, camera, setFreeCam(v) { freeCam = v; }, GUN_POSE, rifleDrop: () => rifleDrop, get yaw() { return yaw; }, setYaw(v) { yaw = v; } } });

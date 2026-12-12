@@ -1,6 +1,6 @@
 # Sector 09 (three.js): build
 
-The playable page is `index.html` + `game.min.js` + `assets/`, about 3.5 MB in all, with no network
+The playable page is `index.html` + `game.min.js` + `assets/`, about 3.8 MB in all, with no network
 requests. Serve the folder over HTTP (for example `python3 -m http.server`) and open `index.html`.
 
 - `main.js` is the source. `game.min.js` is `main.js` bundled with three.js r187 by esbuild.
@@ -8,6 +8,14 @@ requests. Serve the folder over HTTP (for example `python3 -m http.server`) and 
 
       cd tools && npm install && npm run build
 
+- The map props (`assets/map/`, 30 files, 283 KB) are free Polyfork models (https://polyfork.dev, CC BY 4.0),
+  downloaded as GLB from `https://polyfork.dev/cdn/<id>.glb` and shrunk from 4.3 MB with
+
+      node slim-lowpoly.mjs ../assets/map downloads/*.glb
+
+  which drops normals (the game sets `flatShading`), welds, merges meshes per material, quantizes and
+  meshopt-compresses them. The bundle includes three.js's MeshoptDecoder, so nothing is fetched at
+  runtime. The layout lives in `layoutMap()` in `main.js`; each model is drawn as instanced meshes.
 - The survivor and the textures are three.js example assets; the infected is the Godot project's own
   model; the guns are from Poly Haven. All were slimmed for size:
   - `Soldier.glb`: only Idle / Walk / Run kept, unused texture-coordinate sets removed, mesh quantized,
