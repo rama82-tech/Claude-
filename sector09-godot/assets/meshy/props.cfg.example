@@ -1,0 +1,10 @@
+; Copy to props.cfg and edit. One section per model; files are in this folder.
+; zone: hq, store, yard, park or hwy. offset: metres from the zone centre. height: metres.
+
+[my_building]
+file="my_building.glb"
+zone="park"
+offset=Vector2(4, 6)
+height=6.0
+rotation=0.0
+collide=true
