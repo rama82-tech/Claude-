@@ -15,7 +15,8 @@
   #hud{position:fixed;left:16px;bottom:16px;width:260px;pointer-events:none}
   #hpbg{height:12px;background:#3a1f1f;border-radius:6px;overflow:hidden}
   #hp{height:100%;width:100%;background:#d94b3d;transition:width .2s}
-  #ammo{margin-top:8px;font-size:20px;font-weight:700;text-shadow:0 1px 3px #000}
+  #weapon{margin-top:8px;font-size:13px;color:#c9d2c6;text-shadow:0 1px 3px #000}
+  #ammo{margin-top:2px;font-size:20px;font-weight:700;text-shadow:0 1px 3px #000}
   #cash{font-size:26px;font-weight:700;color:#ffe27a;text-shadow:0 1px 3px #000}
   #wave{position:fixed;top:16px;left:50%;transform:translateX(-50%);font-size:18px;font-weight:700;text-shadow:0 1px 4px #000}
   #stats{position:fixed;top:16px;right:16px;font-size:13px;color:#dfe6da;text-shadow:0 1px 3px #000}
@@ -35,6 +36,7 @@
 <div id="toast"></div>
 <div id="hud">
   <div id="hpbg"><div id="hp"></div></div>
+  <div id="weapon"></div>
   <div id="ammo"></div>
   <div id="cash">$0</div>
 </div>
@@ -43,8 +45,8 @@
 
 <div id="start" class="ov" style="display:none">
   <h1>Sector 09 — The Quarantine Crossroad</h1>
-  <p>Hold the HQ. Shoot the infected as they come through the four gates. Step on the glowing floor pads to build the Scrap Press and gate barricades.</p>
-  <p>WASD move · Shift sprint · mouse look · left click fire · R reload · Esc unlocks the mouse</p>
+  <p>Hold the HQ. Shoot the infected as they come through the four gates. Step on the glowing floor pads to build the Scrap Press and gate barricades. A rifle waits outside the east wall.</p>
+  <p>WASD move · Shift sprint · mouse look · left click fire · R reload · 1 / 2 or Q swap guns · Esc unlocks the mouse</p>
   <button id="startBtn">Start</button>
 </div>
 

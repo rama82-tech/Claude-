@@ -3,8 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // Sector 09 in three.js (r187). A playable slice of the Godot game: the HQ with four gates,
-// the survivor (Soldier.glb), infected (Xbot.glb, tinted), waves, the pistol, cash, the Scrap
-// Press and gate pads. Models and textures come from the three.js examples (MIT).
+// the survivor (Soldier.glb), the infected (zombie.glb, the Godot project's own model), waves,
+// a pistol and a rifle (Poly Haven, CC0), cash, the Scrap Press and gate pads.
+// The survivor and textures come from the three.js examples (MIT).
 // Numbers mirror scripts/wave_director.gd, zombie.gd and tycoon.gd in sector09-godot.
 
 const $ = (s) => document.querySelector(s);
@@ -13,7 +14,12 @@ const ASSETS = 'assets/';
 // ---------------------------------------------------------------- tuning
 const WALL = 18, GATE_HALF = 4, WALL_H = 3, HALF = 18.5;     // HQ walls and gate openings
 const BARRICADE_HP = 300, BARRICADE_DMG = 15, BARRICADE_CD = 0.6;
-const PISTOL = { dmg: 25, mag: 12, reserve0: 60, cap: 120, cd: 0.25, reload: 1.0, range: 70 };
+// Guns. The rifle is a pickup outside the walls: slow, but it goes through up to `pierce` infected.
+const WEAPONS = {
+  pistol: { name: 'Service Pistol',  dmg: 25,  mag: 12, reserve0: 60, cap: 120, cd: 0.25, reload: 1.0, range: 70,  pierce: 1, refill: 36 },
+  rifle:  { name: 'Bolt Rifle 7.62', dmg: 120, mag: 5,  reserve0: 20, cap: 40,  cd: 0.85, reload: 2.0, range: 120, pierce: 3, refill: 10 },
+};
+const RIFLE_PICKUP = [30, -10];                               // outside the east wall
 const PLAYER = { hp: 100, speed: 4.2, sprint: 7.5 };
 const KINDS = {
   walker:   { hp: 100, speed: 1.3, cash: 10, scale: 1.0,  dmg: 8,  wall: 1 },
@@ -214,11 +220,21 @@ function findClip(clips, re) {
 
 // ---------------------------------------------------------------- the survivor
 let player = null;
+const gunModels = {};                                         // weapon id -> loaded gltf
+// How each gun sits in the right hand bone (mixamorigRightHand), in metres and radians of the hand's own axes.
+const GUN_POSE = {                                            // measured in the idle pose: barrel forward, grip in the palm
+  pistol: { pos: [-0.012, 0.078, 0.075], rot: [-0.942, 1.255, -2.509] },
+  rifle:  { pos: [-0.068, 0.131, 0.292], rot: [-0.942, 1.255, -2.509] },
+};
 function makePlayer(gltfData) {
-  const root = SkeletonUtils.clone(gltfData.scene);
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  // Soldier.glb faces -Z; the wrapper turns it so the root's +Z is the way the survivor looks.
+  const model = SkeletonUtils.clone(gltfData.scene);
+  model.rotation.y = Math.PI;
+  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  const root = new THREE.Group();
+  root.add(model);
   scene.add(root);
-  const mixer = new THREE.AnimationMixer(root);
+  const mixer = new THREE.AnimationMixer(model);
   const acts = {
     idle: mixer.clipAction(findClip(gltfData.animations, /idle/i)),
     walk: mixer.clipAction(findClip(gltfData.animations, /walk/i)),
@@ -228,9 +244,42 @@ function makePlayer(gltfData) {
   player = {
     root, mixer, acts, current: 'idle',
     pos: new THREE.Vector3(0, 0, 8), vel: new THREE.Vector3(),
-    hp: PLAYER.hp, ammo: PISTOL.mag, reserve: PISTOL.reserve0, shootCd: 0, reloadT: 0,
-    hurtT: 0,
+    hp: PLAYER.hp, shootCd: 0, reloadT: 0, hurtT: 0,
+    weapon: 'pistol',
+    guns: { pistol: { ammo: WEAPONS.pistol.mag, reserve: WEAPONS.pistol.reserve0 }, rifle: null },
+    held: {},
   };
+  // The guns hang off the right hand bone. The holder cancels the rig's centimetre scale,
+  // so the Poly Haven models keep their real-world size.
+  const hand = root.getObjectByName('mixamorigRightHand') || root;
+  root.updateMatrixWorld(true);
+  const ws = new THREE.Vector3();
+  hand.getWorldScale(ws);
+  for (const id of Object.keys(WEAPONS)) {
+    const holder = new THREE.Group();
+    holder.scale.setScalar(1 / ws.x);
+    const gun = gunModels[id].scene.clone();
+    gun.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    holder.add(gun);
+    hand.add(holder);
+    holder.visible = id === 'pistol';
+    player.held[id] = { holder, gun };
+    poseGun(id);
+  }
+}
+function poseGun(id) {
+  const g = player.held[id].gun, pose = GUN_POSE[id];
+  g.position.fromArray(pose.pos);
+  g.rotation.set(pose.rot[0], pose.rot[1], pose.rot[2]);
+}
+function gun() { return player.guns[player.weapon]; }
+function selectWeapon(id) {
+  if (!player || player.weapon === id || !player.guns[id]) return;
+  player.weapon = id;
+  player.reloadT = 0;
+  player.shootCd = 0.3;
+  for (const k of Object.keys(player.held)) player.held[k].holder.visible = k === id;
+  toast(WEAPONS[id].name);
 }
 function playerAnim(name) {
   if (!player || player.current === name) return;
@@ -240,9 +289,57 @@ function playerAnim(name) {
   player.current = name;
 }
 
+// ---------------------------------------------------------------- the rifle pickup
+let rifleDrop = null;
+function makeRifleDrop() {
+  const g = new THREE.Group();
+  const model = gunModels.rifle.scene.clone();
+  model.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  model.rotation.z = 0.25;
+  g.add(model);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 40), new THREE.MeshBasicMaterial({ color: 0xffc44d, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = -0.95;
+  g.add(ring);
+  g.position.set(RIFLE_PICKUP[0], 1.0, RIFLE_PICKUP[1]);
+  scene.add(g);
+  rifleDrop = { group: g, model, t: 0 };
+}
+function rifleDropTick(dt) {
+  if (!rifleDrop || !rifleDrop.group.visible) return;
+  rifleDrop.t += dt;
+  rifleDrop.model.rotation.y += dt * 1.4;
+  rifleDrop.model.position.y = Math.sin(rifleDrop.t * 2.2) * 0.12;
+  const p = rifleDrop.group.position;
+  if (Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 1.4) {
+    rifleDrop.group.visible = false;
+    const R = WEAPONS.rifle;
+    if (!player.guns.rifle) {
+      player.guns.rifle = { ammo: R.mag, reserve: R.reserve0 };
+      selectWeapon('rifle');
+      toast('BOLT RIFLE. Goes through 3 infected. Keys 1 and 2 swap guns.');
+    } else {
+      player.guns.rifle.reserve = Math.min(R.cap, player.guns.rifle.reserve + R.refill);
+      toast(`Rifle rounds +${R.refill}`);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- infected
 const zombies = [];
 let zombieTemplate = null;
+const kindMaterials = {};                                     // kind -> (material -> tinted copy)
+const ONE_SHOT = new Set(['hit', 'death']);
+function tinted(kind, m) {
+  const cache = kindMaterials[kind] || (kindMaterials[kind] = new Map());
+  if (!cache.has(m)) {
+    const c = m.clone();
+    if (kind === 'runner') c.color.multiply(new THREE.Color(0.85, 1.0, 0.8));      // paler, greener
+    if (kind === 'breacher') c.color.multiply(new THREE.Color(0.75, 0.68, 0.68));  // darker, heavier
+    cache.set(m, c);
+  }
+  return cache.get(m);
+}
 function makeZombie(kind, pos, outside) {
   const k = KINDS[kind];
   const root = SkeletonUtils.clone(zombieTemplate.scene);
@@ -250,21 +347,20 @@ function makeZombie(kind, pos, outside) {
   root.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true;
-      o.material = o.material.clone();
-      o.material.color.setRGB(kind === 'breacher' ? 0.55 : 0.5, kind === 'runner' ? 0.85 : 0.78, kind === 'runner' ? 0.45 : 0.5);
+      o.frustumCulled = false;                                // skinned bounds lag behind the pose
+      if (kind !== 'walker') o.material = tinted(kind, o.material);
     }
   });
   scene.add(root);
   root.position.copy(pos);
   const mixer = new THREE.AnimationMixer(root);
-  const acts = {
-    idle: mixer.clipAction(findClip(zombieTemplate.animations, /idle/i)),
-    walk: mixer.clipAction(findClip(zombieTemplate.animations, /walk/i)),
-    run: mixer.clipAction(findClip(zombieTemplate.animations, /run/i)),
-  };
+  const clip = (n) => mixer.clipAction(findClip(zombieTemplate.animations, new RegExp('^Z' + n + '$', 'i')));
+  const acts = { idle: clip('Idle'), walk: clip('Walk'), run: clip('Run'), attack: clip('Attack'), hit: clip('Hit'), death: clip('Death') };
+  for (const n of ONE_SHOT) { acts[n].setLoop(THREE.LoopOnce, 1); acts[n].clampWhenFinished = true; }
+  acts.walk.time = Math.random() * acts.walk.getClip().duration;   // out of step with each other
   acts.walk.play();
   const z = {
-    kind, root, mixer, acts, current: 'walk', hp: k.hp, maxHp: k.hp, alive: true, atkCd: 0,
+    kind, root, mixer, acts, current: 'walk', hp: k.hp, maxHp: k.hp, alive: true, atkCd: 0, hitT: 0,
     speed: k.speed * (0.9 + Math.random() * 0.2), outside,
   };
   z.hpBar = makeHpBar();
@@ -274,20 +370,36 @@ function makeZombie(kind, pos, outside) {
 }
 function makeHpBar() {
   const g = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.12), new THREE.MeshBasicMaterial({ color: 0xff4d4d, depthTest: false }));
-  g.position.y = 2.2;
+  g.position.y = 2.1;
   return g;
+}
+function hurtZombie(z, dmg) {
+  z.hp -= dmg;
+  z.hpBar.scale.x = Math.max(z.hp / z.maxHp, 0.01);
+  if (z.hp <= 0) { killZombie(z); return; }
+  if (z.kind !== 'breacher') {                                // breachers shrug it off
+    z.hitT = 0.35;
+    playAnim('hit', z);
+  }
 }
 function killZombie(z) {
   z.alive = false;
-  z.root.visible = false;
-  // a short delay before removing keeps the scene tidy
-  setTimeout(() => { scene.remove(z.root); }, 50);
+  z.hpBar.visible = false;
+  playAnim('death', z);
+  // the body stays down for a few seconds, then sinks away
+  z.corpseT = 4;
   state.kills++;
   const outside = !inSafe(z.root.position);
   const mult = (outside ? 2 : 1) * (state.bloodMoon ? 2 : 1);
   const value = KINDS[z.kind].cash * mult;
   addCash(value, true);
   if (outside) toast(`DANGER BONUS  +$${value}`);
+}
+function corpseTick(z, dt) {
+  z.mixer.update(dt);
+  z.corpseT -= dt;
+  if (z.corpseT < 1) z.root.position.y -= dt * 0.8;
+  if (z.corpseT <= 0) scene.remove(z.root);
 }
 
 // ---------------------------------------------------------------- state
@@ -382,34 +494,67 @@ function distBoxPoint(box, p) {
 
 // ---------------------------------------------------------------- shooting
 const ray = new THREE.Vector3();
+// A short tracer from the muzzle and a flash light: both fade in a few frames.
+const tracer = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+  new THREE.LineBasicMaterial({ color: 0xffe8a0, transparent: true, opacity: 0 }));
+tracer.frustumCulled = false;
+scene.add(tracer);
+const flash = new THREE.PointLight(0xffc870, 0, 6);
+scene.add(flash);
+let fxT = 0;
 function fire() {
   if (state.phase === 'menu' || state.phase === 'over' || !player) return;
   if (player.shootCd > 0 || player.reloadT > 0) return;
-  if (player.ammo <= 0) { reload(); return; }
-  player.ammo--;
-  player.shootCd = PISTOL.cd;
-  camera.getWorldDirection(ray);
-  const origin = camera.position.clone();
-  let best = null, bestT = PISTOL.range;
+  const W = WEAPONS[player.weapon], g = gun();
+  if (g.ammo <= 0) { reload(); return; }
+  g.ammo--;
+  player.shootCd = W.cd;
+  // The infected walk on flat ground, so a shot is a level ray from the survivor along the
+  // crosshair's heading, tested against each body as an upright cylinder. A camera-ray test
+  // passed over the heads of anything closer than about 15 m.
+  ray.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const origin = player.pos;
+  const hits = [];
   for (const z of zombies) {
     if (!z.alive) continue;
     const scale = KINDS[z.kind].scale;
-    const c = z.root.position.clone().add(new THREE.Vector3(0, 0.9 * scale, 0));
-    const t = c.clone().sub(origin).dot(ray);
-    if (t < 0 || t > bestT) continue;
-    const closest = origin.clone().add(ray.clone().multiplyScalar(t));
-    if (closest.distanceTo(c) < 0.6 * scale) { best = z; bestT = t; }
+    const dx = z.root.position.x - origin.x, dz = z.root.position.z - origin.z;
+    const t = dx * ray.x + dz * ray.z;
+    if (t < 0 || t > W.range) continue;
+    const side = Math.abs(dx * ray.z - dz * ray.x);
+    if (side < 0.5 * scale) hits.push({ z, t });
   }
-  if (best) {
-    best.hp -= PISTOL.dmg;
-    best.hpBar.scale.x = Math.max(best.hp / best.maxHp, 0.01);
-    if (best.hp <= 0) killZombie(best);
-  }
-  if (player.ammo === 0) reload();
+  hits.sort((x, y) => x.t - y.t);
+  const struck = hits.slice(0, W.pierce);
+  for (const h of struck) hurtZombie(h.z, W.dmg);
+  // effects: from the gun's muzzle to the chest of the last thing hit, or out to range
+  const muzzle = new THREE.Vector3();
+  player.held[player.weapon].gun.getWorldPosition(muzzle);
+  muzzle.addScaledVector(ray, player.weapon === 'rifle' ? 0.6 : 0.2);
+  const last = struck[struck.length - 1];
+  const reach = last ? last.t : Math.min(W.range, 60);
+  const end = new THREE.Vector3(origin.x + ray.x * reach, last ? 1.1 * KINDS[last.z.kind].scale : muzzle.y, origin.z + ray.z * reach);
+  tracer.geometry.attributes.position.setXYZ(0, muzzle.x, muzzle.y, muzzle.z);
+  tracer.geometry.attributes.position.setXYZ(1, end.x, end.y, end.z);
+  tracer.geometry.attributes.position.needsUpdate = true;
+  tracer.material.opacity = 0.9;
+  flash.position.copy(muzzle);
+  flash.intensity = player.weapon === 'rifle' ? 30 : 15;
+  fxT = 0.06;
+  if (g.ammo === 0) reload();
+}
+function fxTick(dt) {
+  if (fxT <= 0) return;
+  fxT -= dt;
+  const k = Math.max(fxT / 0.06, 0);
+  tracer.material.opacity = 0.9 * k;
+  flash.intensity *= k;
 }
 function reload() {
-  if (player.reloadT > 0 || player.ammo === PISTOL.mag || player.reserve <= 0) return;
-  player.reloadT = PISTOL.reload;
+  if (!player) return;
+  const W = WEAPONS[player.weapon], g = gun();
+  if (player.reloadT > 0 || g.ammo === W.mag || g.reserve <= 0) return;
+  player.reloadT = W.reload;
 }
 
 // ---------------------------------------------------------------- pads and economy
@@ -459,9 +604,10 @@ let lastNeedToast = null;
 
 // ---------------------------------------------------------------- zombies
 function zombieTick(z, dt) {
-  if (!z.alive) return;
+  if (!z.alive) { if (z.root.parent) corpseTick(z, dt); return; }
   z.mixer.update(dt);
   z.atkCd -= dt;
+  if (z.hitT > 0) { z.hitT -= dt; return; }                  // staggered by a hit
   const p = z.root.position;
   const pp = player.pos;
   const toPlayer = Math.hypot(pp.x - p.x, pp.z - p.z);
@@ -473,7 +619,7 @@ function zombieTick(z, dt) {
       damagePlayer(KINDS[z.kind].dmg);
     }
     faceTo(z, pp.x, pp.z, dt);
-    playAnim('walk', z);
+    playAnim('attack', z);
     return;
   }
 
@@ -491,7 +637,7 @@ function zombieTick(z, dt) {
         b.hp -= BARRICADE_DMG * KINDS[z.kind].wall;
         if (b.hp <= 0) destroyBarricade(g);
       }
-      playAnim('idle', z);
+      playAnim('attack', z);
       return;
     }
   } else {
@@ -518,9 +664,11 @@ function faceTo(z, x, zz, dt) {
 }
 function playAnim(name, z) {
   if (!z) return;
-  if (z.current === name) return;
-  z.acts[z.current].fadeOut(0.2);
-  z.acts[name].reset().fadeIn(0.2).play();
+  if (z.current === name && !ONE_SHOT.has(name)) return;
+  if (z.current === 'death') return;
+  const fade = name === 'hit' ? 0.08 : 0.2;
+  if (z.current !== name) z.acts[z.current].fadeOut(fade);
+  z.acts[name].reset().fadeIn(fade).play();
   z.current = name;
 }
 
@@ -544,6 +692,9 @@ let locked = false;
 window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'KeyR') reload();
+  if (e.code === 'Digit1') selectWeapon('pistol');
+  if (e.code === 'Digit2') selectWeapon('rifle');
+  if (e.code === 'KeyQ' && player) selectWeapon(player.weapon === 'pistol' ? 'rifle' : 'pistol');
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 canvas.addEventListener('mousedown', (e) => {
@@ -569,9 +720,9 @@ function playerTick(dt) {
   if (player.reloadT > 0) {
     player.reloadT -= dt;
     if (player.reloadT <= 0) {
-      const need = PISTOL.mag - player.ammo;
-      const take = Math.min(need, player.reserve);
-      player.ammo += take; player.reserve -= take;
+      const g = gun();
+      const take = Math.min(WEAPONS[player.weapon].mag - g.ammo, g.reserve);
+      g.ammo += take; g.reserve -= take;
     }
   }
   // forward (away from camera) and right, from yaw
@@ -601,8 +752,9 @@ function playerTick(dt) {
   player.mixer.update(dt);
   player.hurtT -= dt;
 }
+let freeCam = false;                                          // test hook: lets a script place the camera
 function cameraTick() {
-  if (!player) return;
+  if (!player || freeCam) return;
   const target = new THREE.Vector3(player.pos.x, 1.6, player.pos.z);
   const D = 4.6;
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -626,7 +778,9 @@ function flashCash(n) {
 }
 function hudTick(dt) {
   $('#hp').style.width = Math.max(0, player.hp) + '%';
-  $('#ammo').textContent = `${player.ammo} / ${player.reserve}${player.reloadT > 0 ? '  (reloading)' : ''}`;
+  const g = gun();
+  $('#weapon').textContent = WEAPONS[player.weapon].name + (player.guns.rifle ? '   [1] [2]' : '');
+  $('#ammo').textContent = `${g.ammo} / ${g.reserve}${player.reloadT > 0 ? '  (reloading)' : ''}`;
   $('#cash').textContent = '$' + state.cash;
   $('#wave').textContent = state.phase === 'break'
     ? `Next wave in ${Math.ceil(state.breakT)} s`
@@ -635,6 +789,13 @@ function hudTick(dt) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').style.opacity = '0'; }
   if (cashFlash > 0) { cashFlash -= dt; if (cashFlash <= 0) $('#cash').style.color = '#ffe27a'; }
   $('#hurt').style.opacity = String(Math.max(0, Math.min(1, (player.hurtT || 0) * 2.5)));
+}
+
+// Between waves: pistol rounds come back, and the rifle crate reappears as an ammo drop.
+function restock() {
+  const P = WEAPONS.pistol;
+  player.guns.pistol.reserve = Math.min(P.cap, player.guns.pistol.reserve + P.refill);
+  if (rifleDrop) rifleDrop.group.visible = true;
 }
 
 // ---------------------------------------------------------------- the loop
@@ -657,11 +818,13 @@ function step(dt) {
     if (state.queue.length === 0 && zombies.every((z) => !z.alive)) {
       state.phase = 'break';
       state.breakT = INTERMISSION;
-      toast(`WAVE ${state.wave} CLEARED. Build with the floor pads.`);
+      toast(`WAVE ${state.wave} CLEARED. Ammo restocked. Build with the floor pads.`);
+      restock();
     }
   }
   pressPay(dt);
   padsTick(dt);
+  rifleDropTick(dt);
   syncPads();
   // zombies
   for (const z of zombies) zombieTick(z, dt);
@@ -675,6 +838,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   playerTick(dt);
   step(dt);
+  fxTick(dt);
   cameraTick();
   if (player && state.phase !== 'menu') hudTick(dt);
   renderer.render(scene, camera);
@@ -683,9 +847,13 @@ function frame() {
 // ---------------------------------------------------------------- start
 async function boot() {
   try {
-    const [soldier, xbot] = await Promise.all([loadModel('Soldier.glb'), loadModel('Xbot.glb')]);
-    zombieTemplate = xbot;
+    const [soldier, zombie, pistol, rifle] = await Promise.all(
+      ['Soldier.glb', 'zombie.glb', 'pistol.glb', 'rifle.glb'].map(loadModel));
+    zombieTemplate = zombie;
+    gunModels.pistol = pistol;
+    gunModels.rifle = rifle;
     makePlayer(soldier);
+    makeRifleDrop();
     renderer.setAnimationLoop(frame);
     $('#loading').style.display = 'none';
     $('#start').style.display = 'flex';
@@ -706,4 +874,4 @@ $('#restartBtn').addEventListener('click', () => location.reload());
 boot();
 
 // test and debug hooks
-Object.assign(window, { game: { state, player: () => player, zombies, pads, barricades, tryBuy, spawnOne, startWave, fire, damagePlayer, get yaw() { return yaw; }, setYaw(v) { yaw = v; } } });
+Object.assign(window, { game: { state, player: () => player, zombies, pads, barricades, tryBuy, spawnOne, startWave, fire, damagePlayer, selectWeapon, poseGun, camera, setFreeCam(v) { freeCam = v; }, GUN_POSE, rifleDrop: () => rifleDrop, get yaw() { return yaw; }, setYaw(v) { yaw = v; } } });
