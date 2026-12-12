@@ -15,7 +15,9 @@ const ASSETS = 'assets/';
 
 // ---------------------------------------------------------------- tuning
 const WALL = 18, GATE_HALF = 4, WALL_H = 3, HALF = 18.5;     // HQ walls and gate openings
-const BARRICADE_HP = 300, BARRICADE_DMG = 15, BARRICADE_CD = 0.6;
+const BARRICADE_HP = 300, BARRICADE_DMG = 15;
+// One bite, as in zombie.gd: a 0.85 s attack, then a 0.6-1.1 s cooldown (about 1.7 s a bite).
+const attackCycle = () => 0.85 + 0.6 + Math.random() * 0.5;
 // Guns. The rifle is a pickup outside the walls: slow, but it goes through up to `pierce` infected.
 const WEAPONS = {
   pistol: { name: 'Service Pistol',  dmg: 25,  mag: 12, reserve0: 60, cap: 120, cd: 0.25, reload: 1.0, range: 70,  pierce: 1, refill: 36 },
@@ -44,6 +46,9 @@ const WAVES = [
 const FIRST_DELAY = 15, INTERMISSION = 25;
 const PRESS = { cost: 50, pos: [-6, -6], every: 3, yield: 5 };
 const GATE_PAD_COST = 75, REPAIR_COST = 25, PAD_HOLD = 0.35;
+// The ammo pad, priced like the Godot shop's pistol ammo. It stays after a purchase; step off
+// and back on to buy again. With the rifle it also adds rifle rounds.
+const AMMO = { cost: 20, pos: [6, -6], pistol: 24, rifle: 5 };
 const GATE_POS = [[0, -1], [1, 0], [0, 1], [-1, 0]];        // outward direction per gate (N, E, S, W)
 const GATE_NAMES = ['North', 'East', 'South', 'West'];
 const START_CASH = 60;
@@ -54,7 +59,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;            // PCFSoftShadowMap was removed in r187
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -193,6 +198,7 @@ function removePad(id) {
 function syncPads() {
   // Press first; gate pads after the press; a rebuild pad only for a breached gate.
   if (!pads.press && !state.press) makePad('press', PRESS.pos, PRESS.cost, 'SCRAP PRESS', 0xff9a33);
+  if (!pads.ammo) makePad('ammo', AMMO.pos, AMMO.cost, 'AMMO', 0x8dff6a);
   if (state.press) {
     for (let g = 0; g < 4; g++) {
       const id = 'gate' + g;
@@ -690,12 +696,24 @@ function pressPay(dt) {
 function tryBuy(id) {
   const p = pads[id];
   if (!p || state.cash < p.cost) return false;
+  if (id === 'ammo') return buyAmmo(p);
   state.cash -= p.cost;
   if (id === 'press') { state.press = true; toast('Scrap Press built: +$5 every 3 s'); }
   else if (id.startsWith('gate')) { const g = +id[4]; state.gateBuilt[g] = true; buildBarricade(g); toast(`${GATE_NAMES[g]} gate barricade up`); }
   else if (id.startsWith('fix')) { const g = +id[3]; buildBarricade(g); toast(`${GATE_NAMES[g]} gate rebuilt`); }
   removePad(id);
   syncPads();
+  return true;
+}
+function buyAmmo(p) {
+  const P = player.guns.pistol, R = player.guns.rifle;
+  const pistolRoom = WEAPONS.pistol.cap - P.reserve, rifleRoom = R ? WEAPONS.rifle.cap - R.reserve : 0;
+  p.needLeave = true;                                          // one purchase per visit
+  if (pistolRoom <= 0 && rifleRoom <= 0) { toast('Ammo is full'); return false; }
+  state.cash -= p.cost;
+  P.reserve += Math.min(AMMO.pistol, pistolRoom);
+  if (R) R.reserve += Math.min(AMMO.rifle, rifleRoom);
+  toast(`Ammo +${AMMO.pistol} pistol${R ? ` +${AMMO.rifle} rifle` : ''}`);
   return true;
 }
 function padsTick(dt) {
@@ -710,6 +728,8 @@ function padsTick(dt) {
     const p = pads[id];
     p.disc.material.emissiveIntensity = (state.cash >= p.cost ? 1.4 : 0.35) + Math.sin(performance.now() / 300) * 0.2;
   }
+  for (const id in pads) if (id !== near) pads[id].needLeave = false;
+  if (near && pads[near].needLeave) return;
   if (near) {
     const p = pads[near];
     if (state.cash >= p.cost) {
@@ -736,7 +756,7 @@ function zombieTick(z, dt) {
   // attack the survivor when close
   if (toPlayer < 1.5 && player.hp > 0) {
     if (z.atkCd <= 0) {
-      z.atkCd = 1.0;
+      z.atkCd = attackCycle();
       damagePlayer(KINDS[z.kind].dmg);
     }
     faceTo(z, pp.x, pp.z, dt);
@@ -754,7 +774,7 @@ function zombieTick(z, dt) {
     if (b && distBoxPoint(b.box, p) < 0.6) {
       faceTo(z, goal.x, goal.z, dt);
       if (z.atkCd <= 0) {
-        z.atkCd = BARRICADE_CD;
+        z.atkCd = attackCycle();
         b.hp -= BARRICADE_DMG * KINDS[z.kind].wall;
         if (b.hp <= 0) destroyBarricade(g);
       }
@@ -775,6 +795,28 @@ function zombieTick(z, dt) {
     faceTo(z, tx, tz, dt);
     playAnim(z.speed > 3 ? 'run' : 'walk', z);
   }
+}
+// The infected are bodies, not ghosts: overlapping pairs push apart, so a horde spreads along a
+// barricade instead of stacking on one point (in Godot they collide with each other). Without
+// this, every zombie at a gate chewed from the same spot at once.
+const BODY_R = 0.4;
+function separateZombies() {
+  const live = zombies.filter((z) => z.alive);
+  for (let i = 0; i < live.length; i++) {
+    const a = live[i].root.position, ra = BODY_R * KINDS[live[i].kind].scale;
+    for (let j = i + 1; j < live.length; j++) {
+      const b = live[j].root.position, rb = BODY_R * KINDS[live[j].kind].scale;
+      let dx = b.x - a.x, dz = b.z - a.z;
+      let d = Math.hypot(dx, dz);
+      const min = ra + rb;
+      if (d >= min) continue;
+      if (d < 1e-4) { const t = (i * 7 + j * 13) % 360 * Math.PI / 180; dx = Math.cos(t); dz = Math.sin(t); d = 1; }
+      const push = (min - Math.min(d, min)) / 2;
+      a.x -= (dx / d) * push; a.z -= (dz / d) * push;
+      b.x += (dx / d) * push; b.z += (dz / d) * push;
+    }
+  }
+  for (const z of live) pushOut(z.root.position, 0.45, true);
 }
 function faceTo(z, x, zz, dt) {
   const r = z.root;
@@ -949,14 +991,17 @@ function step(dt) {
   syncPads();
   // zombies
   for (const z of zombies) zombieTick(z, dt);
+  separateZombies();
   for (let i = zombies.length - 1; i >= 0; i--) {
     if (!zombies[i].alive && !zombies[i].root.parent) zombies.splice(i, 1);
   }
 }
 
-const clock = new THREE.Clock();
+const timer = new THREE.Timer();                              // THREE.Clock is deprecated since r183
+timer.connect(document);                                      // no huge step after a hidden tab
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  timer.update();
+  const dt = Math.min(Math.max(timer.getDelta(), 0), 0.05);
   playerTick(dt);
   step(dt);
   fxTick(dt);
@@ -997,4 +1042,6 @@ $('#restartBtn').addEventListener('click', () => location.reload());
 boot();
 
 // test and debug hooks
-Object.assign(window, { game: { state, player: () => player, zombies, pads, barricades, tryBuy, spawnOne, startWave, fire, damagePlayer, selectWeapon, walls, placements, poseGun, camera, setFreeCam(v) { freeCam = v; }, GUN_POSE, rifleDrop: () => rifleDrop, get yaw() { return yaw; }, setYaw(v) { yaw = v; } } });
+Object.assign(window, { game: { state, player: () => player, zombies, pads, barricades, tryBuy, spawnOne, startWave, fire, damagePlayer, selectWeapon, walls, placements,
+  // test hook: run the simulation for `sec` seconds in fixed steps, without drawing
+  advance(sec, dt = 1 / 30) { for (let t = 0; t < sec; t += dt) { playerTick(dt); step(dt); fxTick(dt); if (player && state.phase !== 'menu') hudTick(dt); } }, poseGun, camera, setFreeCam(v) { freeCam = v; }, GUN_POSE, rifleDrop: () => rifleDrop, get yaw() { return yaw; }, setYaw(v) { yaw = v; } } });
