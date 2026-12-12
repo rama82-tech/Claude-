@@ -1,1 +1,26 @@
 # Claude-
+
+Small browser games.
+
+| Game | Folder | What it is |
+| --- | --- | --- |
+| Coin Dash | `coin-dash/` | 2D canvas: catch coins, dodge rocks. Opens straight from the file. |
+| Coin Dash 3D | `coin-dash-3d/` | three.js version played over a small 3D city. |
+| Town Eater | `town-eater/` | three.js: you are a hole that eats the town piece by piece against two rival holes. Whoever eats the most of the town wins. |
+
+## Running
+
+The 3D games load ES modules and models, so serve the repository over HTTP
+rather than opening the files directly:
+
+```sh
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000/coin-dash-3d/ or http://localhost:8000/town-eater/.
+Town Eater reuses the three.js build and city models from `coin-dash-3d/`, so serve the repository root.
+
+## Credits
+
+- City models and sample map: Starter Kit City Builder by Kenney (MIT code, CC0 assets). See `coin-dash-3d/assets/city/LICENSE.txt`.
+- [three.js](https://threejs.org) r160 (MIT), vendored in `coin-dash-3d/vendor/`.

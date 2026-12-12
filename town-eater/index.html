@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town Eater</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #0a0f24; color: #e8ecf8;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    user-select: none;
+  }
+  canvas { display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #town {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    width: min(360px, 60vw); text-align: center;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: #cfd8ff;
+    text-shadow: 0 2px 6px #000a;
+  }
+  #townBar {
+    margin-top: 6px; height: 10px; border-radius: 6px;
+    background: #ffffff22; overflow: hidden;
+  }
+  #townFill { height: 100%; width: 100%; background: linear-gradient(90deg, #7ef0c2, #4cc9f0); }
+  #board {
+    position: absolute; top: 14px; right: 16px; min-width: 150px;
+    background: #0a0f24b0; border-radius: 10px; padding: 8px 12px;
+    font-size: 14px; line-height: 1.7;
+  }
+  #board .row { display: flex; justify-content: space-between; gap: 14px; }
+  #board .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  #you {
+    position: absolute; left: 16px; bottom: 16px;
+    background: #0a0f24b0; border-radius: 10px; padding: 8px 12px;
+    font-size: 14px; line-height: 1.6;
+  }
+  #you b { color: #4cc9f0; }
+  #labels, #toasts { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #labels div {
+    position: absolute; transform: translate(-50%, -100%);
+    font-size: 13px; font-weight: 800; text-shadow: 0 2px 4px #000;
+    white-space: nowrap;
+  }
+  #toasts div {
+    position: absolute; transform: translate(-50%, -50%);
+    font-size: 18px; font-weight: 800; white-space: nowrap;
+    text-shadow: 0 2px 6px #000c;
+  }
+  .panel {
+    position: fixed; inset: 0; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(5, 8, 20, 0.6); text-align: center; padding: 20px;
+    box-sizing: border-box; pointer-events: none;
+  }
+  .panel.show { display: flex; }
+  .panel h1 { font-size: clamp(34px, 7vw, 60px); margin: 0 0 12px; text-shadow: 0 4px 18px #000b; }
+  .panel p { margin: 5px 0; font-size: clamp(14px, 2.3vw, 18px); color: #cfd8ff; }
+  .panel .go {
+    margin-top: 24px; font-size: clamp(16px, 2.6vw, 20px);
+    font-weight: 700; color: #ffd34d; animation: blink 1.2s infinite;
+  }
+  .panel .small { font-size: 12px; color: #8a96c8; margin-top: 18px; }
+  @keyframes blink { 50% { opacity: 0.4; } }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="town">TOWN LEFT 100%<div id="townBar"><div id="townFill"></div></div></div>
+  <div id="board"></div>
+  <div id="you"></div>
+</div>
+<div id="labels"></div>
+<div id="toasts"></div>
+
+<div class="panel show" id="menu">
+  <h1>TOWN EATER</h1>
+  <p>You are a hole in the ground. Eat the town piece by piece!</p>
+  <p>Start with cones, bins and cars, grow, then swallow streets and buildings.</p>
+  <p>Two rival holes are hungry too. When the whole town is eaten,</p>
+  <p><b>whoever ate the most of it wins.</b></p>
+  <p>← → ↑ ↓ / WASD or mouse / drag to move · P pause · M mute</p>
+  <p id="status" style="color:#9fb3ff">Loading town…</p>
+  <p class="go">Press SPACE or tap to start</p>
+  <p class="small">City models: Starter Kit City Builder by Kenney (CC0)</p>
+</div>
+<div class="panel" id="paused">
+  <h1>PAUSED</h1>
+  <p class="go">Press P or tap to resume</p>
+</div>
+<div class="panel" id="over">
+  <h1 id="overTitle">TOWN EATEN!</h1>
+  <div id="results"></div>
+  <p class="go">Press SPACE or tap to play again</p>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "../coin-dash-3d/vendor/three.module.min.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '../coin-dash-3d/vendor/addons/loaders/GLTFLoader.js';
+
+// ---------- constants ----------
+const CITY = '../coin-dash-3d/assets/city/';
+const BOUNDS = { minX: -8, maxX: 10, minZ: -6, maxZ: 8 };
+const CENTER = new THREE.Vector3(1, 0, 1);
+const R_START = 0.35;          // starting hole radius
+const R_MAX = 1.7;              // big enough for the tallest building, no bigger
+const EAT_RATIO = 0.85;        // a piece fits if its size < radius * EAT_RATIO
+const GROWTH = 1.0;
+const PLAYER_SPEED = 2.4;
+const AI_SPEED = 2.0;
+// Town tiles are chewed one at a time; bigger pieces take longer to swallow
+const chewTime = (p) => 0.5 + p.size * 2.0;
+const CAR_COUNT = 10;
+const CAR_SPEED = 1.1;         // tiles per second
+const ROAD = new Set(['road-straight', 'road-straight-lightposts', 'road-corner', 'road-split', 'road-intersection']);
+const PROP_TILES = new Set(['pavement', 'grass']);
+// "Size" of each town tile: the hole must be bigger than this to swallow it
+const TILE_SIZE = {
+  'road-straight': 0.75, 'road-corner': 0.75, 'road-split': 0.75, 'road-intersection': 0.75,
+  'road-straight-lightposts': 0.8, 'pavement': 0.75, 'grass': 0.75,
+  'grass-trees': 0.85, 'grass-trees-tall': 0.9, 'pavement-fountain': 0.95,
+  'building-garage': 0.9, 'building-small-a': 1.0, 'building-small-d': 1.05,
+  'building-small-b': 1.15, 'building-small-c': 1.2
+};
+const TILE_LABEL = (t) => t.startsWith('building') ? 'buildings'
+  : t.startsWith('road') ? 'streets' : t.includes('trees') ? 'trees'
+  : t.includes('fountain') ? 'the fountain' : t === 'grass' ? 'lawns' : 'pavement';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// ---------- renderer / scene / camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a2350);
+scene.fog = new THREE.Fog(0x1a2350, 35, 80);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 300);
+const OVERVIEW_POS = new THREE.Vector3(1, 12, 13.5);
+camera.position.copy(OVERVIEW_POS);
+const camLook = CENTER.clone();
+camera.lookAt(camLook);
+
+function onResize() {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.fov = camera.aspect < 0.8 ? 72 : 50;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+scene.add(new THREE.HemisphereLight(0xdde6ff, 0x3a3460, 1.8));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
+sun.position.set(CENTER.x + 8, 22, CENTER.z + 10);
+sun.target.position.copy(CENTER);
+scene.add(sun.target);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 });
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+
+// The "void" left behind when town tiles are eaten
+const voidFloor = new THREE.Mesh(
+  new THREE.PlaneGeometry(120, 120),
+  new THREE.MeshStandardMaterial({ color: 0x141a3a, roughness: 1 })
+);
+voidFloor.rotation.x = -Math.PI / 2;
+voidFloor.position.y = -0.05;
+voidFloor.receiveShadow = true;
+scene.add(voidFloor);
+
+// ---------- procedural props & cars ----------
+const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...extra });
+const PROP_DEFS = [
+  { size: 0.14, build: () => mesh(new THREE.ConeGeometry(0.05, 0.14, 8), mat(0xff7a1a), 0.07) },             // traffic cone
+  { size: 0.13, build: () => mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.12, 8), mat(0xe63946), 0.06) }, // hydrant
+  { size: 0.16, build: () => mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.14, 10), mat(0x2a9d8f), 0.07) },  // trash bin
+  { size: 0.15, build: () => mesh(new THREE.BoxGeometry(0.08, 0.14, 0.08), mat(0x3a6ff7), 0.07) },           // mailbox
+  { size: 0.18, build: () => mesh(new THREE.IcosahedronGeometry(0.09, 0), mat(0x3fa34d, { flatShading: true }), 0.08) }, // bush
+  { size: 0.24, build: () => {                                                                                 // bench
+      const g = new THREE.Group();
+      g.add(mesh(new THREE.BoxGeometry(0.24, 0.03, 0.08), mat(0x9c6b3e), 0.07));
+      g.add(mesh(new THREE.BoxGeometry(0.24, 0.07, 0.02), mat(0x9c6b3e), 0.11, 0, -0.035));
+      g.add(mesh(new THREE.BoxGeometry(0.02, 0.06, 0.07), mat(0x444a55), 0.03, -0.1));
+      g.add(mesh(new THREE.BoxGeometry(0.02, 0.06, 0.07), mat(0x444a55), 0.03, 0.1));
+      return g;
+    } }
+];
+function mesh(geo, material, y = 0, x = 0, z = 0) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+}
+
+const CAR_COLORS = [0xe63946, 0xffd166, 0x06d6a0, 0x118ab2, 0xf4a261, 0xffffff, 0x8338ec, 0xff70a6];
+const carBodyGeo = new THREE.BoxGeometry(0.34, 0.1, 0.18);
+const carCabinGeo = new THREE.BoxGeometry(0.18, 0.08, 0.16);
+const wheelGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10);
+wheelGeo.rotateX(Math.PI / 2);
+const wheelMat = mat(0x22252b);
+const glassMat = mat(0xbfe3ff, { roughness: 0.2 });
+function makeCar() {
+  const g = new THREE.Group();
+  g.add(mesh(carBodyGeo, mat(pick(CAR_COLORS)), 0.09));
+  g.add(mesh(carCabinGeo, glassMat, 0.18, -0.02));
+  for (const [x, z] of [[0.11, 0.09], [0.11, -0.09], [-0.11, 0.09], [-0.11, -0.09]]) {
+    g.add(mesh(wheelGeo, wheelMat, 0.045, x, z));
+  }
+  return g;
+}
+
+// ---------- assets ----------
+let mapData = null;
+const models = {};
+async function loadAssets() {
+  mapData = await (await fetch(CITY + 'map.json')).json();
+  const loader = new GLTFLoader();
+  const names = [...new Set(mapData.cells.map((c) => c.type))];
+  await Promise.all(names.map(async (n) => {
+    models[n] = (await loader.loadAsync(`${CITY}models/${n}.glb`)).scene;
+  }));
+}
+
+// ---------- world state ----------
+const town = new THREE.Group();
+scene.add(town);
+let pieces = [];        // every edible thing: tiles, props, cars
+let tiles = new Map();  // "x,z" -> tile piece
+let cars = [];
+let falling = [];
+let holes = [];
+let player = null;
+let totalTown = 0;
+let tilesLeft = 0;
+let carTimer = 0;
+let elapsed = 0;
+
+function shadowify(obj) {
+  obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+}
+
+function clearTown() {
+  while (town.children.length) town.remove(town.children[0]);
+  pieces = []; tiles = new Map(); cars = []; falling = [];
+  totalTown = 0; tilesLeft = 0;
+}
+
+function buildTown() {
+  clearTown();
+  for (const c of mapData.cells) {
+    const obj = models[c.type].clone(true);
+    obj.position.set(c.x, 0, c.z);
+    obj.rotation.y = c.rot * Math.PI / 2;
+    shadowify(obj);
+    town.add(obj);
+    const size = TILE_SIZE[c.type] ?? 0.8;
+    const p = { kind: 'tile', type: c.type, obj, x: c.x, z: c.z, size, value: size * size,
+                alive: true, key: c.x + ',' + c.z, props: [] };
+    pieces.push(p);
+    tiles.set(p.key, p);
+    totalTown += p.value;
+  }
+  // Scatter small street furniture over pavement and lawns
+  for (const t of tiles.values()) {
+    if (!PROP_TILES.has(t.type)) continue;
+    const n = 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const def = pick(PROP_DEFS);
+      const obj = def.build();
+      const x = t.x + rand(-0.32, 0.32), z = t.z + rand(-0.32, 0.32);
+      obj.position.set(x, 0.06, z);
+      obj.rotation.y = rand(0, Math.PI * 2);
+      town.add(obj);
+      const p = { kind: 'prop', obj, x, z, size: def.size, value: def.size * def.size, alive: true, tile: t };
+      t.props.push(p);
+      pieces.push(p);
+      totalTown += p.value;
+    }
+  }
+  tilesLeft = tiles.size;
+}
+
+// ---------- cars on the road network ----------
+function roadNeighbors(key) {
+  const [x, z] = key.split(',').map(Number);
+  const out = [];
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const t = tiles.get((x + dx) + ',' + (z + dz));
+    if (t && t.alive && ROAD.has(t.type)) out.push(t.key);
+  }
+  return out;
+}
+
+function spawnCar() {
+  const roads = [...tiles.values()].filter((t) =>
+    t.alive && ROAD.has(t.type) && roadNeighbors(t.key).length &&
+    holes.every((h) => Math.hypot(h.x - t.x, h.z - t.z) > h.r + 1));
+  if (!roads.length) return;
+  const t = pick(roads);
+  const car = { kind: 'car', obj: makeCar(), cur: t.key, next: pick(roadNeighbors(t.key)), prev: null,
+                t: 0, x: t.x, z: t.z, size: 0.28, value: 0.28 * 0.28, alive: true };
+  town.add(car.obj);
+  cars.push(car);
+  pieces.push(car);
+  placeCar(car);
+}
+
+function placeCar(car) {
+  const a = tiles.get(car.cur), b = tiles.get(car.next) || a;
+  const dx = b.x - a.x, dz = b.z - a.z;
+  car.x = a.x + dx * car.t + (-dz) * 0.14;   // drive on one side of the road
+  car.z = a.z + dz * car.t + dx * 0.14;
+  car.obj.position.set(car.x, 0.06, car.z);
+  if (dx || dz) car.obj.rotation.y = Math.atan2(-dz, dx);
+}
+
+function updateCars(dt) {
+  for (const car of cars) {
+    if (!car.alive) continue;
+    const cur = tiles.get(car.cur);
+    if (!cur || !cur.alive) continue;
+    const next = tiles.get(car.next);
+    if (!next || !next.alive) {               // road ahead was eaten: re-route
+      const nb = roadNeighbors(car.cur);
+      car.next = nb.length ? pick(nb) : car.cur;
+      car.t = 0;
+    }
+    car.t += dt * CAR_SPEED;
+    if (car.t >= 1) {
+      car.prev = car.cur;
+      car.cur = car.next;
+      car.t -= 1;
+      const all = roadNeighbors(car.cur);
+      const fwd = all.filter((k) => k !== car.prev);
+      car.next = fwd.length ? pick(fwd) : (all.length ? pick(all) : car.cur);
+    }
+    placeCar(car);
+  }
+  cars = cars.filter((c) => c.alive);
+}
+
+// ---------- holes ----------
+const discGeo = new THREE.CircleGeometry(1, 48);
+const discMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const innerGeo = new THREE.RingGeometry(0.7, 1, 48);
+const innerMat = new THREE.MeshBasicMaterial({ color: 0x0c0c18 });
+const ringGeo = new THREE.RingGeometry(1, 1.09, 48);
+const labelsBox = document.getElementById('labels');
+
+function makeHole(name, color, x, z, isPlayer) {
+  const g = new THREE.Group();
+  const disc = new THREE.Mesh(discGeo, discMat);
+  disc.rotation.x = -Math.PI / 2;
+  g.add(disc);
+  const inner = new THREE.Mesh(innerGeo, innerMat);
+  inner.rotation.x = -Math.PI / 2;
+  inner.position.y = 0.002;
+  g.add(inner);
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.004;
+  g.add(ring);
+  g.position.set(x, 0.09, z);
+  scene.add(g);
+  const css = '#' + new THREE.Color(color).getHexString();
+  const label = document.createElement('div');
+  label.textContent = name;
+  label.style.color = css;
+  labelsBox.appendChild(label);
+  return { name, css, group: g, label, x, z, r: R_START, shown: R_START, town: 0,
+           isPlayer, target: null, retarget: 0, chewing: null };
+}
+
+function clearHoles() {
+  for (const h of holes) { scene.remove(h.group); h.label.remove(); }
+  holes = [];
+  player = null;
+}
+
+function grow(h, size) {
+  h.r = Math.min(R_MAX, Math.sqrt(h.r * h.r + size * size * GROWTH / (1 + h.r)));
+}
+
+function canEat(h, p) { return p.size < h.r * EAT_RATIO; }
+
+function eat(h, p) {
+  if (!p.alive) return;
+  p.alive = false;
+  if (p.kind !== 'car') h.town += p.value;
+  grow(h, p.size);
+  falling.push({ obj: p.obj, h, t: 0, x0: p.obj.position.x, y0: p.obj.position.y,
+                 z0: p.obj.position.z, s0: p.obj.scale.x });
+  if (p.kind === 'tile') {
+    tilesLeft--;
+    if (h.chewing === p) h.chewing = null;
+    for (const pr of p.props) eat(h, pr);                          // things standing on it
+    for (const car of cars) if (car.alive && car.cur === p.key) eat(h, car);
+    if (h.isPlayer && p.type.startsWith('building')) addToast(h.x, 1.2, h.z, 'BUILDING!', '#ffd34d');
+  }
+  if (h.isPlayer) beep(clamp(900 - p.size * 500, 180, 900), 0.06, 'triangle', 0.04);
+}
+
+function inside(h, p) {
+  const lim = h.r - p.size * 0.35;
+  const dx = p.x - h.x, dz = p.z - h.z;
+  return lim > 0 && dx * dx + dz * dz < lim * lim;
+}
+
+function releaseChew(h) {
+  const p = h.chewing;
+  if (p) { p.obj.rotation.x = 0; p.obj.rotation.z = 0; p.chewedBy = null; p.chew = 0; }
+  h.chewing = null;
+}
+
+function tryEat(h, dt) {
+  // Small things (props, cars) drop straight in
+  for (const p of pieces) {
+    if (p.alive && p.kind !== 'tile' && canEat(h, p) && inside(h, p)) eat(h, p);
+  }
+  // Town tiles: chew the one in the hole, wobbling until it falls
+  if (h.chewing && !(h.chewing.alive && canEat(h, h.chewing) && inside(h, h.chewing))) releaseChew(h);
+  if (!h.chewing) {
+    let best = null, bestD = Infinity;
+    for (const p of tiles.values()) {
+      if (!p.alive || p.chewedBy || !canEat(h, p) || !inside(h, p)) continue;
+      const d = Math.hypot(p.x - h.x, p.z - h.z);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    if (best) { h.chewing = best; best.chewedBy = h; best.chew = 0; }
+  }
+  const p = h.chewing;
+  if (p) {
+    p.chew += dt;
+    const w = 0.05 + 0.1 * (p.chew / chewTime(p));
+    p.obj.rotation.x = Math.sin(p.chew * 40) * w;
+    p.obj.rotation.z = Math.cos(p.chew * 33) * w;
+    if (p.chew >= chewTime(p)) {
+      p.obj.rotation.x = 0; p.obj.rotation.z = 0;
+      p.chewedBy = null;
+      eat(h, p);
+    }
+  }
+}
+
+function moveToward(h, tx, tz, speed, dt) {
+  const dx = tx - h.x, dz = tz - h.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.02) return;
+  const step = Math.min(d, speed * dt);
+  h.x += (dx / d) * step;
+  h.z += (dz / d) * step;
+}
+
+function updateAI(h, dt) {
+  h.retarget -= dt;
+  if (h.chewing) {
+    h.target = h.chewing;                     // sit still while chewing
+  } else if (h.retarget <= 0 || !h.target || !h.target.alive || !canEat(h, h.target) ||
+             (h.target.chewedBy && h.target.chewedBy !== h)) {
+    h.retarget = 0.4;
+    let best = null, bestScore = -1;
+    for (const p of pieces) {
+      if (!p.alive || !canEat(h, p) || (p.chewedBy && p.chewedBy !== h)) continue;
+      const d = Math.hypot(p.x - h.x, p.z - h.z);
+      const s = p.value / (d + 0.6);
+      if (s > bestScore) { bestScore = s; best = p; }
+    }
+    h.target = best;
+  }
+  const tx = h.target ? h.target.x : CENTER.x;
+  const tz = h.target ? h.target.z : CENTER.z;
+  moveToward(h, tx, tz, AI_SPEED, dt);
+}
+
+// ---------- input ----------
+const keys = {};
+let pointerTarget = null;
+let muted = false;
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
+  if (e.repeat) return;
+  keys[k] = true;
+  if (k === ' ' || k === 'enter') confirm();
+  if (k === 'p' || k === 'escape') togglePause();
+  if (k === 'm') muted = !muted;
+});
+window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const hitPt = new THREE.Vector3();
+function pointerToTarget(e) {
+  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  if (ray.ray.intersectPlane(groundPlane, hitPt)) pointerTarget = { x: hitPt.x, z: hitPt.z };
+}
+window.addEventListener('pointermove', (e) => { if (state === 'playing') pointerToTarget(e); });
+window.addEventListener('pointerdown', (e) => {
+  if (state === 'playing') pointerToTarget(e);
+  else confirm();
+});
+
+function updatePlayer(dt) {
+  let dx = 0, dz = 0;
+  if (keys.arrowleft || keys.a) dx -= 1;
+  if (keys.arrowright || keys.d) dx += 1;
+  if (keys.arrowup || keys.w) dz -= 1;
+  if (keys.arrowdown || keys.s) dz += 1;
+  const speed = PLAYER_SPEED;
+  if (dx || dz) {
+    const len = Math.hypot(dx, dz);
+    player.x += (dx / len) * speed * dt;
+    player.z += (dz / len) * speed * dt;
+    pointerTarget = null;
+  } else if (pointerTarget) {
+    moveToward(player, pointerTarget.x, pointerTarget.z, speed, dt);
+  }
+}
+
+// ---------- audio ----------
+let actx = null;
+function beep(freq, dur = 0.08, type = 'square', vol = 0.05) {
+  if (muted) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur);
+  } catch (e) {}
+}
+
+// ---------- toasts ----------
+const toastBox = document.getElementById('toasts');
+let toasts = [];
+const tmpV = new THREE.Vector3();
+function addToast(x, y, z, s, color) {
+  const el = document.createElement('div');
+  el.textContent = s; el.style.color = color;
+  toastBox.appendChild(el);
+  toasts.push({ el, x, y, z, life: 1, max: 1 });
+}
+function screenPos(x, y, z) {
+  tmpV.set(x, y, z).project(camera);
+  return [(tmpV.x + 1) / 2 * window.innerWidth, (1 - tmpV.y) / 2 * window.innerHeight, tmpV.z];
+}
+
+// ---------- HUD ----------
+const boardEl = document.getElementById('board');
+const youEl = document.getElementById('you');
+const townEl = document.getElementById('town');
+const townFill = document.getElementById('townFill');
+const pct = (v) => (totalTown ? (v / totalTown) * 100 : 0);
+let hudTimer = 0;
+function updateHUD() {
+  const eaten = holes.reduce((s, h) => s + h.town, 0);
+  const left = Math.max(0, 100 - pct(eaten));
+  townEl.firstChild.textContent = `TOWN LEFT ${left.toFixed(0)}%`;
+  townFill.style.width = left + '%';
+  const ranked = [...holes].sort((a, b) => b.town - a.town);
+  boardEl.innerHTML = ranked.map((h) =>
+    `<div class="row"><span><span class="dot" style="background:${h.css}"></span>${h.name}</span>` +
+    `<b>${pct(h.town).toFixed(0)}%</b></div>`).join('');
+  if (player) {
+    // Show the next kind of town piece the player will unlock by growing
+    let need = null;
+    for (const p of pieces) {
+      if (p.alive && p.kind === 'tile' && !canEat(player, p) && (!need || p.size < need.size)) need = p;
+    }
+    youEl.innerHTML = `Size <b>${player.r.toFixed(2)}</b>` +
+      (need ? `<br>Grow to <b>${(need.size / EAT_RATIO).toFixed(2)}</b> to eat ${TILE_LABEL(need.type)}`
+            : '<br>You can eat <b>anything</b>!');
+  }
+}
+
+// ---------- game flow ----------
+let state = 'loading';       // loading | menu | playing | paused | over
+const panels = { menu: document.getElementById('menu'), paused: document.getElementById('paused'),
+                 over: document.getElementById('over') };
+function showPanel(name) { for (const k in panels) panels[k].classList.toggle('show', k === name); }
+
+function start() {
+  buildTown();
+  clearHoles();
+  for (const t of toasts) t.el.remove();
+  toasts = [];
+  player = makeHole('You', 0x4cc9f0, CENTER.x, CENTER.z + 1, true);
+  holes = [player,
+           makeHole('Red', 0xff5d5d, BOUNDS.minX + 2, BOUNDS.minZ + 2, false),
+           makeHole('Lime', 0x9ef01a, BOUNDS.maxX - 2, BOUNDS.maxZ - 2, false)];
+  for (let i = 0; i < CAR_COUNT; i++) spawnCar();
+  pointerTarget = null;
+  elapsed = 0;
+  document.getElementById('hud').style.visibility = 'visible';
+  state = 'playing';
+  showPanel(null);
+  updateHUD();
+  beep(520, 0.12, 'triangle');
+}
+function togglePause() {
+  if (state === 'playing') { state = 'paused'; showPanel('paused'); }
+  else if (state === 'paused') { state = 'playing'; showPanel(null); }
+}
+function confirm() {
+  if (state === 'menu' || state === 'over') start();
+  else if (state === 'paused') togglePause();
+}
+function finish() {
+  state = 'over';
+  const ranked = [...holes].sort((a, b) => b.town - a.town);
+  const winner = ranked[0];
+  const mins = Math.floor(elapsed / 60), secs = String(Math.floor(elapsed % 60)).padStart(2, '0');
+  document.getElementById('overTitle').textContent =
+    winner.isPlayer ? 'YOU ATE THE TOWN!' : `${winner.name.toUpperCase()} WINS!`;
+  document.getElementById('results').innerHTML =
+    ranked.map((h, i) => `<p style="color:${h.css}">${i + 1}. ${h.name} · ${pct(h.town).toFixed(0)}% of the town</p>`).join('') +
+    `<p>Town eaten in ${mins}:${secs}</p>`;
+  showPanel('over');
+  updateHUD();
+  beep(winner.isPlayer ? 880 : 160, 0.5, winner.isPlayer ? 'triangle' : 'sawtooth', 0.06);
+}
+
+// ---------- per-frame updates ----------
+function update(dt) {
+  elapsed += dt;
+  updatePlayer(dt);
+  for (const h of holes) if (!h.isPlayer) updateAI(h, dt);
+
+  // keep holes apart and inside the city
+  for (let i = 0; i < holes.length; i++) {
+    for (let j = i + 1; j < holes.length; j++) {
+      const a = holes[i], b = holes[j];
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = (a.r + b.r) * 0.95;
+      if (d < min && d > 1e-4) {
+        const push = (min - d) / 2;
+        a.x -= (dx / d) * push; a.z -= (dz / d) * push;
+        b.x += (dx / d) * push; b.z += (dz / d) * push;
+      }
+    }
+  }
+  for (const h of holes) {
+    h.x = clamp(h.x, BOUNDS.minX, BOUNDS.maxX);
+    h.z = clamp(h.z, BOUNDS.minZ, BOUNDS.maxZ);
+  }
+
+  updateCars(dt);
+  carTimer -= dt;
+  if (carTimer <= 0) {
+    carTimer = 1.5;
+    if (cars.length < CAR_COUNT) spawnCar();
+  }
+
+  for (const h of holes) tryEat(h, dt);
+  if (tilesLeft <= 0) finish();
+}
+
+function updateVisuals(dt) {
+  // falling pieces slide into their hole and sink
+  for (const f of falling) {
+    f.t += dt / 0.7;
+    const k = Math.min(1, f.t);
+    f.obj.position.x = lerp(f.x0, f.h.x, k * 0.85);
+    f.obj.position.z = lerp(f.z0, f.h.z, k * 0.85);
+    f.obj.position.y = f.y0 - k * k * 2.5;
+    f.obj.scale.setScalar(f.s0 * (1 - 0.5 * k));
+    f.obj.rotation.x += dt * 2.5;
+    if (k >= 1) { town.remove(f.obj); f.done = true; }
+  }
+  falling = falling.filter((f) => !f.done);
+
+  for (const h of holes) {
+    h.shown = lerp(h.shown, h.r, Math.min(1, dt * 4));
+    h.group.position.set(h.x, 0.09, h.z);
+    h.group.scale.setScalar(h.shown);
+    const [sx, sy, sz] = screenPos(h.x, 0.1, h.z - h.shown - 0.15);
+    h.label.style.left = sx + 'px';
+    h.label.style.top = sy + 'px';
+    h.label.style.display = sz < 1 ? 'block' : 'none';
+  }
+
+  for (const t of toasts) {
+    t.life -= dt;
+    t.y += dt * 0.8;
+    const [sx, sy] = screenPos(t.x, t.y, t.z);
+    t.el.style.left = sx + 'px';
+    t.el.style.top = sy + 'px';
+    t.el.style.opacity = String(Math.max(0, Math.min(1, t.life * 2)));
+  }
+  for (const t of toasts) if (t.life <= 0) t.el.remove();
+  toasts = toasts.filter((t) => t.life > 0);
+
+  // camera: follow the player while playing, overview otherwise
+  const desired = new THREE.Vector3();
+  const look = new THREE.Vector3();
+  if (player && (state === 'playing' || state === 'paused')) {
+    const r = player.shown;
+    desired.set(player.x, 5 + r * 3, player.z + 5 + r * 3);
+    look.set(player.x, 0, player.z);
+  } else {
+    desired.copy(OVERVIEW_POS);
+    look.copy(CENTER);
+  }
+  const k = Math.min(1, dt * 3);
+  camera.position.lerp(desired, k);
+  camLook.lerp(look, k);
+  camera.lookAt(camLook);
+}
+
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (state === 'playing') {
+    update(dt);
+    hudTimer -= dt;
+    if (hudTimer <= 0) { hudTimer = 0.2; updateHUD(); }
+  }
+  if (state !== 'paused') updateVisuals(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// ---------- boot ----------
+const statusEl = document.getElementById('status');
+document.getElementById('hud').style.visibility = 'hidden';   // shown once a game starts
+frame();
+loadAssets().then(() => {
+  buildTown();
+  statusEl.textContent = `Town ready · ${tiles.size} tiles to eat`;
+  state = 'menu';
+}).catch((err) => {
+  console.error(err);
+  statusEl.textContent = 'Could not load the town models (serve this repo over HTTP).';
+});
+</script>
+</body>
+</html>
