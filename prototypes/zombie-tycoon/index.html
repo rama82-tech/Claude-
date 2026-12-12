@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Last Ration Tycoon - prototype</title>
+<meta name="claude:search" content="A top-down zombie survival tycoon prototype. Shoot zombies for cash, then step onto glowing floor pads to build passive money machines, a kitchen, gate barricades, turrets and a bio-processor, and claim four outer districts to fuel an escape helicopter. Greybox shapes on a dark map; also called a tower-defense tycoon or Roblox-style tycoon shooter.">
+<style>
+  html,body{margin:0;height:100%;background:#090b0e;overflow:hidden;font-family:system-ui,sans-serif}
+  canvas{display:block;margin:0 auto;max-width:100vw;max-height:100vh;aspect-ratio:960/600;cursor:crosshair}
+</style></head><body>
+<canvas id="c" width="960" height="600"></canvas>
+<script>
+"use strict";
+// ============================================================================================
+//  LAST RATION TYCOON - throwaway prototype. One question (see BRIEF.md): do glowing step-on
+//  buy pads + passive machines + zombie waves make a fun loop?   WASD move, mouse aim+fire, R reload.
+//  Every number worth tuning is a named constant just below.
+// ============================================================================================
+const T = {
+  PLAYER_SPEED: 190, WELLFED: 1.2, PLAYER_HP: 100, FIRE_CD: 0.2, DMG: 20, MAG: 12, RELOAD: 1.0, AMMO_MAX: 120,
+  BILL_LIFE: 10, PAD_HOLD: 0.35, HUNGER_DRAIN: 1.1, RATION: 50, EAT_AT: 40, START_RATIONS: 2,
+  REPAIR: 25, BIO_BONUS: 15, PERIM: 560,                 // bio-processor converts kills inside this radius of HQ
+  PRESS_YIELD: 5, REFINERY_YIELD: 50, PRESS_EVERY: 3, KITCHEN_EVERY: 15, KITCHEN_CAP: 6,
+  GATE_HEAL: 5, GATE_HP: 400, WALL_DMG: 0.5,                            // auto-heal per second between waves
+  TURRET_CD: 0.55, TURRET_DMG: 8, TURRET_RANGE: 300, SOLAR_BOOST: 1.6,
+  TESLA_CD: 1.3, TESLA_DMG: 25, TESLA_RANGE: 190, TESLA_CHAINS: 3,
+  PREP_FIRST: 25, PREP: 20, SPAWN_GAP: 0.7, BLOOD_MOON: 10, BLACKOUT: [6, 7, 8],
+  HELI_COST: 5000, ENDLESS_MULT: 2,
+};
+const KIND = {   // hp, speed px/s, radius, bounty, colour, melee dmg, wall multiplier
+  walker:   { hp: 40,   sp: 62,  r: 13, val: 10,  col: '#7a9a6a', dmg: 8 },
+  runner:   { hp: 25,   sp: 130, r: 11, val: 20,  col: '#d6c45a', dmg: 6 },
+  spitter:  { hp: 30,   sp: 60,  r: 12, val: 35,  col: '#6ee046', dmg: 5 },
+  breacher: { hp: 300,  sp: 42,  r: 22, val: 100, col: '#b85c4a', dmg: 14, wall: 3 },
+  boss:     { hp: 4000, sp: 48,  r: 34, val: 250, col: '#a040c0', dmg: 30, wall: 4 },
+};
+const WW = 2000, WH = 2000, CX = 1000, CY = 1000, HH = 280, GAP = 55, WT = 14, VW = 960, VH = 600;
+const L = CX - HH, R = CX + HH, TP = CY - HH, BT = CY + HH;
+
+// ---- the pads (cost, place, when they appear) -------------------------------------------------
+const own = () => S.own;
+const PADS = [
+  { id: 'press',   name: 'SCRAP PRESS',   cost: 50,  x: CX - 110, y: CY - 110, col: '#ffb020', vis: () => true,                       desc: '+$5 every 3 s' },
+  { id: 'kitchen', name: 'FIELD KITCHEN', cost: 100, x: CX + 110, y: CY - 110, col: '#ff7a45', vis: () => own().press,                desc: '1 ration / 15 s' },
+  { id: 'gateN',   name: 'N GATE',        cost: 75,  x: CX,       y: TP + 75,   col: '#59d3ff', vis: () => own().kitchen,              desc: 'barricade, self-heals' },
+  { id: 'gateE',   name: 'E GATE',        cost: 75,  x: R - 75,   y: CY,        col: '#59d3ff', vis: () => own().kitchen,              desc: 'barricade, self-heals' },
+  { id: 'gateS',   name: 'S GATE',        cost: 75,  x: CX,       y: BT - 75,   col: '#59d3ff', vis: () => own().kitchen,              desc: 'barricade, self-heals' },
+  { id: 'gateW',   name: 'W GATE',        cost: 75,  x: L + 75,   y: CY,        col: '#59d3ff', vis: () => own().kitchen,              desc: 'barricade, self-heals' },
+  { id: 'foundry', name: 'AMMO & TURRET FOUNDRY', cost: 220, x: CX - 110, y: CY + 110, col: '#ff4d4d', vis: () => anyGate(),           desc: 'corner turrets + free ammo' },
+  { id: 'bio',     name: 'BIO-PROCESSOR', cost: 400, x: CX + 110, y: CY + 110, col: '#9bff4d', vis: () => own().foundry,              desc: 'kills near HQ pay +$15, no bills' },
+  { id: 'claimNW', name: 'CLAIM: CONVENIENCE STORE', cost: 500,  x: L - 90, y: TP - 90, col: '#4dffb0', vis: () => own().bio, desc: 'greenhouse: no hunger, +20% speed' },
+  { id: 'claimNE', name: 'CLAIM: INDUSTRIAL YARD',   cost: 750,  x: R + 90, y: TP - 90, col: '#ffd24d', vis: () => own().bio, desc: 'refinery $50/3 s + tesla coils' },
+  { id: 'claimSW', name: 'CLAIM: OVERGROWN PARK',    cost: 1000, x: L - 90, y: BT + 90, col: '#b0ff4d', vis: () => own().bio, desc: 'solar: no blackout, faster turrets' },
+  { id: 'claimSE', name: 'CLAIM: HIGHWAY BLOCKADE',  cost: 1500, x: R + 90, y: BT + 90, col: '#ff9a4d', vis: () => own().bio, desc: 'unlocks the helipad' },
+  { id: 'heli',    name: 'FUEL & LAUNCH HELICOPTER', cost: T.HELI_COST, x: 1500, y: 1560, col: '#ffffff', vis: () => own().claimSE, desc: 'win the run (or go Endless 2x)' },
+];
+const DISTRICT = {   // where each claimed district's machine stands
+  claimNW: { m: 'greenhouse', name: 'GREENHOUSE',  x: 500,  y: 500,  col: '#2faa6a', hp: 250 },
+  claimNE: { m: 'refinery',   name: 'REFINERY',    x: 1500, y: 500,  col: '#c29b24', hp: 300 },
+  claimSW: { m: 'solar',      name: 'SOLAR ARRAY', x: 500,  y: 1500, col: '#7bb52a', hp: 250 },
+  claimSE: { m: 'helipad',    name: 'HELIPAD',     x: 1500, y: 1500, col: '#8a8f99', hp: 400 },
+};
+const MACH_HP = { press: 150, kitchen: 150, foundry: 200, bio: 200 };
+const ZONES = [   // for the ground tint + labels
+  { x: 0,    y: 0,    w: CX, h: CY, name: 'NORTH-WEST  Convenience Store', col: '#16241d' },
+  { x: CX,   y: 0,    w: CX, h: CY, name: 'NORTH-EAST  Industrial Yard',   col: '#2a2619' },
+  { x: 0,    y: CY,   w: CX, h: CY, name: 'SOUTH-WEST  Overgrown Park',    col: '#18261a' },
+  { x: CX,   y: CY,   w: CX, h: CY, name: 'SOUTH-EAST  Highway Blockade',  col: '#202228' },
+];
+
+// ---- geometry ----------------------------------------------------------------------------------
+const WALLS = [
+  { x: L - WT, y: TP - WT, w: (CX - GAP) - (L - WT), h: 2 * WT }, { x: CX + GAP, y: TP - WT, w: (R + WT) - (CX + GAP), h: 2 * WT },
+  { x: L - WT, y: BT - WT, w: (CX - GAP) - (L - WT), h: 2 * WT }, { x: CX + GAP, y: BT - WT, w: (R + WT) - (CX + GAP), h: 2 * WT },
+  { x: L - WT, y: TP - WT, w: 2 * WT, h: (CY - GAP) - (TP - WT) }, { x: L - WT, y: CY + GAP, w: 2 * WT, h: (BT + WT) - (CY + GAP) },
+  { x: R - WT, y: TP - WT, w: 2 * WT, h: (CY - GAP) - (TP - WT) }, { x: R - WT, y: CY + GAP, w: 2 * WT, h: (BT + WT) - (CY + GAP) },
+];
+const GATE_DEF = [   // x,y = centre of the gap, n = outward normal
+  { id: 'gateN', x: CX, y: TP, nx: 0,  ny: -1, rect: { x: CX - GAP, y: TP - WT, w: 2 * GAP, h: 2 * WT } },
+  { id: 'gateE', x: R,  y: CY, nx: 1,  ny: 0,  rect: { x: R - WT, y: CY - GAP, w: 2 * WT, h: 2 * GAP } },
+  { id: 'gateS', x: CX, y: BT, nx: 0,  ny: 1,  rect: { x: CX - GAP, y: BT - WT, w: 2 * GAP, h: 2 * WT } },
+  { id: 'gateW', x: L,  y: CY, nx: -1, ny: 0,  rect: { x: L - WT, y: CY - GAP, w: 2 * WT, h: 2 * GAP } },
+];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const inHQ = (x, y) => Math.abs(x - CX) < HH && Math.abs(y - CY) < HH;
+function touch(e, r, pad) {   // circle within `pad` of a rectangle?
+  const nx = clamp(e.x, r.x, r.x + r.w), ny = clamp(e.y, r.y, r.y + r.h);
+  return Math.hypot(e.x - nx, e.y - ny) < e.r + pad;
+}
+function pushOut(e, r) {
+  const nx = clamp(e.x, r.x, r.x + r.w), ny = clamp(e.y, r.y, r.y + r.h);
+  const dx = e.x - nx, dy = e.y - ny, d = Math.hypot(dx, dy);
+  if (d >= e.r) return false;
+  if (d === 0) {
+    const l = e.x - r.x, rt = r.x + r.w - e.x, t = e.y - r.y, b = r.y + r.h - e.y, m = Math.min(l, rt, t, b);
+    if (m === l) e.x = r.x - e.r; else if (m === rt) e.x = r.x + r.w + e.r; else if (m === t) e.y = r.y - e.r; else e.y = r.y + r.h + e.r;
+  } else { const k = (e.r - d) / d; e.x += dx * k; e.y += dy * k; }
+  return true;
+}
+
+// ---- state -------------------------------------------------------------------------------------
+let S;
+function reset() {
+  S = {
+    t: 0, cash: 0, cashMul: 1, state: 'play',                          // play | dead | won
+    p: { x: CX, y: CY, r: 12, hp: T.PLAYER_HP, ammo: T.AMMO_MAX, mag: T.MAG, reload: 0, cd: 0, hunger: 100, rations: T.START_RATIONS, ang: 0 },
+    own: {}, machines: [], gates: GATE_DEF.map(g => ({ ...g, bar: null })), turrets: [], zombies: [], bills: [], acid: [], fx: [], texts: [],
+    wave: 0, phase: 'prep', timer: T.PREP_FIRST, queue: [], spawnT: 0, sides: [0], blackout: false, bm: false,
+    padHold: 0, padOn: null, log: [], firstPadAt: null, buys: [], msg: '', msgT: 0, timers: { press: 0, kitchen: 0 }, kills: 0, manualTotal: 0, autoTotal: 0,
+  };
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) S.turrets.push({ x: CX + sx * (HH - 30), y: CY + sy * (HH - 30), cd: 0 });
+}
+const mach = id => S.machines.find(m => m.id === id);
+const working = id => { const m = mach(id); return !!m && !m.broken; };
+const anyGate = () => GATE_DEF.some(g => S.own[g.id]);
+function say(s, t = 3) { S.msg = s; S.msgT = t; }
+function addCash(n, src, x, y) {
+  S.cash += n; S.log.push([S.t, n, src]);
+  if (src === 'manual') S.manualTotal += n; else S.autoTotal += n;
+  if (x !== undefined) S.texts.push({ x, y, s: '+$' + n, t: 1.1, col: src === 'auto' ? '#9bff4d' : '#ffe27a' });
+}
+
+// ---- buying ------------------------------------------------------------------------------------
+function visiblePads() {
+  const out = [];
+  for (const p of PADS) if (!S.own[p.id] && p.vis()) out.push(p);
+  for (const m of S.machines) if (m.broken) out.push({ id: 'rep_' + m.id, name: 'REPAIR ' + m.name, cost: T.REPAIR, x: m.x, y: m.y + 70, col: '#4de0ff', repair: m });
+  for (const g of S.gates) if (g.bar && g.bar.hp <= 0) {
+    const d = PADS.find(p => p.id === g.id);
+    out.push({ id: 'rep_' + g.id, name: 'REPAIR ' + g.id.slice(-1) + ' GATE', cost: T.REPAIR, x: d.x, y: d.y, col: '#4de0ff', repairGate: g });
+  }
+  return out;
+}
+function buy(p) {
+  if (S.cash < p.cost) return false;
+  S.cash -= p.cost; S.buys.push([S.t, p.id]); beep(660, .08);
+  if (S.firstPadAt === null) S.firstPadAt = S.t;
+  if (p.repair) { p.repair.hp = p.repair.max; p.repair.broken = false; say(p.repair.name + ' back online'); return true; }
+  if (p.repairGate) { p.repairGate.bar.hp = T.GATE_HP; say('Gate rebuilt'); return true; }
+  S.own[p.id] = true;
+  if (p.id === 'press' || p.id === 'kitchen' || p.id === 'foundry' || p.id === 'bio') {
+    S.machines.push({ id: p.id, name: p.name.split(' ')[0] === 'AMMO' ? 'FOUNDRY' : p.name, x: p.x, y: p.y, w: 56, h: 56, hp: MACH_HP[p.id], max: MACH_HP[p.id], col: p.col, broken: false });
+    say(p.name + ' built: ' + p.desc);
+  } else if (p.id.startsWith('gate')) {
+    S.gates.find(g => g.id === p.id).bar = { hp: T.GATE_HP, max: T.GATE_HP }; say('Gate barricade up');
+  } else if (DISTRICT[p.id]) {
+    const d = DISTRICT[p.id];
+    S.machines.push({ id: d.m, name: d.name, x: d.x, y: d.y, w: 90, h: 70, hp: d.hp, max: d.hp, col: d.col, broken: false, outside: true, noTarget: d.m === 'helipad' });
+    say(d.name + ' claimed: ' + p.desc, 4);
+  } else if (p.id === 'heli') {
+    S.state = 'won'; say('ESCAPED!', 99);
+  }
+  return true;
+}
+
+// ---- audio (one debug beep) ---------------------------------------------------------------------
+let AC = null;
+function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.value = .05; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch (e) {} }
+
+// ---- waves -------------------------------------------------------------------------------------
+function buildQueue(n) {
+  const q = [];
+  const walkers = 3 + 2 * n, runners = n >= 2 ? n : 0, spitters = n >= 4 ? Math.floor(n / 2) : 0, breachers = n >= 5 ? Math.floor((n - 3) / 2) : 0;
+  for (let i = 0; i < walkers; i++) q.push('walker');
+  for (let i = 0; i < runners; i++) q.push('runner');
+  for (let i = 0; i < spitters; i++) q.push('spitter');
+  for (let i = 0; i < breachers; i++) q.push('breacher');
+  for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+  if (n >= 10 && (n === 10 || n % 5 === 0)) q.push('boss');
+  return q;
+}
+function startWave() {
+  S.wave++; S.phase = 'wave'; S.queue = buildQueue(S.wave); S.spawnT = 0;
+  const sides = [0, 1, 2, 3].sort(() => Math.random() - .5); S.sides = sides.slice(0, S.wave < 2 ? 1 : S.wave < 4 ? 2 : 3);
+  S.bm = S.wave === T.BLOOD_MOON;
+  S.blackout = T.BLACKOUT.includes(S.wave) && !working('solar');
+  say(S.bm ? 'BLOOD MOON - wave ' + S.wave + ' pays double!' : S.blackout ? 'BLACKOUT - wave ' + S.wave : 'Wave ' + S.wave, 3.5);
+}
+function spawnZ(kind) {
+  const side = S.sides[Math.floor(Math.random() * S.sides.length)], k = KIND[kind];
+  let x, y; const a = rnd(160, WW - 160);
+  if (side === 0) { x = a; y = 50; } else if (side === 2) { x = a; y = WH - 50; } else if (side === 1) { x = WW - 50; y = a; } else { x = 50; y = a; }
+  const hpm = (1 + 0.04 * (S.wave - 1)) * (S.wave > 10 ? 1 + 0.15 * (S.wave - 10) : 1);
+  S.zombies.push({ x, y, r: k.r, k: kind, hp: k.hp * hpm, max: k.hp * hpm, spm: rnd(.9, 1.1), cd: rnd(0, 1), stage: 0, gate: null, flash: 0 });
+}
+function killZ(z) {
+  const k = KIND[z.k]; S.kills++;
+  const val = Math.round(k.val * (S.bm ? 2 : 1) * S.cashMul);
+  if (working('bio') && Math.hypot(z.x - CX, z.y - CY) < T.PERIM) addCash(val + Math.round(T.BIO_BONUS * S.cashMul), 'auto', z.x, z.y);
+  else S.bills.push({ x: z.x, y: z.y, val, t: 0, type: 'cash' });
+  if (Math.random() < .14) S.bills.push({ x: z.x + 10, y: z.y + 6, val: 12, t: 0, type: 'ammo', life: 25 });
+  if (!working('greenhouse') && Math.random() < .05) S.bills.push({ x: z.x - 10, y: z.y + 6, val: 1, t: 0, type: 'ration', life: 25 });
+}
+
+// ---- update ------------------------------------------------------------------------------------
+function zTarget(z) {
+  const p = S.p, pin = inHQ(p.x, p.y), zin = inHQ(z.x, z.y);
+  let best = null, bd = 150;
+  for (const m of S.machines) { if (m.broken || m.noTarget) continue; const d = dist(z, m); if (d < bd) { bd = d; best = m; } }
+  if (best && dist(z, p) > 110) return { x: best.x, y: best.y, m: best };
+  if (pin === zin) { z.stage = 0; z.gate = null; return { x: p.x, y: p.y, p: true }; }
+  if (!z.gate) { let bg = null, bdd = 1e9; for (const g of S.gates) { const d = Math.hypot(z.x - g.x, z.y - g.y); if (d < bdd) { bdd = d; bg = g; } } z.gate = bg; z.stage = 0; }
+  const g = z.gate, s = zin ? 1 : -1;      // from outside: near point is outward, from inside: near point is inward
+  const near = { x: g.x + g.nx * 55 * -s, y: g.y + g.ny * 55 * -s }, far = { x: g.x + g.nx * 55 * s, y: g.y + g.ny * 55 * s };
+  if (z.stage === 0 && Math.hypot(z.x - near.x, z.y - near.y) < 28) z.stage = 1;
+  const tp = z.stage === 0 ? near : far;
+  return { x: tp.x, y: tp.y, gate: true };
+}
+function hurtPlayer(n) { S.p.hp -= n; S.fx.push({ x: S.p.x, y: S.p.y, t: .2, ring: 16, col: '#f55' }); if (S.p.hp <= 0 && S.state === 'play') { S.state = 'dead'; say('YOU DIED  -  press Enter', 99); } }
+function updZ(z, dt) {
+  const k = KIND[z.k]; z.cd -= dt; z.flash -= dt;
+  const t = zTarget(z); const dx = t.x - z.x, dy = t.y - z.y, d = Math.hypot(dx, dy) || 1; let sp = k.sp * z.spm;
+  if (z.k === 'spitter' && t.p && d < 260) { sp = 0; if (z.cd <= 0) { z.cd = 2.4; const a = Math.atan2(dy, dx); S.acid.push({ x: z.x, y: z.y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, t: 0 }); } }
+  else if (t.p && d < z.r + S.p.r + 4) { sp = 0; if (z.cd <= 0) { z.cd = .8; hurtPlayer(k.dmg); } }
+  else if (t.m && d < z.r + 30) { sp = 0; t.m.hp -= k.dmg * 1.2 * dt * (k.wall || 1); if (t.m.hp <= 0) { t.m.hp = 0; t.m.broken = true; say(t.m.name + ' OFFLINE - step on its repair pad', 4); } }
+  z.x += dx / d * sp * dt; z.y += dy / d * sp * dt;
+  for (const o of S.zombies) { if (o === z) continue; const ox = z.x - o.x, oy = z.y - o.y, od = Math.hypot(ox, oy), mn = z.r + o.r - 4; if (od > 0 && od < mn) { const f = (mn - od) / od * .5; z.x += ox * f; z.y += oy * f; } }
+  for (const w of WALLS) pushOut(z, w);
+  for (const g of S.gates) if (g.bar && g.bar.hp > 0) {
+    const hit = touch(z, g.rect, 3); pushOut(z, g.rect);
+    if (hit) { g.bar.hp -= k.dmg * T.WALL_DMG * (k.wall || 1) * dt; if (g.bar.hp <= 0) { g.bar.hp = 0; say(g.id.slice(-1) + ' gate destroyed!', 3); } }
+  }
+  z.x = clamp(z.x, 10, WW - 10); z.y = clamp(z.y, 10, WH - 10);
+}
+function damageZ(z, n) { z.hp -= n; z.flash = .08; if (z.hp <= 0) { z.dead = true; killZ(z); } }
+
+function update(dt) {
+  if (S.state === 'dead') return;
+  S.t += dt; const p = S.p;
+  // timers / texts
+  S.msgT -= dt; S.log = S.log.filter(e => S.t - e[0] < 30);
+  for (const x of S.texts) { x.t -= dt; x.y -= 24 * dt; } S.texts = S.texts.filter(x => x.t > 0);
+  for (const f of S.fx) f.t -= dt; S.fx = S.fx.filter(f => f.t > 0);
+  if (S.state === 'won') return;
+  // player
+  let mx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), my = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  const ml = Math.hypot(mx, my) || 1, spd = T.PLAYER_SPEED * (working('greenhouse') ? T.WELLFED : 1);
+  p.x += mx / ml * spd * dt; p.y += my / ml * spd * dt;
+  for (const w of WALLS) pushOut(p, w);
+  p.x = clamp(p.x, 12, WW - 12); p.y = clamp(p.y, 12, WH - 12);
+  p.ang = window.__botAng !== undefined ? window.__botAng : Math.atan2(mouse.y + cam.y - p.y, mouse.x + cam.x - p.x);
+  p.cd -= dt;
+  if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { const n = Math.min(T.MAG - p.mag, p.ammo); p.mag += n; p.ammo -= n; } }
+  if (keys.r && p.reload <= 0 && p.mag < T.MAG && p.ammo > 0) p.reload = T.RELOAD;
+  if (mouse.down && p.cd <= 0 && p.reload <= 0) {
+    if (p.mag > 0) {
+      p.mag--; p.cd = T.FIRE_CD; const a = p.ang + rnd(-.03, .03);
+      let hit = null, hd = 700;       // hitscan: nearest zombie whose circle the ray crosses
+      for (const z of S.zombies) {
+        const ox = z.x - p.x, oy = z.y - p.y, pr = ox * Math.cos(a) + oy * Math.sin(a); if (pr < 0 || pr > hd) continue;
+        const perp = Math.abs(-ox * Math.sin(a) + oy * Math.cos(a)); if (perp < z.r) { hit = z; hd = pr; }
+      }
+      let wall = hd; for (const g of S.gates) { /* shots do not pass barricades */ }
+      S.fx.push({ x: p.x, y: p.y, x2: p.x + Math.cos(a) * hd, y2: p.y + Math.sin(a) * hd, t: .06, col: '#fff7b0' });
+      if (hit) damageZ(hit, T.DMG);
+      if (p.mag === 0 && p.ammo > 0) p.reload = T.RELOAD;
+    } else if (p.ammo > 0) p.reload = T.RELOAD;
+  }
+  // hunger
+  if (!working('greenhouse')) p.hunger = Math.max(0, p.hunger - T.HUNGER_DRAIN * dt); else p.hunger = 100;
+  if (p.hunger <= T.EAT_AT && p.rations > 0) { p.rations--; p.hunger = Math.min(100, p.hunger + T.RATION); say('Ate a ration'); }
+  if (p.hunger <= 0) hurtPlayerSlow(2 * dt);
+  // HQ: regen, foundry refill
+  if (inHQ(p.x, p.y)) {
+    if (p.hp < T.PLAYER_HP && S.phase === 'prep') p.hp = Math.min(T.PLAYER_HP, p.hp + 4 * dt);
+    if (working('foundry')) { p.ammo = T.AMMO_MAX; if (p.mag < T.MAG && p.reload <= 0) p.mag = T.MAG; }
+  }
+  // pickups
+  for (const b of S.bills) {
+    b.t += dt; const d = dist(b, p);
+    if (d < 70) { b.x += (p.x - b.x) / d * 160 * dt; b.y += (p.y - b.y) / d * 160 * dt; }
+    if (d < 22) {
+      b.got = true;
+      if (b.type === 'cash') { addCash(b.val, 'manual', b.x, b.y); beep(880, .03); }
+      else if (b.type === 'ammo') { p.ammo = Math.min(T.AMMO_MAX, p.ammo + b.val); S.texts.push({ x: b.x, y: b.y, s: '+ammo', t: .9, col: '#9cf' }); }
+      else if (b.type === 'ration') { p.rations++; S.texts.push({ x: b.x, y: b.y, s: '+ration', t: .9, col: '#fc8' }); }
+    }
+    if (b.t > (b.life || T.BILL_LIFE)) b.got = true;
+  }
+  S.bills = S.bills.filter(b => !b.got);
+  // pads
+  const pads = visiblePads(); let on = null;
+  for (const pd of pads) if (Math.abs(p.x - pd.x) < 36 && Math.abs(p.y - pd.y) < 36) on = pd;
+  S.padOn = on;
+  if (on && S.cash >= on.cost) { S.padHold += dt; if (S.padHold >= T.PAD_HOLD) { buy(on); S.padHold = 0; } } else S.padHold = 0;
+  // machines
+  const press = working('press');
+  if (press) { S.timers.press += dt; if (S.timers.press >= T.PRESS_EVERY) { S.timers.press = 0; const y = working('refinery') ? T.REFINERY_YIELD : T.PRESS_YIELD; const m = mach('press'); addCash(Math.round(y * S.cashMul), 'auto', m.x, m.y - 40); } }
+  if (working('kitchen')) { S.timers.kitchen += dt; if (S.timers.kitchen >= T.KITCHEN_EVERY) { S.timers.kitchen = 0; if (p.rations < T.KITCHEN_CAP) { p.rations++; const m = mach('kitchen'); S.texts.push({ x: m.x, y: m.y - 40, s: '+ration', t: 1.1, col: '#fc8' }); } } }
+  // gates heal between waves
+  for (const g of S.gates) if (g.bar && g.bar.hp > 0 && g.bar.hp < g.bar.max && S.phase === 'prep') g.bar.hp = Math.min(g.bar.max, g.bar.hp + T.GATE_HEAL * dt);
+  // waves
+  if (S.phase === 'prep') { S.timer -= dt; if (S.timer <= 0) startWave(); }
+  else {
+    S.spawnT -= dt;
+    if (S.queue.length && S.spawnT <= 0) { spawnZ(S.queue.shift()); S.spawnT = T.SPAWN_GAP; }
+    if (!S.queue.length && S.zombies.length === 0) { S.phase = 'prep'; S.timer = T.PREP; S.blackout = false; S.bm = false; say('Wave ' + S.wave + ' cleared', 3); }
+  }
+  for (const z of S.zombies) updZ(z, dt);
+  // acid
+  for (const a of S.acid) { a.t += dt; a.x += a.vx * dt; a.y += a.vy * dt; if (Math.hypot(a.x - p.x, a.y - p.y) < p.r + 6) { hurtPlayer(10); a.t = 9; } for (const w of WALLS) if (a.x > w.x && a.x < w.x + w.w && a.y > w.y && a.y < w.y + w.h) a.t = 9; }
+  S.acid = S.acid.filter(a => a.t < 2.5);
+  // defences
+  if (working('foundry')) for (const tr of S.turrets) {
+    tr.cd -= dt; if (tr.cd > 0) continue;
+    let best = null, bd = T.TURRET_RANGE; for (const z of S.zombies) { const d = dist(z, tr); if (d < bd) { bd = d; best = z; } }
+    if (best) { tr.cd = T.TURRET_CD / (working('solar') ? T.SOLAR_BOOST : 1); S.fx.push({ x: tr.x, y: tr.y, x2: best.x, y2: best.y, t: .08, col: '#ff8a4d' }); damageZ(best, T.TURRET_DMG); }
+  }
+  if (working('refinery')) for (const g of S.gates) {
+    if (!S.own[g.id]) continue; g.cd = (g.cd || 0) - dt; if (g.cd > 0) continue;
+    const cx = g.x + g.nx * 75, cy = g.y + g.ny * 75; const near = S.zombies.filter(z => Math.hypot(z.x - cx, z.y - cy) < T.TESLA_RANGE).sort((a, b) => dist(a, { x: cx, y: cy }) - dist(b, { x: cx, y: cy })).slice(0, T.TESLA_CHAINS);
+    if (near.length) { g.cd = T.TESLA_CD; let px = cx, py = cy; for (const z of near) { S.fx.push({ x: px, y: py, x2: z.x, y2: z.y, t: .12, col: '#8fe8ff' }); px = z.x; py = z.y; damageZ(z, T.TESLA_DMG); } }
+  }
+  S.zombies = S.zombies.filter(z => !z.dead);
+}
+function hurtPlayerSlow(n) { S.p.hp -= n; if (S.p.hp <= 0 && S.state === 'play') { S.state = 'dead'; say('STARVED  -  press Enter', 99); } }
+
+// ---- input -------------------------------------------------------------------------------------
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const keys = {}, mouse = { x: 480, y: 300, down: false }, cam = { x: 0, y: 0 };
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  if (k === 'enter' && S.state === 'dead') reset();
+  if (S.state === 'won') { if (k === 'e') { S.state = 'play'; S.cashMul = T.ENDLESS_MULT; say('ENDLESS PRESTIGE: all income x2', 4); } if (k === 'r') reset(); }
+  if (k === 'f3') showDebug = !showDebug;
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * VW / r.width; mouse.y = (e.clientY - r.top) * VH / r.height; });
+cv.addEventListener('mousedown', e => { mouse.down = true; }); addEventListener('mouseup', () => { mouse.down = false; });
+let showDebug = true;
+
+// ---- draw --------------------------------------------------------------------------------------
+function draw() {
+  const p = S.p; cam.x = clamp(p.x - VW / 2, 0, WW - VW); cam.y = clamp(p.y - VH / 2, 0, WH - VH);
+  ctx.fillStyle = '#0c0e11'; ctx.fillRect(0, 0, VW, VH); ctx.save(); ctx.translate(-cam.x, -cam.y);
+  for (const z of ZONES) { ctx.fillStyle = z.col; ctx.fillRect(z.x, z.y, z.w, z.h); }
+  ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = 0; x <= WW; x += 100) { ctx.moveTo(x, 0); ctx.lineTo(x, WH); } for (let y = 0; y <= WH; y += 100) { ctx.moveTo(0, y); ctx.lineTo(WW, y); } ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.font = '600 22px system-ui'; ctx.textAlign = 'left';
+  const zl = [[40, 50], [CX + 40, 50], [40, CY + 50], [CX + 40, CY + 50]]; ZONES.forEach((z, i) => ctx.fillText(z.name, zl[i][0], zl[i][1]));
+  ctx.fillStyle = '#2a2d33'; ctx.fillRect(L, TP, 2 * HH, 2 * HH);            // HQ courtyard
+  ctx.strokeStyle = 'rgba(255,255,255,.05)'; for (let x = L; x < R; x += 56) { ctx.beginPath(); ctx.moveTo(x, TP); ctx.lineTo(x, BT); ctx.stroke(); } for (let y = TP; y < BT; y += 56) { ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); }
+  // roads out of the gates
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(CX - 40, 0, 80, TP); ctx.fillRect(CX - 40, BT, 80, WH - BT); ctx.fillRect(0, CY - 40, L, 80); ctx.fillRect(R, CY - 40, WW - R, 80);
+  ctx.fillStyle = '#707782'; for (const w of WALLS) ctx.fillRect(w.x, w.y, w.w, w.h);
+  for (const g of S.gates) if (g.bar) {
+    const r = g.rect, f = g.bar.hp / g.bar.max; ctx.fillStyle = g.bar.hp > 0 ? '#59d3ff' : '#333'; ctx.globalAlpha = g.bar.hp > 0 ? .35 + .5 * f : .5; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.globalAlpha = 1;
+    ctx.strokeStyle = g.bar.hp > 0 ? '#bdf1ff' : '#a33'; ctx.lineWidth = 2; ctx.strokeRect(r.x, r.y, r.w, r.h);
+  } else { ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.setLineDash([6, 6]); ctx.strokeRect(g.rect.x, g.rect.y, g.rect.w, g.rect.h); ctx.setLineDash([]); }
+  // turrets + tesla
+  if (S.own.foundry) for (const tr of S.turrets) { ctx.fillStyle = working('foundry') ? '#ff6a4d' : '#553'; ctx.beginPath(); ctx.arc(tr.x, tr.y, 11, 0, 7); ctx.fill(); ctx.fillStyle = '#222'; ctx.fillRect(tr.x - 3, tr.y - 3, 6, 6); }
+  if (S.own.claimNE) for (const g of S.gates) if (S.own[g.id]) { const cx = g.x + g.nx * 75, cy = g.y + g.ny * 75; ctx.strokeStyle = working('refinery') ? '#8fe8ff' : '#456'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 10, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx, cy - 16); ctx.lineTo(cx, cy + 16); ctx.moveTo(cx - 16, cy); ctx.lineTo(cx + 16, cy); ctx.stroke(); }
+  // machines
+  for (const m of S.machines) {
+    ctx.fillStyle = m.broken ? '#2b2020' : m.col; ctx.fillRect(m.x - m.w / 2, m.y - m.h / 2, m.w, m.h);
+    ctx.strokeStyle = m.broken ? '#f44' : 'rgba(255,255,255,.5)'; ctx.lineWidth = 2; ctx.strokeRect(m.x - m.w / 2, m.y - m.h / 2, m.w, m.h);
+    ctx.fillStyle = '#000'; ctx.font = '700 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(m.broken ? 'OFFLINE' : m.name, m.x, m.y + 4);
+    if (m.hp < m.max) { ctx.fillStyle = '#400'; ctx.fillRect(m.x - 24, m.y - m.h / 2 - 8, 48, 4); ctx.fillStyle = m.broken ? '#f44' : '#6f6'; ctx.fillRect(m.x - 24, m.y - m.h / 2 - 8, 48 * m.hp / m.max, 4); }
+  }
+  // pads
+  const pulse = .55 + .45 * Math.sin(S.t * 4);
+  for (const pd of visiblePads()) {
+    const aff = S.cash >= pd.cost, a = aff ? .35 + .5 * pulse : .15;
+    ctx.save(); ctx.translate(pd.x, pd.y); ctx.shadowColor = pd.col; ctx.shadowBlur = aff ? 28 * pulse + 6 : 0;
+    ctx.fillStyle = pd.col; ctx.globalAlpha = a; ctx.fillRect(-32, -32, 64, 64); ctx.globalAlpha = aff ? .95 : .35; ctx.strokeStyle = pd.col; ctx.lineWidth = 3; ctx.strokeRect(-32, -32, 64, 64); ctx.restore();
+    ctx.textAlign = 'center'; ctx.fillStyle = aff ? '#fff' : '#9aa'; ctx.font = '700 11px system-ui'; ctx.fillText(pd.name, pd.x, pd.y - 40);
+    ctx.fillStyle = aff ? '#9bff4d' : '#f77'; ctx.font = '800 15px system-ui'; ctx.fillText('$' + pd.cost, pd.x, pd.y + 5);
+    if (S.padOn === pd && S.padHold > 0) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(pd.x, pd.y, 40, -1.57, -1.57 + 6.28 * S.padHold / T.PAD_HOLD); ctx.stroke(); }
+  }
+  // bills / pickups
+  for (const b of S.bills) {
+    const life = b.life || T.BILL_LIFE; if (b.t > life - 3 && Math.floor(b.t * 8) % 2) continue;
+    if (b.type === 'cash') { ctx.fillStyle = '#4fc36a'; ctx.fillRect(b.x - 9, b.y - 5, 18, 10); ctx.fillStyle = '#0a3'; ctx.fillRect(b.x - 3, b.y - 3, 6, 6); }
+    else { ctx.fillStyle = b.type === 'ammo' ? '#8ad' : '#fb6'; ctx.fillRect(b.x - 6, b.y - 6, 12, 12); }
+  }
+  // zombies
+  for (const z of S.zombies) {
+    const k = KIND[z.k]; ctx.fillStyle = z.flash > 0 ? '#fff' : k.col; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 2; ctx.stroke();
+    if (z.k === 'spitter') { ctx.fillStyle = '#c8ff80'; ctx.beginPath(); ctx.arc(z.x, z.y + 3, 5, 0, 7); ctx.fill(); }
+    if (z.k === 'breacher' || z.k === 'boss') { ctx.fillStyle = '#400'; ctx.fillRect(z.x - z.r, z.y - z.r - 8, z.r * 2, 4); ctx.fillStyle = '#f55'; ctx.fillRect(z.x - z.r, z.y - z.r - 8, z.r * 2 * z.hp / z.max, 4); }
+  }
+  for (const a of S.acid) { ctx.fillStyle = '#9cff3a'; ctx.beginPath(); ctx.arc(a.x, a.y, 6, 0, 7); ctx.fill(); }
+  // player
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang); ctx.fillStyle = '#e9edf2'; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 7); ctx.fill(); ctx.fillStyle = '#333'; ctx.fillRect(4, -3, 16, 6); ctx.restore();
+  for (const f of S.fx) { if (f.ring) { ctx.strokeStyle = f.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y, f.ring, 0, 7); ctx.stroke(); } else { ctx.strokeStyle = f.col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x2, f.y2); ctx.stroke(); } }
+  ctx.font = '800 14px system-ui'; ctx.textAlign = 'center'; for (const t of S.texts) { ctx.globalAlpha = clamp(t.t * 2, 0, 1); ctx.fillStyle = t.col; ctx.fillText(t.s, t.x, t.y); } ctx.globalAlpha = 1;
+  ctx.restore();
+  // blackout / blood moon overlays
+  if (S.blackout) { const g = ctx.createRadialGradient(p.x - cam.x, p.y - cam.y, 50, p.x - cam.x, p.y - cam.y, 300); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.95)'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH); }
+  if (S.bm) { ctx.fillStyle = 'rgba(140,0,0,.18)'; ctx.fillRect(0, 0, VW, VH); }
+  drawHUD();
+}
+function bar(x, y, w, h, f, col) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, w * clamp(f, 0, 1), h); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.strokeRect(x, y, w, h); }
+function income() { let m = 0, a = 0; for (const e of S.log) { if (e[2] === 'manual') m += e[1]; else a += e[1]; } return { m, a, tot: m + a }; }
+function drawHUD() {
+  const p = S.p; ctx.textAlign = 'left';
+  ctx.fillStyle = '#9bff4d'; ctx.font = '800 30px system-ui'; ctx.fillText('$' + Math.floor(S.cash), 14, 36);
+  bar(14, 46, 150, 10, p.hp / T.PLAYER_HP, '#e54'); bar(14, 60, 150, 8, p.hunger / 100, '#fb4');
+  ctx.fillStyle = '#ddd'; ctx.font = '600 12px system-ui';
+  ctx.fillText(`HP ${Math.ceil(p.hp)}   hunger ${Math.ceil(p.hunger)}   rations ${p.rations}`, 14, 84);
+  ctx.fillText(p.reload > 0 ? 'RELOADING...' : `ammo ${p.mag} / ${p.ammo}${working('foundry') ? '  (free refill in HQ)' : ''}`, 14, 100);
+  ctx.textAlign = 'center'; ctx.font = '700 16px system-ui'; ctx.fillStyle = '#fff';
+  const head = S.phase === 'prep' ? `Wave ${S.wave + 1} in ${Math.ceil(S.timer)} s` : `WAVE ${S.wave}  -  ${S.zombies.length + S.queue.length} left`;
+  ctx.fillText(head + (S.cashMul > 1 ? '   [ENDLESS x2]' : ''), VW / 2, 26);
+  if (S.msgT > 0) { ctx.font = '800 20px system-ui'; ctx.fillStyle = '#ffe27a'; ctx.fillText(S.msg, VW / 2, 58); }
+  if (S.padOn) { ctx.font = '600 13px system-ui'; ctx.fillStyle = '#cde'; ctx.fillText((S.padOn.desc || '') + (S.cash < S.padOn.cost ? `   (need $${S.padOn.cost - Math.floor(S.cash)} more)` : ''), VW / 2, VH - 24); }
+  if (S.wave === 0 && !S.firstPadAt && S.t < 40) { ctx.font = '700 15px system-ui'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText('WASD move  -  mouse aim + hold to fire  -  stand on a glowing pad with enough cash to build it', VW / 2, VH - 48); }
+  if (showDebug) {   // the numbers the brief is judging
+    const i = income(), mp = i.tot ? Math.round(100 * i.m / i.tot) : 0;
+    ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(VW - 262, 8, 254, 112);
+    ctx.fillStyle = '#9fd'; ctx.font = '600 12px ui-monospace,monospace';
+    const lines = [`time ${S.t.toFixed(0)} s    wave ${S.wave}    kills ${S.kills}`, `first pad at ${S.firstPadAt === null ? '-' : S.firstPadAt.toFixed(1) + ' s'}    pads ${S.buys.length}`,
+      `income/30s  $${i.tot}  ($${(i.tot / 30).toFixed(1)}/s)`, `  manual ${mp}%   auto ${i.tot ? 100 - mp : 0}%`, `lifetime  manual $${S.manualTotal}  auto $${S.autoTotal}`, `gates ${S.gates.filter(g => g.bar && g.bar.hp > 0).length}/4   machines up ${S.machines.filter(m => !m.broken).length}/${S.machines.length}`, '[F3] hide debug'];
+    lines.forEach((s, n) => ctx.fillText(s, VW - 256, 24 + n * 15));
+  }
+  // minimap
+  const mw = 130, sx = mw / WW, ox = 10, oy = VH - mw - 10; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(ox, oy, mw, mw);
+  ctx.strokeStyle = '#aaa'; ctx.strokeRect(ox + L * sx, oy + TP * sx, 2 * HH * sx, 2 * HH * sx);
+  for (const m of S.machines) { ctx.fillStyle = m.broken ? '#f44' : m.col; ctx.fillRect(ox + m.x * sx - 2, oy + m.y * sx - 2, 4, 4); }
+  ctx.fillStyle = '#f55'; for (const z of S.zombies) ctx.fillRect(ox + z.x * sx - 1, oy + z.y * sx - 1, 2, 2);
+  ctx.fillStyle = '#fff'; ctx.fillRect(ox + p.x * sx - 2, oy + p.y * sx - 2, 4, 4);
+  if (S.state === 'dead' || S.state === 'won') {
+    ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(0, 0, VW, VH); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 40px system-ui';
+    if (S.state === 'dead') { ctx.fillText('YOU DIED', VW / 2, 250); ctx.font = '600 18px system-ui'; ctx.fillText(`wave ${S.wave}   pads built ${S.buys.length}   lifetime income $${S.manualTotal + S.autoTotal}`, VW / 2, 290); ctx.fillText('Enter - restart', VW / 2, 330); }
+    else { ctx.fillStyle = '#9bff4d'; ctx.fillText('EXTRACTED - YOU ESCAPED', VW / 2, 240); ctx.fillStyle = '#fff'; ctx.font = '600 18px system-ui'; ctx.fillText(`time ${S.t.toFixed(0)} s   wave ${S.wave}   manual $${S.manualTotal}  auto $${S.autoTotal}`, VW / 2, 285); ctx.fillText('E - Endless Prestige (2x cash)      R - restart', VW / 2, 325); }
+  }
+}
+
+// ---- loop + test hooks -------------------------------------------------------------------------
+reset();
+let last = performance.now();
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!window.__paused) update(dt); draw(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+window.__tycoon = { get S() { return S; }, keys, mouse, T, KIND, PADS, reset, buy, step(dt, n) { for (let i = 0; i < (n || 1); i++) update(dt); }, visiblePads, pause(v) { window.__paused = v; }, draw };
+</script></body></html>

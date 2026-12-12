@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "character-designer": {
+      "commit": "0101241a67839a482b38435fa5eb420551de5859",
+      "computedHash": "1d49b152af419c3d406e4bbd5a3b0a94c70eceb2a1bac69e4fda35e27c70733d",
+      "skillPath": "skills/character-designer/SKILL.md",
+      "source": "aicodedecode/awesome-muse-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
