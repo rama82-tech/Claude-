@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coin Dash 3D</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #070b1a; color: #e8ecf8;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    user-select: none;
+  }
+  canvas { display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #score {
+    position: absolute; top: 14px; left: 20px;
+    font-size: 36px; font-weight: 800; text-shadow: 0 2px 8px #000a;
+  }
+  #sub {
+    position: absolute; top: 60px; left: 22px;
+    font-size: 14px; color: #9fb3ff; text-shadow: 0 2px 6px #000a;
+  }
+  #lives {
+    position: absolute; top: 14px; right: 20px;
+    font-size: 30px; color: #ff6b6b; text-shadow: 0 2px 8px #000a;
+  }
+  #flash {
+    position: fixed; inset: 0; background: #ff3c3c;
+    opacity: 0; pointer-events: none;
+  }
+  #toasts { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #toasts div {
+    position: absolute; font-weight: 800; font-size: 20px;
+    transform: translate(-50%, -50%); white-space: nowrap;
+    text-shadow: 0 2px 6px #000c;
+  }
+  .panel {
+    position: fixed; inset: 0; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(5, 8, 20, 0.55); text-align: center; padding: 20px;
+    box-sizing: border-box; pointer-events: none;
+  }
+  .panel.show { display: flex; }
+  .panel h1 {
+    font-size: clamp(36px, 7vw, 62px); margin: 0 0 14px;
+    text-shadow: 0 4px 18px #000b;
+  }
+  .panel p { margin: 6px 0; font-size: clamp(14px, 2.4vw, 18px); color: #cfd8ff; }
+  .panel .go {
+    margin-top: 28px; font-size: clamp(16px, 2.6vw, 20px);
+    font-weight: 700; color: #ffd34d; animation: blink 1.2s infinite;
+  }
+  @keyframes blink { 50% { opacity: 0.4; } }
+</style>
+</head>
+<body>
+<div id="flash"></div>
+<div id="hud">
+  <div id="score">0</div>
+  <div id="sub">LEVEL 1 · BEST 0</div>
+  <div id="lives">♥♥♥</div>
+</div>
+<div id="toasts"></div>
+
+<div class="panel show" id="menu">
+  <h1>COIN DASH 3D</h1>
+  <p>Catch coins. Dodge the rocks.</p>
+  <p>Gold coins are worth 50 points.</p>
+  <p>← → ↑ ↓ or WASD to move · mouse / drag to steer</p>
+  <p>P pauses · M mutes</p>
+  <p class="go">Press SPACE or tap to start</p>
+</div>
+<div class="panel" id="paused">
+  <h1>PAUSED</h1>
+  <p class="go">Press P or tap to resume</p>
+</div>
+<div class="panel" id="over">
+  <h1>GAME OVER</h1>
+  <p id="final"></p>
+  <p class="go">Press SPACE or tap to play again</p>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- constants & helpers ----------
+const BEST_KEY = 'coinDash3d.best';
+const BOUND = 7;            // basket can roam x,z in [-BOUND, BOUND]
+const SPEED = 9;            // basket units / second
+const GROUND_Y = -1.5;
+const BASKET_Y = GROUND_Y;  // basket sits on the floor
+const BASKET_TOP = BASKET_Y + 1.4;
+const BASKET_R = 1.8;
+const SPAWN_Y = 20;
+const CAM_BASE = new THREE.Vector3(0, 13, 15);
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+
+function loadBest() {
+  try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) { return 0; }
+}
+function saveBest(v) {
+  try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {}
+}
+
+// ---------- renderer / scene / camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1230);
+scene.fog = new THREE.Fog(0x0b1230, 28, 60);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 200);
+camera.position.copy(CAM_BASE);
+camera.lookAt(0, 0, -1);
+
+function onResize() {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.fov = camera.aspect < 0.8 ? 72 : 50;   // widen view on portrait phones
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+// ---------- lights ----------
+scene.add(new THREE.HemisphereLight(0x9fb3ff, 0x1a1040, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(6, 18, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 60 });
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+
+// ---------- floor, grid, stars ----------
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 60),
+  new THREE.MeshStandardMaterial({ color: 0x141a3a, roughness: 0.9 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = GROUND_Y;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const grid = new THREE.GridHelper(2 * BOUND + 6, 2 * BOUND + 6, 0x3a4aa0, 0x222c66);
+grid.position.y = GROUND_Y + 0.01;
+scene.add(grid);
+
+const starGeo = new THREE.BufferGeometry();
+const starPos = new Float32Array(400 * 3);
+for (let i = 0; i < 400; i++) {
+  starPos[i * 3] = rand(-80, 80);
+  starPos[i * 3 + 1] = rand(5, 60);
+  starPos[i * 3 + 2] = rand(-80, -10);
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+  color: 0xffffff, size: 0.35, transparent: true, opacity: 0.7
+}));
+scene.add(stars);
+
+// ---------- basket (player) ----------
+const basket = new THREE.Group();
+scene.add(basket);
+const basketMat = new THREE.MeshStandardMaterial({
+  color: 0x4cc9f0, roughness: 0.4, metalness: 0.1, side: THREE.DoubleSide
+});
+const basketBody = new THREE.Mesh(
+  new THREE.CylinderGeometry(2.0, 1.4, 1.4, 32, 1, true), basketMat
+);
+basketBody.position.y = 0.7;
+basketBody.castShadow = true;
+basket.add(basketBody);
+const basketBase = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32), basketMat);
+basketBase.rotation.x = -Math.PI / 2;
+basketBase.position.y = 0.02;
+basket.add(basketBase);
+const basketRim = new THREE.Mesh(
+  new THREE.TorusGeometry(2.0, 0.12, 12, 48),
+  new THREE.MeshStandardMaterial({ color: 0xe0fbff, emissive: 0x2a6a80 })
+);
+basketRim.rotation.x = Math.PI / 2;
+basketRim.position.y = 1.4;
+basket.add(basketRim);
+basket.position.y = BASKET_Y;
+
+// ---------- item factories ----------
+const coinGeo = new THREE.CylinderGeometry(0.7, 0.7, 0.16, 28);
+coinGeo.rotateX(Math.PI / 2);            // coin faces the camera; spins like a flip
+// Low metalness + warm emissive so the gold reads well without an environment map
+const coinMat = new THREE.MeshStandardMaterial({
+  color: 0xffd34d, metalness: 0.3, roughness: 0.3, emissive: 0x7a5200, emissiveIntensity: 0.7
+});
+const goldGeo = new THREE.CylinderGeometry(1.0, 1.0, 0.22, 36);
+goldGeo.rotateX(Math.PI / 2);
+const goldMat = new THREE.MeshStandardMaterial({
+  color: 0xff9f1c, metalness: 0.3, roughness: 0.25, emissive: 0xff7a00, emissiveIntensity: 0.9
+});
+
+// Rocks: a few lumpy dodecahedron variants, built once and reused
+const rockMat = new THREE.MeshStandardMaterial({
+  color: 0x9aa6bd, roughness: 0.9, flatShading: true, emissive: 0x262e42
+});
+const rockGeos = Array.from({ length: 5 }, () => {
+  const g = new THREE.DodecahedronGeometry(1, 0);
+  const pos = g.attributes.position;
+  const jitter = new Map();              // same corner -> same jitter (no cracks)
+  for (let i = 0; i < pos.count; i++) {
+    const key = [pos.getX(i), pos.getY(i), pos.getZ(i)].map((v) => v.toFixed(3)).join(',');
+    if (!jitter.has(key)) jitter.set(key, rand(0.8, 1.12));
+    const s = jitter.get(key);
+    pos.setXYZ(i, pos.getX(i) * s, pos.getY(i) * s, pos.getZ(i) * s);
+  }
+  g.computeVertexNormals();
+  return g;
+});
+
+let items = [];
+function spawnItem() {
+  const x = rand(-BOUND + 1, BOUND - 1);
+  const z = rand(-BOUND + 1, BOUND - 1);
+  const fall = -(5 + level * 0.9 + rand(0, 2));
+  const r = Math.random();
+  let it;
+  if (r < 0.12) {
+    it = { type: 'gold', mesh: new THREE.Mesh(goldGeo, goldMat), r: 1.0 };
+  } else if (r < 0.62) {
+    it = { type: 'coin', mesh: new THREE.Mesh(coinGeo, coinMat), r: 0.7 };
+  } else {
+    const size = rand(1.0, 1.5);
+    it = {
+      type: 'rock',
+      mesh: new THREE.Mesh(rockGeos[Math.floor(Math.random() * rockGeos.length)], rockMat),
+      r: size * 0.95, size, spin: rand(-3, 3)
+    };
+    it.mesh.scale.setScalar(size);
+  }
+  it.x = x; it.y = SPAWN_Y; it.z = z; it.vy = fall;
+  it.mesh.castShadow = true;
+  it.mesh.position.set(x, SPAWN_Y, z);
+  scene.add(it.mesh);
+  items.push(it);
+}
+
+// ---------- particles (one Points object, pooled) ----------
+const MAX_PARTS = 300;
+const partGeo = new THREE.BufferGeometry();
+const partPos = new Float32Array(MAX_PARTS * 3);
+const partCol = new Float32Array(MAX_PARTS * 3);
+partGeo.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
+partGeo.setAttribute('color', new THREE.BufferAttribute(partCol, 3));
+const partPoints = new THREE.Points(partGeo, new THREE.PointsMaterial({
+  size: 0.32, vertexColors: true, transparent: true, depthWrite: false
+}));
+scene.add(partPoints);
+let parts = [];
+
+function burst(x, y, z, hex, n) {
+  const c = new THREE.Color(hex);
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), s = rand(2, 6), up = rand(3, 7);
+    parts.push({ x, y, z, vx: Math.cos(a) * s, vy: up, vz: Math.sin(a) * s,
+                 life: rand(0.4, 0.8), max: 0.8, c });
+  }
+  if (parts.length > MAX_PARTS) parts = parts.slice(parts.length - MAX_PARTS);
+}
+
+// ---------- floating text (DOM, projected from 3D) ----------
+const toastBox = document.getElementById('toasts');
+let toasts = [];
+const tmpV = new THREE.Vector3();
+function addText(x, y, z, s, color, life = 0.9, big = false) {
+  const el = document.createElement('div');
+  el.textContent = s;
+  el.style.color = color;
+  if (big) el.style.fontSize = '44px';
+  toastBox.appendChild(el);
+  toasts.push({ el, x, y, z, life, max: life });
+}
+
+// ---------- game state ----------
+let state = 'menu';                 // menu | playing | paused | over
+let player = { x: 0, z: 0 };
+let target = null;                  // pointer target on the floor plane
+let score = 0, lives = 3, level = 1, spawnT = 0;
+let best = loadBest();
+let shake = 0, flash = 0, pulse = 0;
+let muted = false;
+const keys = {};
+
+const flashEl = document.getElementById('flash');
+const scoreEl = document.getElementById('score');
+const subEl = document.getElementById('sub');
+const livesEl = document.getElementById('lives');
+const panels = { menu: document.getElementById('menu'),
+                 paused: document.getElementById('paused'),
+                 over: document.getElementById('over') };
+const finalEl = document.getElementById('final');
+
+function showPanel(name) {
+  for (const k in panels) panels[k].classList.toggle('show', k === name);
+}
+function updateHUD() {
+  scoreEl.textContent = String(score);
+  subEl.textContent = `LEVEL ${level} · BEST ${Math.max(best, score)}`;
+  livesEl.textContent = '♥'.repeat(lives);
+}
+
+function clearWorld() {
+  for (const it of items) scene.remove(it.mesh);
+  items = [];
+  parts = [];
+  for (const t of toasts) t.el.remove();
+  toasts = [];
+  spawnT = 0;
+}
+
+function reset() {
+  clearWorld();
+  player = { x: 0, z: 0 };
+  target = null;
+  score = 0; lives = 3; level = 1;
+  shake = 0; flash = 0; pulse = 0;
+  updateHUD();
+}
+
+// ---------- audio (tiny synth) ----------
+let actx = null;
+function beep(freq, dur = 0.08, type = 'square', vol = 0.05) {
+  if (muted) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.connect(g).connect(actx.destination);
+    o.start();
+    o.stop(actx.currentTime + dur);
+  } catch (e) {}
+}
+
+// ---------- flow control ----------
+function start() {
+  reset();
+  state = 'playing';
+  showPanel(null);
+  beep(660, 0.1, 'triangle');
+}
+function togglePause() {
+  if (state === 'playing') { state = 'paused'; showPanel('paused'); }
+  else if (state === 'paused') { state = 'playing'; showPanel(null); }
+}
+function gameOver() {
+  state = 'over';
+  if (score > best) { best = score; saveBest(best); }
+  finalEl.textContent = `Score: ${score} · Best: ${best}`;
+  showPanel('over');
+  updateHUD();
+  beep(140, 0.45, 'sawtooth', 0.07);
+}
+function confirm() {
+  if (state === 'menu' || state === 'over') start();
+  else if (state === 'paused') togglePause();
+}
+
+// ---------- input ----------
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
+  if (e.repeat) return;
+  keys[k] = true;
+  if (k === ' ' || k === 'enter') confirm();
+  if (k === 'p' || k === 'escape') togglePause();
+  if (k === 'm') muted = !muted;
+});
+window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -BASKET_Y);
+const hitPt = new THREE.Vector3();
+function pointerToTarget(e) {
+  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  if (ray.ray.intersectPlane(floorPlane, hitPt)) {
+    target = { x: clamp(hitPt.x, -BOUND, BOUND), z: clamp(hitPt.z, -BOUND, BOUND) };
+  }
+}
+window.addEventListener('pointermove', (e) => { if (state === 'playing') pointerToTarget(e); });
+window.addEventListener('pointerdown', (e) => {
+  if (state === 'playing') pointerToTarget(e);
+  else confirm();
+});
+
+// ---------- simulation ----------
+function updatePlayer(dt) {
+  let dx = 0, dz = 0;
+  if (keys.arrowleft || keys.a) dx -= 1;
+  if (keys.arrowright || keys.d) dx += 1;
+  if (keys.arrowup || keys.w) dz -= 1;
+  if (keys.arrowdown || keys.s) dz += 1;
+  if (dx || dz) {
+    const len = Math.hypot(dx, dz);
+    player.x += (dx / len) * SPEED * dt;
+    player.z += (dz / len) * SPEED * dt;
+    target = null;                     // keyboard takes over from pointer
+  } else if (target) {
+    const k = Math.min(1, dt * 8);
+    player.x += (target.x - player.x) * k;
+    player.z += (target.z - player.z) * k;
+  }
+  player.x = clamp(player.x, -BOUND, BOUND);
+  player.z = clamp(player.z, -BOUND, BOUND);
+}
+
+function caught(it) {
+  if (it.y > BASKET_TOP + it.r * 0.5 || it.y < BASKET_Y - 0.5) return false;
+  const dx = it.x - player.x, dz = it.z - player.z;
+  return Math.hypot(dx, dz) < BASKET_R + it.r * 0.5;
+}
+
+function collect(it) {
+  const p = it.mesh.position;
+  if (it.type === 'rock') {
+    lives = Math.max(0, lives - 1);
+    shake = 0.45; flash = 0.3;
+    beep(110, 0.25, 'sawtooth', 0.08);
+    burst(p.x, p.y, p.z, 0xff6b6b, 26);
+    addText(p.x, p.y + 1, p.z, 'OUCH', '#ff6b6b');
+    if (lives <= 0) gameOver();
+  } else {
+    const gold = it.type === 'gold';
+    const pts = gold ? 50 : 10;
+    const col = gold ? '#ffd34d' : '#7ef0c2';
+    score += pts;
+    pulse = 1;
+    beep(gold ? 1320 : 880, 0.08);
+    burst(p.x, p.y, p.z, gold ? 0xffd34d : 0x7ef0c2, gold ? 30 : 12);
+    addText(p.x, p.y + 1, p.z, '+' + pts, col);
+    const lv = 1 + Math.floor(score / 100);
+    if (lv > level) {
+      level = lv;
+      addText(0, 4, 0, 'LEVEL ' + level, '#ffffff', 1.4, true);
+      beep(990, 0.15, 'triangle', 0.06);
+    }
+  }
+  updateHUD();
+}
+
+function updateItems(dt) {
+  for (const it of items) {
+    it.y += it.vy * dt;
+    it.mesh.position.set(it.x, it.y, it.z);
+    if (it.type === 'rock') {
+      it.mesh.rotation.x += dt * it.spin;
+      it.mesh.rotation.z += dt * it.spin * 0.7;
+    } else {
+      it.mesh.rotation.y += dt * 5;    // coin flip
+    }
+    if (caught(it)) {
+      it.done = true;
+      collect(it);
+    } else if (it.y < GROUND_Y - 2) {
+      it.done = true;                  // missed, fell off the floor
+    }
+  }
+  for (const it of items) if (it.done) scene.remove(it.mesh);
+  items = items.filter((it) => !it.done);
+}
+
+function update(dt) {
+  updatePlayer(dt);
+  spawnT -= dt;
+  if (spawnT <= 0) {
+    spawnItem();
+    spawnT = Math.max(0.35, 1.0 - level * 0.08) * rand(0.8, 1.2);
+  }
+  updateItems(dt);
+}
+
+// ---------- effects, camera, HUD positions ----------
+function updateFx(dt) {
+  // particles
+  for (const p of parts) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    p.vy -= 12 * dt;
+    p.life -= dt;
+  }
+  parts = parts.filter((p) => p.life > 0);
+  for (let i = 0; i < MAX_PARTS; i++) {
+    if (i < parts.length) {
+      const p = parts[i];
+      const k = Math.max(0, p.life / p.max);
+      partPos[i * 3] = p.x; partPos[i * 3 + 1] = p.y; partPos[i * 3 + 2] = p.z;
+      partCol[i * 3] = p.c.r * k; partCol[i * 3 + 1] = p.c.g * k; partCol[i * 3 + 2] = p.c.b * k;
+    } else {
+      partPos[i * 3 + 1] = -999;
+      partCol[i * 3] = partCol[i * 3 + 1] = partCol[i * 3 + 2] = 0;
+    }
+  }
+  partGeo.attributes.position.needsUpdate = true;
+  partGeo.attributes.color.needsUpdate = true;
+
+  // floating text
+  for (const t of toasts) {
+    t.life -= dt;
+    t.y += dt * 1.2;
+    tmpV.set(t.x, t.y, t.z).project(camera);
+    t.el.style.left = ((tmpV.x + 1) / 2 * window.innerWidth) + 'px';
+    t.el.style.top = ((1 - tmpV.y) / 2 * window.innerHeight) + 'px';
+    t.el.style.opacity = String(Math.max(0, Math.min(1, t.life / t.max * 2)));
+  }
+  for (const t of toasts) if (t.life <= 0) t.el.remove();
+  toasts = toasts.filter((t) => t.life > 0);
+
+  // camera: gentle follow + shake
+  const sx = shake > 0 ? rand(-shake, shake) : 0;
+  const sy = shake > 0 ? rand(-shake, shake) : 0;
+  camera.position.set(CAM_BASE.x + player.x * 0.25 + sx, CAM_BASE.y + sy, CAM_BASE.z);
+  camera.lookAt(player.x * 0.4, 0, -1 + player.z * 0.3);
+  shake = Math.max(0, shake - dt);
+
+  // basket bob + catch pulse
+  pulse = Math.max(0, pulse - dt * 4);
+  basket.position.set(player.x, BASKET_Y + Math.sin(performance.now() / 300) * 0.05, player.z);
+  basket.scale.setScalar(1 + pulse * 0.12);
+
+  // red hit flash
+  flash = Math.max(0, flash - dt);
+  flashEl.style.opacity = String(Math.min(0.4, flash * 1.3));
+
+  stars.rotation.y += dt * 0.01;
+}
+
+// ---------- main loop ----------
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (state === 'playing') update(dt);
+  if (state !== 'paused') updateFx(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+updateHUD();
+showPanel('menu');
+frame();
+</script>
+</body>
+</html>
