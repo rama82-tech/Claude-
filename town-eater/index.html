@@ -228,8 +228,8 @@ const TEMPLATES = {
 const DECO = {
   plaza: [['tree', 0.25], ['bench', 0.4], ['litter', 0.5]],
   park: [['tree', 0.6], ['bench', 0.75], ['litter', 0.8]],
-  farm: [['tree', 0.12], ['tractor', 0.17], ['fence', 0.3]],
-  orchard: [['tree', 0.75], ['bench', 0.8]]
+  farm: [['litter', 0.15], ['bicycle', 0.25], ['tree', 0.37], ['bench', 0.45], ['tractor', 0.5], ['fence', 0.62]],
+  orchard: [['tree', 0.55], ['litter', 0.7], ['bench', 0.8], ['bicycle', 0.9]]
 };
 
 // ============================================================
@@ -586,7 +586,8 @@ function buildTown() {
 
   const URBAN_STREET = ['bollard', 'bollard', 'litter', 'litter', 'sign', 'sign', 'bicycle',
                         'bicycle', 'bench', 'bench', 'recycling', 'lamp', 'tree'];
-  const RURAL_STREET = ['fence', 'fence', 'fence', 'tree', 'tree', 'sign', 'litter', 'bicycle'];
+  const RURAL_STREET = ['fence', 'fence', 'tree', 'bollard', 'bollard', 'sign', 'sign', 'litter',
+                        'litter', 'bicycle', 'bench', 'recycling'];
 
   for (let bz = 0; bz < NZ; bz++) for (let bx = 0; bx < NX; bx++) {
     const cx = bx * PITCH + PITCH / 2, cz = bz * PITCH + PITCH / 2;
