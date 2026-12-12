@@ -69,6 +69,7 @@
   <p>Gold coins are worth 50 points.</p>
   <p>← → ↑ ↓ or WASD to move · mouse / drag to steer</p>
   <p>P pauses · M mutes</p>
+  <p id="cityStatus" style="color:#9fb3ff">Loading city map…</p>
   <p class="go">Press SPACE or tap to start</p>
 </div>
 <div class="panel" id="paused">
@@ -86,17 +87,22 @@
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 
 // ---------- constants & helpers ----------
 const BEST_KEY = 'coinDash3d.best';
-const BOUND = 7;            // basket can roam x,z in [-BOUND, BOUND]
+// The city map (Starter Kit City Builder) uses 1-unit grid cells, and each
+// tile model is centred on its cell. Cells span x -7..9 and z -5..7.
+const BOUNDS = { minX: -7.5, maxX: 9.5, minZ: -5.5, maxZ: 7.5 };
+const CITY_CENTER = new THREE.Vector3(1, 0, 1);
 const SPEED = 9;            // basket units / second
-const GROUND_Y = -1.5;
-const BASKET_Y = GROUND_Y;  // basket sits on the floor
-const BASKET_TOP = BASKET_Y + 1.4;
-const BASKET_R = 1.8;
-const SPAWN_Y = 20;
-const CAM_BASE = new THREE.Vector3(0, 13, 15);
+const GROUND_Y = 0;
+const BASKET_Y = 2.0;       // hovers just above the tallest roof (1.75)
+const BASKET_TOP = BASKET_Y + 0.7;
+const BASKET_R = 1.0;
+const SPAWN_Y = 9;          // below the camera so items never clip the lens
+const CAM_BASE = new THREE.Vector3(1, 12, 13.5);
+const CAM_LOOK = new THREE.Vector3(1, 0, 1);
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -120,11 +126,11 @@ document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1230);
-scene.fog = new THREE.Fog(0x0b1230, 28, 60);
+scene.fog = new THREE.Fog(0x0b1230, 40, 90);
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 300);
 camera.position.copy(CAM_BASE);
-camera.lookAt(0, 0, -1);
+camera.lookAt(CAM_LOOK);
 
 function onResize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -136,30 +142,29 @@ window.addEventListener('resize', onResize);
 onResize();
 
 // ---------- lights ----------
-scene.add(new THREE.HemisphereLight(0x9fb3ff, 0x1a1040, 0.9));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-sun.position.set(6, 18, 8);
+scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x2a2450, 1.7));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
+sun.position.set(CITY_CENTER.x + 8, 22, CITY_CENTER.z + 10);
+sun.target.position.copy(CITY_CENTER);
+scene.add(sun.target);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 60 });
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 });
 sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.bias = -0.0008;
 scene.add(sun);
 
-// ---------- floor, grid, stars ----------
+// ---------- dark base floor under the city ----------
 const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(60, 60),
-  new THREE.MeshStandardMaterial({ color: 0x141a3a, roughness: 0.9 })
+  new THREE.PlaneGeometry(90, 90),
+  new THREE.MeshStandardMaterial({ color: 0x1a2350, roughness: 0.95 })
 );
 floor.rotation.x = -Math.PI / 2;
-floor.position.y = GROUND_Y;
+floor.position.y = GROUND_Y - 0.05;
 floor.receiveShadow = true;
 scene.add(floor);
 
-const grid = new THREE.GridHelper(2 * BOUND + 6, 2 * BOUND + 6, 0x3a4aa0, 0x222c66);
-grid.position.y = GROUND_Y + 0.01;
-scene.add(grid);
-
+// ---------- stars ----------
 const starGeo = new THREE.BufferGeometry();
 const starPos = new Float32Array(400 * 3);
 for (let i = 0; i < 400; i++) {
@@ -197,8 +202,19 @@ basketRim.rotation.x = Math.PI / 2;
 basketRim.position.y = 1.4;
 basket.add(basketRim);
 basket.position.y = BASKET_Y;
+basket.scale.setScalar(0.5);        // sized to fit the 1-unit city grid
+
+// Aim ring on the street below the hovering basket
+const aimRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.85, 1.0, 40),
+  new THREE.MeshBasicMaterial({ color: 0x4cc9f0, transparent: true, opacity: 0.55, depthWrite: false })
+);
+aimRing.rotation.x = -Math.PI / 2;
+aimRing.position.y = GROUND_Y + 0.08;
+scene.add(aimRing);
 
 // ---------- item factories ----------
+const ITEM_SCALE = 0.55;
 const coinGeo = new THREE.CylinderGeometry(0.7, 0.7, 0.16, 28);
 coinGeo.rotateX(Math.PI / 2);            // coin faces the camera; spins like a flip
 // Low metalness + warm emissive so the gold reads well without an environment map
@@ -229,19 +245,29 @@ const rockGeos = Array.from({ length: 5 }, () => {
   return g;
 });
 
+// Cells where items may fall: open tiles, roads, pavement and grass (not buildings or trees)
+let freeCells = [];
+
 let items = [];
 function spawnItem() {
-  const x = rand(-BOUND + 1, BOUND - 1);
-  const z = rand(-BOUND + 1, BOUND - 1);
-  const fall = -(5 + level * 0.9 + rand(0, 2));
+  let x, z;
+  if (freeCells.length) {
+    const c = freeCells[Math.floor(Math.random() * freeCells.length)];
+    x = c.x + rand(-0.3, 0.3);         // tiles are centred on their cell
+    z = c.z + rand(-0.3, 0.3);
+  } else {
+    x = rand(BOUNDS.minX + 1, BOUNDS.maxX - 1);
+    z = rand(BOUNDS.minZ + 1, BOUNDS.maxZ - 1);
+  }
+  const fall = -(3.5 + level * 0.6 + rand(0, 1.5));
   const r = Math.random();
   let it;
   if (r < 0.12) {
-    it = { type: 'gold', mesh: new THREE.Mesh(goldGeo, goldMat), r: 1.0 };
+    it = { type: 'gold', mesh: new THREE.Mesh(goldGeo, goldMat), r: 0.55 };
   } else if (r < 0.62) {
-    it = { type: 'coin', mesh: new THREE.Mesh(coinGeo, coinMat), r: 0.7 };
+    it = { type: 'coin', mesh: new THREE.Mesh(coinGeo, coinMat), r: 0.4 };
   } else {
-    const size = rand(1.0, 1.5);
+    const size = rand(0.35, 0.55);
     it = {
       type: 'rock',
       mesh: new THREE.Mesh(rockGeos[Math.floor(Math.random() * rockGeos.length)], rockMat),
@@ -251,6 +277,7 @@ function spawnItem() {
   }
   it.x = x; it.y = SPAWN_Y; it.z = z; it.vy = fall;
   it.mesh.castShadow = true;
+  if (it.type !== 'rock') it.mesh.scale.setScalar(ITEM_SCALE);
   it.mesh.position.set(x, SPAWN_Y, z);
   scene.add(it.mesh);
   items.push(it);
@@ -264,7 +291,7 @@ const partCol = new Float32Array(MAX_PARTS * 3);
 partGeo.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
 partGeo.setAttribute('color', new THREE.BufferAttribute(partCol, 3));
 const partPoints = new THREE.Points(partGeo, new THREE.PointsMaterial({
-  size: 0.32, vertexColors: true, transparent: true, depthWrite: false
+  size: 0.22, vertexColors: true, transparent: true, depthWrite: false
 }));
 scene.add(partPoints);
 let parts = [];
@@ -272,7 +299,7 @@ let parts = [];
 function burst(x, y, z, hex, n) {
   const c = new THREE.Color(hex);
   for (let i = 0; i < n; i++) {
-    const a = rand(0, Math.PI * 2), s = rand(2, 6), up = rand(3, 7);
+    const a = rand(0, Math.PI * 2), s = rand(1.5, 4), up = rand(2.5, 5);
     parts.push({ x, y, z, vx: Math.cos(a) * s, vy: up, vz: Math.sin(a) * s,
                  life: rand(0.4, 0.8), max: 0.8, c });
   }
@@ -294,7 +321,7 @@ function addText(x, y, z, s, color, life = 0.9, big = false) {
 
 // ---------- game state ----------
 let state = 'menu';                 // menu | playing | paused | over
-let player = { x: 0, z: 0 };
+let player = { x: CITY_CENTER.x, z: CITY_CENTER.z };
 let target = null;                  // pointer target on the floor plane
 let score = 0, lives = 3, level = 1, spawnT = 0;
 let best = loadBest();
@@ -331,7 +358,7 @@ function clearWorld() {
 
 function reset() {
   clearWorld();
-  player = { x: 0, z: 0 };
+  player = { x: CITY_CENTER.x, z: CITY_CENTER.z };
   target = null;
   score = 0; lives = 3; level = 1;
   shake = 0; flash = 0; pulse = 0;
@@ -400,7 +427,10 @@ function pointerToTarget(e) {
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   if (ray.ray.intersectPlane(floorPlane, hitPt)) {
-    target = { x: clamp(hitPt.x, -BOUND, BOUND), z: clamp(hitPt.z, -BOUND, BOUND) };
+    target = {
+      x: clamp(hitPt.x, BOUNDS.minX, BOUNDS.maxX),
+      z: clamp(hitPt.z, BOUNDS.minZ, BOUNDS.maxZ)
+    };
   }
 }
 window.addEventListener('pointermove', (e) => { if (state === 'playing') pointerToTarget(e); });
@@ -426,8 +456,8 @@ function updatePlayer(dt) {
     player.x += (target.x - player.x) * k;
     player.z += (target.z - player.z) * k;
   }
-  player.x = clamp(player.x, -BOUND, BOUND);
-  player.z = clamp(player.z, -BOUND, BOUND);
+  player.x = clamp(player.x, BOUNDS.minX, BOUNDS.maxX);
+  player.z = clamp(player.z, BOUNDS.minZ, BOUNDS.maxZ);
 }
 
 function caught(it) {
@@ -457,7 +487,7 @@ function collect(it) {
     const lv = 1 + Math.floor(score / 100);
     if (lv > level) {
       level = lv;
-      addText(0, 4, 0, 'LEVEL ' + level, '#ffffff', 1.4, true);
+      addText(CITY_CENTER.x, 4, CITY_CENTER.z, 'LEVEL ' + level, '#ffffff', 1.4, true);
       beep(990, 0.15, 'triangle', 0.06);
     }
   }
@@ -477,8 +507,9 @@ function updateItems(dt) {
     if (caught(it)) {
       it.done = true;
       collect(it);
-    } else if (it.y < GROUND_Y - 2) {
-      it.done = true;                  // missed, fell off the floor
+    } else if (it.y < GROUND_Y + it.r * 0.5) {
+      it.done = true;                  // missed: lands on the street with a puff
+      burst(it.x, GROUND_Y + 0.1, it.z, it.type === 'rock' ? 0x9aa6bd : 0xffd34d, 8);
     }
   }
   for (const it of items) if (it.done) scene.remove(it.mesh);
@@ -533,20 +564,65 @@ function updateFx(dt) {
   // camera: gentle follow + shake
   const sx = shake > 0 ? rand(-shake, shake) : 0;
   const sy = shake > 0 ? rand(-shake, shake) : 0;
-  camera.position.set(CAM_BASE.x + player.x * 0.25 + sx, CAM_BASE.y + sy, CAM_BASE.z);
-  camera.lookAt(player.x * 0.4, 0, -1 + player.z * 0.3);
+  const fx = (player.x - CITY_CENTER.x) * 0.2;
+  const fz = (player.z - CITY_CENTER.z) * 0.2;
+  camera.position.set(CAM_BASE.x + fx + sx, CAM_BASE.y + sy, CAM_BASE.z + fz);
+  camera.lookAt(CAM_LOOK.x + fx * 1.5, 0, CAM_LOOK.z + fz * 1.5);
   shake = Math.max(0, shake - dt);
 
   // basket bob + catch pulse
   pulse = Math.max(0, pulse - dt * 4);
-  basket.position.set(player.x, BASKET_Y + Math.sin(performance.now() / 300) * 0.05, player.z);
-  basket.scale.setScalar(1 + pulse * 0.12);
+  basket.position.set(player.x, BASKET_Y + Math.sin(performance.now() / 300) * 0.03, player.z);
+  basket.scale.setScalar(0.5 * (1 + pulse * 0.12));
+  aimRing.position.x = player.x;
+  aimRing.position.z = player.z;
 
   // red hit flash
   flash = Math.max(0, flash - dt);
   flashEl.style.opacity = String(Math.min(0.4, flash * 1.3));
 
   stars.rotation.y += dt * 0.01;
+}
+
+// ---------- city map (Starter Kit City Builder by Kenney, MIT / CC0) ----------
+const BLOCKED = new Set([
+  'building-small-a', 'building-small-b', 'building-small-c', 'building-small-d',
+  'building-garage', 'grass-trees', 'grass-trees-tall', 'pavement-fountain'
+]);
+const cityGroup = new THREE.Group();
+scene.add(cityGroup);
+
+async function loadCity() {
+  const statusEl = document.getElementById('cityStatus');
+  try {
+    const data = await (await fetch('assets/city/map.json')).json();
+    const loader = new GLTFLoader();
+    const names = [...new Set(data.cells.map((c) => c.type))];
+    const models = {};
+    await Promise.all(names.map(async (name) => {
+      const gltf = await loader.loadAsync(`assets/city/models/${name}.glb`);
+      models[name] = gltf.scene;
+    }));
+
+    const blocked = new Set();
+    for (const c of data.cells) {
+      const obj = models[c.type].clone(true);
+      obj.position.set(c.x, 0, c.z);
+      obj.rotation.y = c.rot * Math.PI / 2;    // Godot orientation -> Y rotation
+      obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      cityGroup.add(obj);
+      if (BLOCKED.has(c.type)) blocked.add(c.x + ',' + c.z);
+    }
+
+    // Items only fall onto real street / pavement / grass tiles of the map
+    freeCells = data.cells
+      .filter((c) => !blocked.has(c.x + ',' + c.z))
+      .map((c) => ({ x: c.x, z: c.z }));
+    statusEl.textContent = `City map loaded · ${data.cells.length} tiles`;
+  } catch (err) {
+    console.error('City map failed to load', err);
+    statusEl.textContent = 'City map failed to load · playing on plain floor';
+  }
 }
 
 // ---------- main loop ----------
@@ -561,6 +637,7 @@ function frame() {
 
 updateHUD();
 showPanel('menu');
+loadCity();
 frame();
 </script>
 </body>

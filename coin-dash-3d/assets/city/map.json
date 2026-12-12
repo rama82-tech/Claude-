@@ -1,0 +1,738 @@
+{
+ "source": "Starter Kit City Builder (Kenney, MIT / CC0) - sample map converted from map.res",
+ "cash": 5860,
+ "cells": [
+  {
+   "x": -2,
+   "z": 5,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": -2,
+   "z": 4,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": -2,
+   "z": 3,
+   "rot": 3,
+   "type": "road-split"
+  },
+  {
+   "x": -2,
+   "z": 2,
+   "rot": 1,
+   "type": "road-straight-lightposts"
+  },
+  {
+   "x": -2,
+   "z": 1,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": -1,
+   "z": 0,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": -2,
+   "z": 0,
+   "rot": 2,
+   "type": "road-split"
+  },
+  {
+   "x": 0,
+   "z": 0,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": 1,
+   "z": 0,
+   "rot": 0,
+   "type": "road-split"
+  },
+  {
+   "x": 2,
+   "z": 0,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": 3,
+   "z": 0,
+   "rot": 1,
+   "type": "road-split"
+  },
+  {
+   "x": 4,
+   "z": 0,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": 5,
+   "z": 0,
+   "rot": 2,
+   "type": "road-straight-lightposts"
+  },
+  {
+   "x": -3,
+   "z": 3,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": -4,
+   "z": 3,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": -5,
+   "z": 3,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": -6,
+   "z": 3,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": -7,
+   "z": 3,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": -2,
+   "z": -1,
+   "rot": 1,
+   "type": "road-straight"
+  },
+  {
+   "x": -2,
+   "z": -2,
+   "rot": 1,
+   "type": "road-straight"
+  },
+  {
+   "x": -2,
+   "z": -3,
+   "rot": 1,
+   "type": "road-straight"
+  },
+  {
+   "x": -2,
+   "z": -4,
+   "rot": 1,
+   "type": "road-straight"
+  },
+  {
+   "x": -2,
+   "z": -5,
+   "rot": 1,
+   "type": "road-straight"
+  },
+  {
+   "x": -1,
+   "z": -3,
+   "rot": 3,
+   "type": "road-straight"
+  },
+  {
+   "x": 0,
+   "z": -3,
+   "rot": 3,
+   "type": "road-straight"
+  },
+  {
+   "x": 1,
+   "z": -3,
+   "rot": 3,
+   "type": "road-straight"
+  },
+  {
+   "x": 2,
+   "z": -3,
+   "rot": 3,
+   "type": "road-straight"
+  },
+  {
+   "x": 3,
+   "z": -3,
+   "rot": 0,
+   "type": "road-corner"
+  },
+  {
+   "x": 3,
+   "z": -2,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 3,
+   "z": -1,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 1,
+   "z": 2,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 1,
+   "z": 1,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 1,
+   "z": 3,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 1,
+   "z": 5,
+   "rot": 2,
+   "type": "road-split"
+  },
+  {
+   "x": 1,
+   "z": 6,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 1,
+   "z": 7,
+   "rot": 3,
+   "type": "road-corner"
+  },
+  {
+   "x": 1,
+   "z": 4,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 0,
+   "z": 7,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": -1,
+   "z": 7,
+   "rot": 2,
+   "type": "road-straight"
+  },
+  {
+   "x": -2,
+   "z": 7,
+   "rot": 1,
+   "type": "road-corner"
+  },
+  {
+   "x": -2,
+   "z": 6,
+   "rot": 1,
+   "type": "road-straight"
+  },
+  {
+   "x": 2,
+   "z": 5,
+   "rot": 3,
+   "type": "road-straight"
+  },
+  {
+   "x": 3,
+   "z": 5,
+   "rot": 3,
+   "type": "road-straight"
+  },
+  {
+   "x": 4,
+   "z": 5,
+   "rot": 1,
+   "type": "road-split"
+  },
+  {
+   "x": 5,
+   "z": 5,
+   "rot": 3,
+   "type": "road-straight"
+  },
+  {
+   "x": 6,
+   "z": 4,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 6,
+   "z": 3,
+   "rot": 2,
+   "type": "road-intersection"
+  },
+  {
+   "x": 6,
+   "z": 2,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 6,
+   "z": 1,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 6,
+   "z": 0,
+   "rot": 0,
+   "type": "road-corner"
+  },
+  {
+   "x": 6,
+   "z": 5,
+   "rot": 3,
+   "type": "road-corner"
+  },
+  {
+   "x": 4,
+   "z": 3,
+   "rot": 2,
+   "type": "road-corner"
+  },
+  {
+   "x": 4,
+   "z": 4,
+   "rot": 1,
+   "type": "road-straight-lightposts"
+  },
+  {
+   "x": 5,
+   "z": 3,
+   "rot": 3,
+   "type": "road-straight"
+  },
+  {
+   "x": 7,
+   "z": 3,
+   "rot": 3,
+   "type": "road-straight"
+  },
+  {
+   "x": 8,
+   "z": 3,
+   "rot": 0,
+   "type": "road-split"
+  },
+  {
+   "x": 9,
+   "z": 3,
+   "rot": 3,
+   "type": "road-straight"
+  },
+  {
+   "x": 0,
+   "z": 6,
+   "rot": 2,
+   "type": "building-small-b"
+  },
+  {
+   "x": -1,
+   "z": 6,
+   "rot": 1,
+   "type": "pavement"
+  },
+  {
+   "x": -1,
+   "z": 5,
+   "rot": 1,
+   "type": "pavement"
+  },
+  {
+   "x": 0,
+   "z": 5,
+   "rot": 2,
+   "type": "building-small-c"
+  },
+  {
+   "x": 0,
+   "z": 4,
+   "rot": 2,
+   "type": "building-small-d"
+  },
+  {
+   "x": 0,
+   "z": 3,
+   "rot": 0,
+   "type": "pavement"
+  },
+  {
+   "x": 0,
+   "z": 2,
+   "rot": 3,
+   "type": "pavement"
+  },
+  {
+   "x": 0,
+   "z": 1,
+   "rot": 1,
+   "type": "building-small-d"
+  },
+  {
+   "x": -1,
+   "z": 1,
+   "rot": 1,
+   "type": "building-small-a"
+  },
+  {
+   "x": -1,
+   "z": 2,
+   "rot": 3,
+   "type": "pavement"
+  },
+  {
+   "x": -1,
+   "z": 3,
+   "rot": 3,
+   "type": "pavement"
+  },
+  {
+   "x": -1,
+   "z": 4,
+   "rot": 3,
+   "type": "pavement"
+  },
+  {
+   "x": 2,
+   "z": 3,
+   "rot": 3,
+   "type": "building-small-b"
+  },
+  {
+   "x": 2,
+   "z": 4,
+   "rot": 3,
+   "type": "building-small-a"
+  },
+  {
+   "x": 3,
+   "z": 4,
+   "rot": 0,
+   "type": "pavement"
+  },
+  {
+   "x": 3,
+   "z": 3,
+   "rot": 0,
+   "type": "pavement"
+  },
+  {
+   "x": 2,
+   "z": 2,
+   "rot": 2,
+   "type": "building-small-a"
+  },
+  {
+   "x": 3,
+   "z": 1,
+   "rot": 3,
+   "type": "road-split"
+  },
+  {
+   "x": 4,
+   "z": 2,
+   "rot": 0,
+   "type": "pavement"
+  },
+  {
+   "x": 5,
+   "z": 1,
+   "rot": 0,
+   "type": "pavement"
+  },
+  {
+   "x": 4,
+   "z": 1,
+   "rot": 0,
+   "type": "pavement"
+  },
+  {
+   "x": 2,
+   "z": 1,
+   "rot": 2,
+   "type": "building-small-b"
+  },
+  {
+   "x": 3,
+   "z": 2,
+   "rot": 0,
+   "type": "road-straight"
+  },
+  {
+   "x": 5,
+   "z": 2,
+   "rot": 0,
+   "type": "building-small-c"
+  },
+  {
+   "x": 5,
+   "z": 4,
+   "rot": 2,
+   "type": "pavement-fountain"
+  },
+  {
+   "x": 2,
+   "z": -1,
+   "rot": 0,
+   "type": "building-small-d"
+  },
+  {
+   "x": -1,
+   "z": -4,
+   "rot": 0,
+   "type": "building-garage"
+  },
+  {
+   "x": 0,
+   "z": -4,
+   "rot": 0,
+   "type": "building-garage"
+  },
+  {
+   "x": 1,
+   "z": -4,
+   "rot": 0,
+   "type": "building-garage"
+  },
+  {
+   "x": -3,
+   "z": 1,
+   "rot": 2,
+   "type": "building-garage"
+  },
+  {
+   "x": -3,
+   "z": 2,
+   "rot": 0,
+   "type": "building-small-d"
+  },
+  {
+   "x": 4,
+   "z": -1,
+   "rot": 0,
+   "type": "building-small-b"
+  },
+  {
+   "x": 5,
+   "z": -1,
+   "rot": 0,
+   "type": "building-small-a"
+  },
+  {
+   "x": 6,
+   "z": -1,
+   "rot": 0,
+   "type": "building-small-c"
+  },
+  {
+   "x": 7,
+   "z": 2,
+   "rot": 0,
+   "type": "building-small-a"
+  },
+  {
+   "x": 8,
+   "z": 2,
+   "rot": 0,
+   "type": "building-small-b"
+  },
+  {
+   "x": 7,
+   "z": 4,
+   "rot": 2,
+   "type": "building-garage"
+  },
+  {
+   "x": 8,
+   "z": 4,
+   "rot": 3,
+   "type": "road-corner"
+  },
+  {
+   "x": -1,
+   "z": -2,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": -1,
+   "z": -1,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": 0,
+   "z": -1,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": 0,
+   "z": -2,
+   "rot": 0,
+   "type": "grass-trees"
+  },
+  {
+   "x": 1,
+   "z": -2,
+   "rot": 2,
+   "type": "grass-trees"
+  },
+  {
+   "x": 1,
+   "z": -1,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": 2,
+   "z": -2,
+   "rot": 2,
+   "type": "grass-trees"
+  },
+  {
+   "x": 7,
+   "z": -1,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": 7,
+   "z": 0,
+   "rot": 2,
+   "type": "grass-trees-tall"
+  },
+  {
+   "x": 7,
+   "z": 1,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": 3,
+   "z": 6,
+   "rot": 3,
+   "type": "grass-trees"
+  },
+  {
+   "x": 2,
+   "z": 6,
+   "rot": 0,
+   "type": "grass-trees"
+  },
+  {
+   "x": 4,
+   "z": 6,
+   "rot": 3,
+   "type": "grass-trees"
+  },
+  {
+   "x": 5,
+   "z": 6,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": 2,
+   "z": 7,
+   "rot": 0,
+   "type": "grass-trees-tall"
+  },
+  {
+   "x": -3,
+   "z": 4,
+   "rot": 0,
+   "type": "grass-trees-tall"
+  },
+  {
+   "x": -3,
+   "z": 5,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": -3,
+   "z": 6,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": -3,
+   "z": 7,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": -4,
+   "z": 4,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": -4,
+   "z": 2,
+   "rot": 2,
+   "type": "grass-trees-tall"
+  },
+  {
+   "x": -5,
+   "z": 2,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": -3,
+   "z": 0,
+   "rot": 3,
+   "type": "grass"
+  },
+  {
+   "x": -3,
+   "z": -1,
+   "rot": 3,
+   "type": "grass-trees"
+  },
+  {
+   "x": -3,
+   "z": -2,
+   "rot": 0,
+   "type": "grass-trees"
+  },
+  {
+   "x": 9,
+   "z": 2,
+   "rot": 1,
+   "type": "grass-trees-tall"
+  },
+  {
+   "x": 7,
+   "z": 5,
+   "rot": 1,
+   "type": "grass-trees-tall"
+  }
+ ]
+}
