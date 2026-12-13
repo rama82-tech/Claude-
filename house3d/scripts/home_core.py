@@ -75,21 +75,27 @@ def apply_time(h):
             b = a + wm["s"]
             nt.nodes["MixS"].inputs[0].default_value = wm["s"] / b if b > 1e-4 else 1
             nt.nodes["MixX"].inputs[0].default_value = wm["x"]
-            nt.nodes["SkyStrength"].inputs[1].default_value = 0.55 + 0.25 * (1 - wm["x"]) - 0.5 * wm["x"] + 0.06
+            nt.nodes["SkyStrength"].inputs[1].default_value = 0.85 * (1 - wm["x"]) + 0.1 * wm["x"]
             for key, node in (("m", "SkyM"), ("n", "SkyN"), ("s", "SkyS"), ("x", "SkyX")):
                 mp = nt.nodes.get(node + "_map")
                 if mp and node + "_az" in w:
                     tgt = math.atan2(d.y, -d.x)
                     mp.inputs["Rotation"].default_value[2] = tgt - w[node + "_az"]
-    # interior lights: fill always a little, lamps on from late afternoon
+    # interior lights: lamps on from late afternoon; room fill follows the sky (bounce light)
     night = max(_smooth(16.8, 19.0, h), 1 - _smooth(6.0, 7.0, h))
+    sky = _smooth(-6, 12, elev)
+    warm = 1 - _smooth(3, 25, elev)
+    for ob in bpy.data.objects:
+        if ob.type == "LIGHT" and "fill" in ob:
+            ob.data.energy = ob["fill"] * (0.5 * sky * (1 - 0.45 * warm) + 0.12 * night)
+            ob.data.color = _lerp(_lerp((0.96, 0.98, 1.0), (1.0, 0.66, 0.4), warm * sky), (1.0, 0.78, 0.55), night)
     for ob in bpy.data.objects:
         if ob.type == "LIGHT" and "day_power" in ob:
             ob.data.energy = ob["day_power"] + (ob["night_power"] - ob["day_power"]) * night
     for m in bpy.data.materials:
         if "glow" in m and m.node_tree and "Glow" in m.node_tree.nodes:
             m.node_tree.nodes["Glow"].inputs[1].default_value = m["glow"] * night
-    sc.view_settings.exposure = 0.35 * night
+    sc.view_settings.exposure = 0.25 * night
 
 
 # ------------------------------------------------------------------ views ---
@@ -102,12 +108,14 @@ def _hide(names, hidden):
 
 def set_view(mode):
     """'dollhouse' = roof, ceilings and fixtures off, walls cut at 8'; 'walk' = full house."""
+    # The tour timeline already keys the dollhouse state (roof, ceilings and
+    # fixtures hidden, walls swapped to the 8' cut) on its last frame, so the
+    # views just jump the timeline instead of toggling collections.
     doll = mode == "dollhouse"
-    _hide(["Roof", "FP_Ceilings", "CeilingFixtures"], doll)
-    _hide(["FP_Walls"], doll)
-    _hide(["FP_PlanWalls"], not doll)
+    _hide(["Roof", "FP_Ceilings", "CeilingFixtures", "FP_Walls", "FP_PlanWalls"], False)
     sc = bpy.context.scene
-    cam = bpy.data.objects.get("Cam_Dollhouse" if doll else "Cam_Tour")
+    sc.frame_set(sc.frame_end if doll else sc.frame_start)
+    cam = bpy.data.objects.get("Cam_Tour") or bpy.data.objects.get("Cam_Dollhouse")
     if cam:
         sc.camera = cam
     sc["home_view"] = mode

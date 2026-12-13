@@ -272,9 +272,9 @@ def porcelain(name, rgb, rgb2, w_ft, h_ft, rough=0.14):
     return m
 
 
-slot("floor_living", porcelain("t1", (0.74, 0.73, 0.71), (0.71, 0.7, 0.68), 4.0, 2.0), pbr("t2", "plank_flooring_04", rough=0.8),
+slot("floor_living", porcelain("t1", (0.74, 0.73, 0.71), (0.71, 0.7, 0.68), 4.0, 2.0), pbr("t2", "plank_flooring_04", rough=0.8, hue_sat=(0.5, 0.7, 1.8)),
      pbr("t3", "marble_tiles", rough=0.25, coat=0.5, tint=(1.0, 0.95, 0.88)))
-slot("floor_bed", pbr("t4", "laminate_floor_02", rough=0.7), pbr("t5", "plank_flooring_04", rough=0.8),
+slot("floor_bed", pbr("t4", "laminate_floor_02", rough=0.7), pbr("t5", "plank_flooring_04", rough=0.8, hue_sat=(0.5, 0.7, 1.8)),
      pbr("t6", "herringbone_parquet", rough=0.6, coat=0.25))
 slot("floor_kitchen", porcelain("t7", (0.62, 0.62, 0.61), (0.6, 0.6, 0.59), 2.0, 2.0, 0.2), pbr("t8", "terrazzo_tiles", rough=0.6),
      pbr("t9", "marble_tiles", rough=0.3, coat=0.3))
@@ -688,8 +688,7 @@ gr.scale = (4, 4, 1)
 gr.data.materials.clear()
 gr.data.materials.append(M_GRASS)
 for ob in bpy.data.collections["FP_InteriorLights"].objects:   # soft room fill
-    ob["day_power"] = ob.data.energy * 0.7
-    ob["night_power"] = ob.data.energy * 0.55
+    ob["fill"] = ob.data.energy
     ob.data.color = (1.0, 0.86, 0.7)
     ob.visible_camera = False
 
@@ -1079,7 +1078,7 @@ def tiles(n, x0, t0, x1, t1, h=6.9):
 
 
 def wc(name, x, t, face, panel):
-    wbox(name + "_panel", *panel, 0.0, 3.6, "stone")
+    wbox(name + "_panel", *panel, 0.0, 3.4, "bathtile")
     it = It(name, x, t, face)
     it.box("bowl", 0, 0.15, 0.9, 1.15, 1.75, 0.95, M_WHITE, bevel=0.3, sub=2)
     it.box("seat", 0, 0.15, 1.85, 1.15, 1.75, 0.06, M_WHITE, bevel=0.03, sub=1)
@@ -1267,9 +1266,9 @@ HERO = {
     "dining": ((21.0, 24.4, 5.2), (13.0, 19.5, 2.6), 17),
     "kitchen": ((7.3, 29.0, 5.3), (2.5, 37.5, 3.0), 15),
     "bedroom1": ((11.0, 11.6, 5.2), (4.0, 2.5, 3.0), 15),
-    "bedroom2": ((25.0, 11.9, 5.2), (17.5, 2.0, 3.0), 15),
+    "bedroom2": ((25.6, 10.3, 5.2), (17.0, 3.2, 3.0), 15),
     "pooja": ((12.9, 26.0, 5.0), (13.0, 34.0, 4.2), 22),
-    "foyer": ((24.0, 36.5, 5.0), (17.5, 30.0, 4.0), 18),
+    "foyer": ((21.8, 37.6, 5.0), (17.2, 29.8, 4.2), 17),
     "bath1": ((8.9, 13.6, 5.4), (2.0, 16.5, 3.6), 14),
     "stair": ((13.5, 25.0, 5.0), (4.0, 21.0, 5.5), 16),
     "front": ((22.0, 70.0, 6.0), (14.0, 25.0, 8.0), 26),
