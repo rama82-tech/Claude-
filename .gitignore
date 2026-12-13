@@ -1,0 +1,4 @@
+house3d/blender/assets/
+*.blend1
+__pycache__/
+house3d/renders/frames/
