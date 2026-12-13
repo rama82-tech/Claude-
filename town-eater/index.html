@@ -155,6 +155,8 @@
     <div class="label">Map</div>
     <div id="maps"></div>
     <p id="status">Loading town…</p>
+    <div class="label">Players</div>
+    <div class="seg" id="modeSeg"></div>
     <div class="label">Weather</div>
     <div class="seg" id="weatherSeg"></div>
     <div class="label">Time of day</div>
@@ -163,8 +165,9 @@
     <div class="help">
       Eat bins and bollards, grow, then swallow cars, streets, houses and towers.
       When the whole town is gone, <b>whoever ate the most wins</b>.<br>
-      <b>Move</b> arrows / WASD / mouse / drag · <b>1–5</b> map · <b>W</b>eather <b>T</b>ime ·
-      <b>Space</b> play · <b>P</b> pause · <b>M</b> mute
+      <b>Solo:</b> move with arrows / WASD / mouse / drag; the other holes are bots.<br>
+      <b>2 players:</b> Player 1 uses WASD or the mouse, Player 2 the arrow keys.<br>
+      <b>1–5</b> map · <b>W</b>eather · <b>T</b>ime · <b>Space</b> play · <b>P</b> pause · <b>M</b> mute
     </div>
     <div class="credit">3D models by Polyfork (polyfork.dev), CC BY 4.0 · see CREDITS.md</div>
   </div>
@@ -333,7 +336,7 @@ const MAPS = [
       ['houses', 'terraces', 'apartments', 'terraces', 'houses'],
       ['market', 'offices', 'downtown', 'officeBlock', 'corners'],
       ['park', 'petrol', 'aptTower', 'industrial', 'carpark']] },
-  { name: 'Metropolis', blurb: 'Towers everywhere and three rival holes. The big one.',
+  { name: 'Metropolis', blurb: 'Towers everywhere and three rival bots. The big one.',
     theme: 'metro', time: 'night', weather: 'snow', seed: 505, cars: CITY_CARS, carCount: 22, rivals: 3, layout: [
       ['offices', 'aptTower', 'downtown', 'aptTower', 'offices'],
       ['corners', 'downtown', 'officeBlock', 'downtown', 'corners'],
@@ -347,7 +350,19 @@ const THEMES = {
   city: { sky: 0x9ec9ef, ground: 0x7aa860, sidewalk: 'pavement', filler: 'plaza', park: 'plaza' },
   metro: { sky: 0x8fb6dc, ground: 0x6f9a58, sidewalk: 'pavement', filler: 'plaza', park: 'plaza' }
 };
-const RIVALS = [['Red', 0xff5d5d], ['Lime', 0x9ef01a], ['Violet', 0xc77dff]];
+const RIVALS = [['Red Bot', 0xff5d5d], ['Lime Bot', 0x9ef01a], ['Violet Bot', 0xc77dff]];
+// who plays: solo against bots, or two people on one keyboard (with or without bots)
+const MODES = {
+  solo: { name: 'Solo vs bots', icon: '🧍', humans: 1, bots: (m) => m.rivals },
+  duo: { name: '2 players + bots', icon: '👥', humans: 2, bots: (m) => Math.max(1, m.rivals - 1) },
+  versus: { name: '2 players only', icon: '🆚', humans: 2, bots: () => 0 }
+};
+const HUMANS = [
+  { solo: 'You', name: 'Player 1', color: 0x4cc9f0,
+    keys: { left: ['a'], right: ['d'], up: ['w'], down: ['s'] } },
+  { name: 'Player 2', color: 0xffa62b,
+    keys: { left: ['arrowleft'], right: ['arrowright'], up: ['arrowup'], down: ['arrowdown'] } }
+];
 
 // ============================================================
 // Grid constants and gameplay tuning
@@ -545,8 +560,8 @@ const WEATHERS = {
 const TIME_KEYS = Object.keys(TIMES), WEATHER_KEYS = Object.keys(WEATHERS);
 const ATMO_KEY = 'townEater.atmosphere';
 const atmoChoice = (() => {
-  try { return Object.assign({ time: 'auto', weather: 'auto' }, JSON.parse(localStorage.getItem(ATMO_KEY))); }
-  catch (e) { return { time: 'auto', weather: 'auto' }; }
+  try { return Object.assign({ time: 'auto', weather: 'auto', mode: 'solo' }, JSON.parse(localStorage.getItem(ATMO_KEY))); }
+  catch (e) { return { time: 'auto', weather: 'auto', mode: 'solo' }; }
 })();
 const atmo = { time: TIMES.day, weather: WEATHERS.clear, nightK: 0, flash: 0, bolt: 6, thunder: -1 };
 
@@ -673,8 +688,11 @@ function makePrecip(kind, count) {
 const precip = { rain: makePrecip('rain', 9000), snow: makePrecip('snow', 5000) };
 
 // light that follows your hole after dark, so you can see what you eat
-const holeLight = new THREE.PointLight(0xcfe9ff, 0, 30, 1.2);
-scene.add(holeLight);
+const holeLights = [0, 1].map(() => {
+  const l = new THREE.PointLight(0xcfe9ff, 0, 30, 1.2);
+  scene.add(l);
+  return l;
+});
 
 // street-lamp glows: a halo at the lamp head and a warm pool on the ground
 const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -846,13 +864,16 @@ function updateAtmosphere(dt) {
   skyU.uFlash.value = f * 0.5;
   hemi.intensity = hemi.userData.base + f * 3;
   // the player's own light after dark
-  if (player && atmo.nightK > 0) {
-    holeLight.position.set(player.x, 9 + player.shown * 1.5, player.z);
-    holeLight.distance = 16 + player.shown * 3;
-    holeLight.intensity = atmo.nightK * (10 + player.shown * 3);
-  } else {
-    holeLight.intensity = 0;
-  }
+  holeLights.forEach((l, i) => {
+    const h = humans[i];
+    if (h && atmo.nightK > 0) {
+      l.position.set(h.x, 9 + h.shown * 1.5, h.z);
+      l.distance = 16 + h.shown * 3;
+      l.intensity = atmo.nightK * (10 + h.shown * 3);
+    } else {
+      l.intensity = 0;
+    }
+  });
 }
 
 // ============================================================
@@ -900,7 +921,8 @@ let roads = new Map();
 let cars = [];
 let falling = [];
 let holes = [];
-let player = null;
+let player = null;      // the first human hole
+let humans = [];
 let totalTown = 0;
 let groundLeft = 0;
 let carTimer = 0;
@@ -1228,7 +1250,7 @@ function makeHole(name, color, x, z, isPlayer) {
 
 function clearHoles() {
   for (const h of holes) { scene.remove(h.group); h.label.remove(); }
-  holes = []; player = null;
+  holes = []; player = null; humans = [];
 }
 
 const canEat = (h, p) => p.size < h.r * EAT_RATIO;
@@ -1383,21 +1405,25 @@ onClick('againBtn', () => startMap(mapIndex));
 onClick('nextBtn', () => startMap((mapIndex + 1) % MAPS.length));
 onClick('menuBtn', () => toMenu());
 
-function updatePlayer(dt) {
-  let dx = 0, dz = 0;
-  if (keys.arrowleft || keys.a) dx -= 1;
-  if (keys.arrowright || keys.d) dx += 1;
-  if (keys.arrowup || keys.w) dz -= 1;
-  if (keys.arrowdown || keys.s) dz += 1;
-  const speed = holeSpeed(player);
-  if (dx || dz) {
-    const len = Math.hypot(dx, dz);
-    player.x += (dx / len) * speed * dt;
-    player.z += (dz / len) * speed * dt;
-    pointerTarget = null;
-  } else if (pointerTarget) {
-    moveToward(player, pointerTarget.x, pointerTarget.z, speed, dt);
-  }
+function updateHumans(dt) {
+  const solo = humans.length === 1;
+  humans.forEach((h, i) => {
+    // alone, both WASD and the arrow keys steer you
+    const km = solo ? { left: ['a', 'arrowleft'], right: ['d', 'arrowright'], up: ['w', 'arrowup'], down: ['s', 'arrowdown'] }
+                    : HUMANS[i].keys;
+    const held = (dir) => km[dir].some((k) => keys[k]);
+    const dx = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
+    const dz = (held('down') ? 1 : 0) - (held('up') ? 1 : 0);
+    const speed = holeSpeed(h);
+    if (dx || dz) {
+      const len = Math.hypot(dx, dz);
+      h.x += (dx / len) * speed * dt;
+      h.z += (dz / len) * speed * dt;
+      if (i === 0) pointerTarget = null;
+    } else if (i === 0 && pointerTarget) {
+      moveToward(h, pointerTarget.x, pointerTarget.z, speed, dt);
+    }
+  });
 }
 
 // ============================================================
@@ -1445,6 +1471,11 @@ function saveResult(i, share, won) {
 }
 
 const mapsEl = document.getElementById('maps');
+function botsLabel(m) {
+  const mode = MODES[atmoChoice.mode] || MODES.solo;
+  const n = mode.bots(m);
+  return (mode.humans > 1 ? '2 players' + (n ? ' + ' : '') : '') + (n ? `${n} bot${n > 1 ? 's' : ''}` : '');
+}
 function renderMapCards() {
   const res = loadResults();
   mapsEl.innerHTML = MAPS.map((m, i) => {
@@ -1453,7 +1484,7 @@ function renderMapCards() {
     return `<button class="card${i === mapIndex ? ' sel' : ''}" data-i="${i}">` +
       `<span class="num">${i + 1}</span>` +
       `<span><b>${m.name}</b><small>${m.blurb}</small>` +
-      `<small>${m.layout[0].length}×${m.layout.length} blocks · ${m.rivals} rivals · ` +
+      `<small>${m.layout[0].length}×${m.layout.length} blocks · ${botsLabel(m)} · ` +
       `${TIMES[m.time].name.toLowerCase()}, ${WEATHERS[m.weather].name.toLowerCase()}</small></span>` +
       `<span class="best">${best}</span></button>`;
   }).join('');
@@ -1479,6 +1510,16 @@ function renderChoices() {
     }
   };
   seg('weatherSeg', 'weather', WEATHER_KEYS, WEATHERS);
+  const modeEl = document.getElementById('modeSeg');
+  modeEl.innerHTML = Object.entries(MODES).map(([k, m]) =>
+    `<button data-k="${k}" class="${atmoChoice.mode === k ? 'on' : ''}">${m.icon} ${m.name}</button>`).join('');
+  for (const b of modeEl.querySelectorAll('button')) {
+    b.addEventListener('click', () => {
+      atmoChoice.mode = b.dataset.k;
+      try { localStorage.setItem(ATMO_KEY, JSON.stringify(atmoChoice)); } catch (e) {}
+      renderMapCards();
+    });
+  }
   seg('timeSeg', 'time', TIME_KEYS, TIMES);
 }
 function setChoice(kind, k) {
@@ -1512,9 +1553,15 @@ function updateHUD() {
     for (const p of pieces) {
       if (p.alive && p.kind !== 'prop' && !canEat(player, p) && (!need || p.size < need.size)) need = p;
     }
-    youEl.innerHTML = `Hole <b>${(player.r * 2).toFixed(1)} m</b> wide` +
-      (need ? `<br>Grow to <b>${(2 * need.size / EAT_RATIO).toFixed(1)} m</b> to eat ${need.label}`
-            : '<br>You can eat <b>anything</b>!');
+    if (humans.length === 1) {
+      youEl.innerHTML = `Hole <b>${(player.r * 2).toFixed(1)} m</b> wide` +
+        (need ? `<br>Grow to <b>${(2 * need.size / EAT_RATIO).toFixed(1)} m</b> to eat ${need.label}`
+              : '<br>You can eat <b>anything</b>!');
+    } else {
+      youEl.innerHTML = humans.map((h, i) =>
+        `<span style="color:${h.css}">${h.name}</span> <b style="color:${h.css}">${(h.r * 2).toFixed(1)} m</b>` +
+        ` <small style="color:#8fa0d8">${i ? 'arrow keys' : 'WASD / mouse'}</small>`).join('<br>');
+    }
   }
 }
 
@@ -1557,10 +1604,17 @@ function startMap(i) {
   buildTown();
   clearRound();
   const ci = Math.floor(NX / 2), ck = Math.floor(NZ / 2);
-  player = makeHole('You', 0x4cc9f0, ci * PITCH, ck * PITCH, true);
-  holes = [player];
+  const mode = MODES[atmoChoice.mode] || MODES.solo;
+  const solo = mode.humans === 1;
+  humans = [];
+  for (let i = 0; i < mode.humans; i++) {
+    const H = HUMANS[i];
+    humans.push(makeHole(solo ? H.solo : H.name, H.color, (ci + i) * PITCH, ck * PITCH, true));
+  }
+  player = humans[0];
+  holes = [...humans];
   const corners = [[0, 0], [NX, NZ], [NX, 0], [0, NZ]];
-  for (let r = 0; r < map.rivals; r++) {
+  for (let r = 0; r < mode.bots(map); r++) {
     const [name, color] = RIVALS[r];
     const [i2, k2] = corners[r];
     holes.push(makeHole(name, color, i2 * PITCH, k2 * PITCH, false));
@@ -1585,10 +1639,11 @@ function finish() {
   state = 'over';
   const ranked = [...holes].sort((a, b) => b.town - a.town);
   const winner = ranked[0];
-  saveResult(mapIndex, pct(player.town), winner.isPlayer);
+  const solo = humans.length === 1;
+  if (solo) saveResult(mapIndex, pct(player.town), winner.isPlayer);
   const mins = Math.floor(elapsed / 60), secs = String(Math.floor(elapsed % 60)).padStart(2, '0');
   document.getElementById('overTitle').textContent =
-    winner.isPlayer ? 'YOU ATE THE TOWN!' : `${winner.name.toUpperCase()} WINS!`;
+    solo && winner.isPlayer ? 'YOU ATE THE TOWN!' : `${winner.name.toUpperCase()} WINS!`;
   document.getElementById('results').innerHTML =
     `<p style="color:#9aa6d8">${map.name} · ${atmo.time.name} · ${atmo.weather.name}</p>` +
     ranked.map((h, i) => `<p style="color:${h.css}">${i + 1}. ${h.name} · ${pct(h.town).toFixed(0)}% of the town</p>`).join('') +
@@ -1601,7 +1656,7 @@ function finish() {
 
 function update(dt) {
   elapsed += dt;
-  updatePlayer(dt);
+  updateHumans(dt);
   for (const h of holes) if (!h.isPlayer) updateAI(h, dt);
   for (let i = 0; i < holes.length; i++) for (let j = i + 1; j < holes.length; j++) {
     const a = holes[i], b = holes[j];
@@ -1661,9 +1716,15 @@ function updateVisuals(dt) {
   const desired = new THREE.Vector3(), look = new THREE.Vector3();
   const following = player && (state === 'playing' || state === 'paused');
   if (following) {
-    const r = player.shown;
-    desired.set(player.x, 16 + r * 3.2, player.z + 9 + r * 1.8);
-    look.set(player.x, 0, player.z);
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, r = 0;
+    for (const h of humans) {
+      x0 = Math.min(x0, h.x); x1 = Math.max(x1, h.x); z0 = Math.min(z0, h.z); z1 = Math.max(z1, h.z);
+      r = Math.max(r, h.shown);
+    }
+    const spread = Math.max((x1 - x0) * 0.62, z1 - z0);
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    desired.set(cx, 16 + r * 3.2 + spread * 1.05, cz + 9 + r * 1.8 + spread * 0.55);
+    look.set(cx, 0, cz);
   } else if (state === 'over') {
     desired.copy(OVERVIEW_POS); look.copy(CENTER);
   } else {
@@ -1689,11 +1750,12 @@ function updateVisuals(dt) {
 
 // Buildings between the camera and your hole turn see-through
 function fadeOccluders(dt, active) {
-  const A = camera.position, B = camLook;
+  const A = camera.position;
+  const targets = active ? humans.map((h) => ({ x: h.x, y: 0, z: h.z })) : [];
   for (const p of pieces) {
     if (p.kind !== 'lot' || !p.alive) continue;
     let occ = false;
-    if (active) {
+    for (const B of targets) {
       for (let s = 1; s < 16 && !occ; s++) {
         const t = s / 16;
         const x = lerp(A.x, B.x, t), y = lerp(A.y, B.y + 1, t), z = lerp(A.z, B.z, t);
