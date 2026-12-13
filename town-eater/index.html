@@ -652,14 +652,14 @@ function makePrecip(kind, count) {
         ${rain ? '' : 'p.x += sin(uTime * 1.3 + aSeed * 40.0) * 0.9; p.z += cos(uTime * 1.1 + aSeed * 30.0) * 0.7;'}
         p.x = uCenter.x + mod(p.x - uCenter.x + S * 0.5, S) - S * 0.5;
         p.z = uCenter.z + mod(p.z - uCenter.z + S * 0.5, S) - S * 0.5;
-        ${rain ? 'p -= normalize(vec3(uWind.x, -sp, uWind.y)) * aEnd * 1.6;' : ''}
+        ${rain ? 'p -= normalize(vec3(uWind.x, -sp, uWind.y)) * aEnd * 2.6;' : ''}
         vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         gl_PointSize = ${rain ? '1.0' : '(0.18 + 0.14 * aSeed) * 900.0 / max(1.0, -mv.z)'};
       }`,
     fragmentShader: `uniform vec3 uColor; uniform float uOpacity;
       void main() {
-        ${rain ? 'float a = 0.4;' : 'float a = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)) * 0.95;'}
+        ${rain ? 'float a = 0.6;' : 'float a = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)) * 0.95;'}
         gl_FragColor = vec4(uColor, a * uOpacity);
         #include <colorspace_fragment>
       }`
@@ -800,7 +800,7 @@ function applyAtmosphere() {
   stars.material.opacity = T.night >= 1 ? 1 - oc : 0;
   atmo.nightK = Math.min(1, T.night + oc * 0.35);
   for (const m of [lampPoolMat, lampHaloMat, headMat, tailMat, beamMat]) m.opacity = atmo.nightK;
-  lampPoolMat.opacity *= 0.55; beamMat.opacity *= 0.35;
+  lampPoolMat.opacity *= 0.45; beamMat.opacity *= 0.35;
   for (const [k, p] of Object.entries(precip)) {
     p.visible = W.precip === k;
     p.material.uniforms.uWind.value.set(...(W.wind || [0, 0]));
@@ -847,9 +847,9 @@ function updateAtmosphere(dt) {
   hemi.intensity = hemi.userData.base + f * 3;
   // the player's own light after dark
   if (player && atmo.nightK > 0) {
-    holeLight.position.set(player.x, 4 + player.shown * 1.2, player.z + 2);
-    holeLight.distance = 22 + player.shown * 3;
-    holeLight.intensity = atmo.nightK * (40 + player.shown * 12);
+    holeLight.position.set(player.x, 9 + player.shown * 1.5, player.z);
+    holeLight.distance = 16 + player.shown * 3;
+    holeLight.intensity = atmo.nightK * (10 + player.shown * 3);
   } else {
     holeLight.intensity = 0;
   }
