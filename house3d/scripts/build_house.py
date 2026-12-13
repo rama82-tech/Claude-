@@ -489,13 +489,28 @@ PG = {
 }
 
 
+# The client's own models (uploaded .blend files, textures packed inside): key -> (file, turn)
+USER = {
+    "user_bed_tufted": ("bed_tufted.blend", 0), "user_bed_wood": ("bed_wood.blend", 0),
+    "user_mirror_arch": ("mirror_arch.blend", 0), "user_console_wave": ("console_wave.blend", 0),
+}
+
+
+def have_user(aid):
+    return os.path.exists(os.path.join(A, "user", USER[aid][0]))
+
+
 def _load_poliigon(aid):
-    """Append every object of a Poliigon asset's .blend, fixing its texture paths."""
+    """Append every object of a Poliigon asset's (or a user model's) .blend, fixing texture paths."""
     import glob as _g
     import re as _re
-    pid, turn = PG[aid]
-    d = _g.glob(os.path.join(A, "poliigon", f"{pid}_*"))[0]
-    blend = _g.glob(os.path.join(d, "*.blend"))[0]
+    if aid in USER:
+        blend, turn = os.path.join(A, "user", USER[aid][0]), USER[aid][1]
+        d = os.path.dirname(blend)
+    else:
+        pid, turn = PG[aid]
+        d = _g.glob(os.path.join(A, "poliigon", f"{pid}_*"))[0]
+        blend = _g.glob(os.path.join(d, "*.blend"))[0]
     imgs_before = set(bpy.data.images)
     with bpy.data.libraries.load(blend) as (src, dst):
         dst.objects = src.objects
@@ -538,7 +553,7 @@ def lib(aid, variant=None):
     C_LIB.children.link(lc)
     before = set(bpy.data.objects)
     alc = bpy.context.view_layer.layer_collection
-    if aid in PG:
+    if aid in PG or aid in USER:
         pg_new = _load_poliigon(aid)
         if variant is None and any("_VAR" in o.name for o in pg_new if o.parent is None):
             variant = 0          # multi-variant packs (vases, cups...) place one variant at a time
@@ -546,6 +561,8 @@ def lib(aid, variant=None):
         bpy.ops.import_scene.gltf(filepath=os.path.join(A, "models", aid, f"{aid}.gltf"))
     new = [o for o in bpy.data.objects if o not in before]
     cap, target = (60000, 45000) if aid in PG else (250000, 120000)
+    if aid in USER:
+        cap, target = (250000, 120000)
     done_me = {}
     for o in new:   # decimate huge meshes while still visible (hidden collections are not evaluated)
         if o.type == "MESH" and o.data in done_me:
@@ -582,7 +599,7 @@ def lib(aid, variant=None):
             for ms in o.material_slots:
                 if ms.material and ms.material.node_tree:
                     for nd in ms.material.node_tree.nodes:
-                        if nd.type == "TEX_IMAGE" and nd.image and nd.image.packed_file:
+                        if nd.type == "TEX_IMAGE" and nd.image and nd.image.packed_file and nd.image.filepath:
                             try:
                                 nd.image.unpack(method="USE_ORIGINAL")
                             except Exception:
@@ -1352,8 +1369,8 @@ for t in (2.25, 3.75, 5.25):
     wbox(f"Wardrobe1_g{t}", 11.48, t - 0.015, 11.51, t + 0.015, 0.1, 7.9, "metal")
 for t in (2.05, 2.45, 5.05, 5.45):
     wbox(f"Wardrobe1_h{t}", 11.44, t - 0.03, 11.48, t + 0.03, 3.0, 5.0, "metal")
-wbox("Bench1", 3.5, 8.15, 7.5, 9.45, 0.4, 1.55, "fabric2", bevel=0.1, sub=1)
-wbox("Bench1_legs", 3.7, 8.3, 7.3, 9.3, 0.0, 0.4, "metal")
+wbox("Bench1", 3.5, 8.45, 7.5, 9.75, 0.4, 1.55, "fabric2", bevel=0.1, sub=1)
+wbox("Bench1_legs", 3.7, 8.6, 7.3, 9.6, 0.0, 0.4, "metal")
 place("pg_monstera", 12.9, 7.6, h=3.2)
 curtain("Drape_B1A", 0.95, 2.45, 0.95, 3.25)
 curtain("Drape_B1B", 0.95, 9.05, 0.95, 10.3)
@@ -1382,40 +1399,54 @@ books("Books_Desk", 27.85, 11.5, 2.55, "W", n=6, seed=9)
 place("pg_echeveria", 27.6, 12.1, z=2.55, h=0.5)
 wbox("Blind_B2", 28.05, 8.0, 28.15, 12.0, 8.0, 9.6, "curtain", bevel=0.02)
 floor_lamp("FloorLamp_B2", 14.4, 8.4)
-for k, x in enumerate((14.95, 22.8)):
+for k, x in enumerate((14.75, 23.0) if have_user("user_bed_wood") else (14.95, 22.8)):
     table_lamp(f"Lamp_B2{k}", x, 1.6, 1.9, h=1.7)
 for x, t in [(16, 3), (22, 3), (16, 9.8), (22, 9.8), (26.0, 10.4)]:
     downlight(x, t, 30)
 
 # style-specific bedroom pieces
+USER_BEDS = have_user("user_bed_tufted") and have_user("user_bed_wood")
+USER_VANITY = have_user("user_console_wave") and have_user("user_mirror_arch")
+if USER_BEDS:      # the client's beds: tufted king in Bedroom 1, wooden queen in Bedroom 2
+    place("user_bed_tufted", 5.5, 4.5, "S", w=6.6, name="Bed1_user")
+    place("user_bed_wood", 18.875, 4.3, "S", d=6.9, name="Bed2_user")
+if USER_VANITY:    # the client's wave console with the arched mirror above: Bedroom 1 dressing nook
+    place("user_console_wave", 6.5, 12.15, "N", w=4.6, name="Console_B1")
+    place("user_mirror_arch", 6.5, 12.68, "N", z=3.3, h=4.0, name="Mirror_B1")
 for sname in CORE["STYLES"]:
     c = C_STYLE[sname]
-    bed(f"Bed1_{sname}", 5.5, 4.4, 6.0, sname, c)
-    bed(f"Bed2_{sname}", 18.875, 4.4, 5.0, sname, c)
+    if not USER_BEDS:
+        bed(f"Bed1_{sname}", 5.5, 4.4, 6.0, sname, c)
+        bed(f"Bed2_{sname}", 18.875, 4.4, 5.0, sname, c)
     place("ceiling_fan", 6.6, 6.75, z=H - 1.69, c=c)
     place("ceiling_fan", 19.5, 6.4, z=H - 1.69, c=c)
 for sname in ("modern", "scandinavian"):
     c = C_STYLE[sname]
-    dresser(f"Dresser1_{sname}", 6.5, 12.0, "N", 4.2, c)
-for k, (x, t) in enumerate([(1.5, 1.6), (9.6, 1.6), (14.95, 1.6), (22.8, 1.6)]):
+    if not USER_VANITY:
+        dresser(f"Dresser1_{sname}", 6.5, 12.0, "N", 4.2, c)
+NS_B2 = (14.75, 23.0) if USER_BEDS else (14.95, 22.8)
+for k, (x, t) in enumerate([(1.5, 1.6), (9.6, 1.6), (NS_B2[0], 1.6), (NS_B2[1], 1.6)]):
     nightstand(f"NS_M{k}", x, t, C_STYLE["modern"])
     nightstand(f"NS_S{k}", x, t, C_STYLE["scandinavian"], w_=1.5)
     nightstand(f"NS_L{k}", x, t, C_STYLE["luxury"], w_=1.6, h_=2.0)
 c = C_STYLE["modern"]
 place("pg_chair_leya", 2.4, 10.4, "E", c=c, s=1.0, variant=0)
 chair_proc("DeskChairM", 25.9, 10.5, "E", c)
-place("pg_vase", 5.2, 12.1, z=2.55, c=c, h=1.0, variant=1)
+if not USER_VANITY:
+    place("pg_vase", 5.2, 12.1, z=2.55, c=c, h=1.0, variant=1)
 c = C_STYLE["scandinavian"]
 place("pg_chair_zion", 2.4, 10.4, "E", c=c, s=1.0)
 dining_chair("DeskChairS", 25.9, 10.5, "E", c, "scandinavian")
-standing_frame("Frame_B1", 7.8, 12.1, 2.55, "N", 0.6, 0.8, c, 2.2)
+if not USER_VANITY:
+    standing_frame("Frame_B1", 7.8, 12.1, 2.55, "N", 0.6, 0.8, c, 2.2)
 c = C_STYLE["luxury"]
 place("pg_chair_leya", 2.4, 10.2, "E", c=c, s=1.0, variant=0)
-place("pg_chair_leya", 3.9, 11.8, "E", c=c, s=1.0, variant=1)
+place("pg_chair_leya", 3.6, 11.0, "E", c=c, s=1.0, variant=1)
 dining_chair("DeskChairL", 25.9, 10.5, "E", c, "luxury")
-dresser("Dresser1_luxury", 6.5, 12.0, "N", 4.4, c)
-place("pg_jug", 5.2, 11.9, z=2.55, c=c, h=0.9, variant=2)
-wall_mirror("Mirror_B1L", 6.5, 12.7, "N", 5.6, 2.6, 2.0, c)
+if not USER_VANITY:
+    dresser("Dresser1_luxury", 6.5, 12.0, "N", 4.4, c)
+    place("pg_jug", 5.2, 11.9, z=2.55, c=c, h=0.9, variant=2)
+    wall_mirror("Mirror_B1L", 6.5, 12.7, "N", 5.6, 2.6, 2.0, c)
 
 # ---- PARKING / PORCH ------------------------------------------------------
 planter_box("PlanterBox", 20.2, 39.2, "N", 1.9)
@@ -1525,6 +1556,7 @@ TOUR = [  # camera (x,t,z), look-at (x,t,z), move seconds, hold seconds, label
     ((7.0, 30.0, 5.0), (3.5, 21.5, 5.6), 3.2, 3.2, "stair"),
     ((11.25, 16.2, 5.2), (11.25, 9.0, 5.0), 5.0, 0.0, None),
     ((10.8, 10.8, 5.2), (4.5, 2.8, 2.8), 2.8, 3.5, "bed1"),
+    ((10.4, 7.4, 5.0), (6.3, 12.7, 3.5), 2.6, 2.2, None),     # turn to the dressing nook
     ((2.6, 11.3, 5.2), (5.2, 16.6, 3.4), 3.2, 3.0, "bath1"),
     ((11.25, 12.0, 5.2), (11.25, 18.0, 5.2), 4.0, 0.0, None),
     ((14.6, 15.0, 5.2), (16.3, 9.0, 5.0), 2.4, 0.0, None),
@@ -1544,9 +1576,9 @@ LABELS = {
     "kitchen": ("Kitchen", "102 sq ft  ·  9'6\" x 10'9\"", "L-shaped stone counter, window over the sink"),
     "store": ("Store", "22 sq ft  ·  5'0\" x 4'6\"", "Walk-in pantry right off the kitchen"),
     "stair": ("Staircase & Breakfast Bar", "94 sq ft", "U-shaped stair to the terrace and head room"),
-    "bed1": ("Bedroom 1", "153 sq ft  ·  12'9\" x 12'0\"", "King bed, full-height wardrobe, 6' window"),
-    "bath1": ("Bath 1  (attached)", "34 sq ft  ·  8'6\" x 4'0\"", "Glass walk-in shower, wall-hung fittings"),
-    "bed2": ("Bedroom 2", "140 sq ft  ·  10'0\" x 12'0\" + study bay", "Study desk by the east window, attached bath"),
+    "bed1": ("Bedroom 1", "153 sq ft  ·  12'9\" x 12'0\"", "Tufted king bed, dressing nook with arched mirror"),
+    "bath1": ("Bath 1  (attached)", "34 sq ft  ·  8'6\" x 4'0\"", "Glass walk-in shower with a rain head"),
+    "bed2": ("Bedroom 2", "140 sq ft  ·  10'0\" x 12'0\" + study bay", "Oak queen bed, study desk by the east window"),
     "bath2": ("Bath 2  (attached)", "28 sq ft  ·  4'0\" x 7'0\"", "Compact shower room with a ventilator"),
     "end": ("The whole home", "29' x 39'7\" ground floor", "Ready for a future first floor"),
 }

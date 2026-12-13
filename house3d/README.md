@@ -93,7 +93,8 @@ Bedroom 2 & study → Bath 2 → back to the hall → rise to the dollhouse view
 |---|---|
 | **Poliigon** (free models, [poliigon.com](https://www.poliigon.com/models/free)) | sofas (Reversi, Formentera), armchairs (Leya wingback + footrest, Zion), Nimbus coffee table, Shoreline rug, kitchen sink, microwave, basins, toilets, rain shower heads, teapot, cups, jug, vases, utensil jar, mortar and pestle, cheese platter, serving board, whiskey glasses, rattan trays, terracotta pot, fiddle-leaf fig, monstera, agave, echeveria and orchid plants |
 | **Poly Haven** (CC0) | the four HDRI skies (morning, noon, sunset, night), chandeliers, pendant and lantern lights, brass diya lantern and candle holders, ceiling fans, the two garden trees, and floor/wall/fabric textures |
-| Modelled in `build_house.py` | beds, wardrobes, dressers, nightstands, side tables, dining table and chairs, bar stools, Scandinavian sofa, console, mirrors, shelves, books, fruit, brass pooja vessels, kitchen cabinets, vanities, mandir |
+| **Your models** (uploaded .blend files, textures packed) | channel-tufted king bed (Bedroom 1), oak queen bed (Bedroom 2), wave console with flowers and arched wall mirror (Bedroom 1 dressing nook). The curved staircase was left out: the plan's stair is a U-shaped three-flight stair in an 8'10" x 10'7" hall, and a curved stair doesn't fit that footprint |
+| Modelled in `build_house.py` | fallback beds and dressers (used only if your models are missing), wardrobes, nightstands, side tables, dining table and chairs, bar stools, Scandinavian sofa, console, mirrors, shelves, books, fruit, brass pooja vessels, kitchen cabinets, vanities, mandir |
 
 Poliigon's free library has no beds, wardrobes, dining sets, fans or trees, so those are modelled
 (or, for fans and trees, kept from Poly Haven).
@@ -116,6 +117,8 @@ Poliigon's free library has no beds, wardrobes, dining sets, fans or trees, so t
 ```bash
 python3 scripts/fetch_poliigon.py blender/assets           # ~750 MB, free Poliigon models (Pillow scales 8K maps to 1K)
 python3 scripts/fetch_polyhaven.py blender/assets          # CC0 lights, textures, HDRIs
+# your models: copy them to blender/assets/user/ as bed_tufted.blend, bed_wood.blend,
+# console_wave.blend and mirror_arch.blend (the build falls back to modelled pieces without them)
 blender -b -P scripts/build_house.py -- --plan plan.json --assets blender/assets --out blender/home_tour.blend
 ```
 
