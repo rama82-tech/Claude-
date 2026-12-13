@@ -53,33 +53,87 @@
   .panel {
     position: fixed; inset: 0; display: none;
     flex-direction: column; align-items: center; justify-content: center;
-    background: rgba(5, 8, 20, 0.62); text-align: center; padding: 20px;
-    box-sizing: border-box; pointer-events: none; overflow: auto;
+    background: radial-gradient(ellipse at center, #05081466, #050814d0);
+    text-align: center; padding: 20px; box-sizing: border-box; overflow: auto;
   }
   .panel.show { display: flex; }
-  .panel h1 { font-size: clamp(32px, 6.5vw, 58px); margin: 0 0 10px; text-shadow: 0 4px 18px #000b; }
+  .panel h1 {
+    font-size: clamp(34px, 6.5vw, 60px); margin: 0 0 12px; letter-spacing: 0.04em;
+    text-shadow: 0 4px 18px #000b;
+  }
   .panel p { margin: 4px 0; font-size: clamp(13px, 2.2vw, 17px); color: #cfd8ff; }
-  .panel .go {
-    margin-top: 18px; font-size: clamp(15px, 2.4vw, 19px);
-    font-weight: 700; color: #ffd34d; animation: blink 1.2s infinite;
+  .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+  .btn {
+    font: inherit; font-weight: 800; font-size: 16px; letter-spacing: 0.04em;
+    border: 0; border-radius: 12px; padding: 12px 22px; cursor: pointer;
+    background: #ffffff1c; color: #e8ecf8; box-shadow: inset 0 0 0 2px #ffffff26;
+    transition: transform 0.12s, background 0.12s;
   }
-  .panel .small { font-size: 12px; color: #9aa6d8; margin-top: 14px; }
-  @keyframes blink { 50% { opacity: 0.4; } }
-  #maps {
-    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
-    margin-top: 16px; max-width: 900px; pointer-events: auto;
+  .btn:hover { background: #ffffff2c; transform: translateY(-1px); }
+  .btn.primary {
+    background: linear-gradient(180deg, #ffd34d, #ffae2b); color: #2a1a00;
+    box-shadow: 0 6px 22px #ffae2b55;
   }
+  .btn.primary:hover { background: linear-gradient(180deg, #ffe07a, #ffbb44); }
+  .btn kbd { font: inherit; opacity: 0.6; font-size: 12px; margin-left: 6px; }
+
+  /* ---- main menu: side panel over a live preview of the selected map ---- */
+  #menu { background: none; align-items: stretch; justify-content: flex-start; padding: 0; }
+  #side {
+    width: min(430px, 100%); height: 100%; box-sizing: border-box;
+    padding: 26px 26px 18px; overflow-y: auto; text-align: left;
+    background: linear-gradient(90deg, #070b1cf2 0%, #070b1cdd 75%, #070b1c00 100%);
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .logo { display: flex; align-items: center; gap: 14px; }
+  .logo .pit {
+    width: 54px; height: 54px; border-radius: 50%; flex: none;
+    background: radial-gradient(circle at 50% 55%, #000 55%, #1b1f2e 70%, #4cc9f0 72%, #4cc9f000 78%);
+    box-shadow: 0 0 24px #4cc9f066;
+  }
+  .logo h1 { margin: 0; font-size: 36px; line-height: 1; letter-spacing: 0.05em; text-shadow: none; }
+  .logo small { display: block; color: #8fa0d8; font-size: 13px; margin-top: 4px; letter-spacing: 0.02em; }
+  .label {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #7f8cc0;
+    text-transform: uppercase; margin: 4px 0 -4px;
+  }
+  #maps { display: flex; flex-direction: column; gap: 6px; }
   .card {
-    background: #ffffff12; border: 2px solid #ffffff2a; border-radius: 12px;
-    padding: 10px 12px; width: 155px; cursor: pointer; text-align: left;
-    color: #e8ecf8; font: inherit;
+    display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px;
+    background: #ffffff0c; border: 0; border-radius: 12px; padding: 9px 12px;
+    cursor: pointer; text-align: left; color: #e8ecf8; font: inherit;
+    box-shadow: inset 0 0 0 2px #ffffff12; transition: background 0.12s;
   }
-  .card:hover { background: #ffffff22; }
-  .card.sel { border-color: #ffd34d; background: #ffd34d1c; }
-  .card h3 { margin: 0 0 3px; font-size: 16px; }
-  .card .num { color: #ffd34d; margin-right: 6px; }
-  .card small { display: block; color: #aab6e8; font-size: 12px; line-height: 1.35; }
-  .card .best { color: #7ef0c2; font-size: 12px; margin-top: 6px; }
+  .card:hover { background: #ffffff18; }
+  .card.sel { background: #ffd34d1f; box-shadow: inset 0 0 0 2px #ffd34d; }
+  .card .num {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    background: #ffffff14; font-weight: 800; color: #ffd34d;
+  }
+  .card.sel .num { background: #ffd34d; color: #2a1a00; }
+  .card b { font-size: 15px; display: block; }
+  .card small { display: block; color: #9aa6d8; font-size: 12px; line-height: 1.35; }
+  .card .best { color: #7ef0c2; font-size: 12px; text-align: right; white-space: nowrap; }
+  .seg { display: flex; flex-wrap: wrap; gap: 5px; }
+  .seg button {
+    font: inherit; font-size: 13px; font-weight: 700; color: #c7d0f2; cursor: pointer;
+    background: #ffffff0c; border: 0; border-radius: 9px; padding: 7px 10px;
+    box-shadow: inset 0 0 0 2px #ffffff12;
+  }
+  .seg button:hover { background: #ffffff1a; }
+  .seg button.on { background: #4cc9f02a; color: #fff; box-shadow: inset 0 0 0 2px #4cc9f0; }
+  #side .btn.primary {
+    width: 100%; font-size: 19px; padding: 14px; margin-top: 2px;
+    position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -10px 24px #070b1c, 0 6px 22px #ffae2b55;
+  }
+  #status { color: #9fb3ff; font-size: 13px; margin: -4px 0 0; }
+  .help { color: #8fa0d8; font-size: 12px; line-height: 1.6; }
+  .help b { color: #c7d0f2; }
+  .credit { color: #5f6a98; font-size: 11px; margin-top: auto; }
+  #results p { font-size: 18px; font-weight: 700; }
+  @media (max-width: 760px) {
+    #side { width: 100%; background: #070b1ce6; }
+  }
 </style>
 </head>
 <body>
@@ -93,24 +147,43 @@
 <div id="toasts"></div>
 
 <div class="panel show" id="menu">
-  <h1>TOWN EATER</h1>
-  <p>You are a hole in the ground. Eat the town piece by piece!</p>
-  <p>Start with bollards and bins, grow, then swallow cars, streets, houses and towers.</p>
-  <p>Rival holes are hungry too. When the whole town is eaten, <b>whoever ate the most wins.</b></p>
-  <div id="maps"></div>
-  <p id="status" style="color:#9fb3ff">Loading town…</p>
-  <p class="go">Click a map, press 1–5, or SPACE to play the selected one</p>
-  <p>← → / WASD or mouse / drag to move · P pause · M mute</p>
-  <p class="small">3D models by Polyfork (polyfork.dev), CC BY 4.0 · see CREDITS.md</p>
+  <div id="side">
+    <div class="logo">
+      <div class="pit"></div>
+      <div><h1>TOWN EATER</h1><small>Be the hole. Eat the town.</small></div>
+    </div>
+    <div class="label">Map</div>
+    <div id="maps"></div>
+    <p id="status">Loading town…</p>
+    <div class="label">Weather</div>
+    <div class="seg" id="weatherSeg"></div>
+    <div class="label">Time of day</div>
+    <div class="seg" id="timeSeg"></div>
+    <button class="btn primary" id="playBtn">PLAY</button>
+    <div class="help">
+      Eat bins and bollards, grow, then swallow cars, streets, houses and towers.
+      When the whole town is gone, <b>whoever ate the most wins</b>.<br>
+      <b>Move</b> arrows / WASD / mouse / drag · <b>1–5</b> map · <b>W</b>eather <b>T</b>ime ·
+      <b>Space</b> play · <b>P</b> pause · <b>M</b> mute
+    </div>
+    <div class="credit">3D models by Polyfork (polyfork.dev), CC BY 4.0 · see CREDITS.md</div>
+  </div>
 </div>
 <div class="panel" id="paused">
   <h1>PAUSED</h1>
-  <p class="go">Press P or tap to resume · Esc for maps</p>
+  <div class="btns">
+    <button class="btn primary" id="resumeBtn">RESUME<kbd>P</kbd></button>
+    <button class="btn" id="quitBtn">MENU<kbd>Esc</kbd></button>
+  </div>
 </div>
 <div class="panel" id="over">
   <h1 id="overTitle">TOWN EATEN!</h1>
   <div id="results"></div>
-  <p class="go">SPACE play again · N next map · Esc all maps</p>
+  <div class="btns">
+    <button class="btn primary" id="againBtn">PLAY AGAIN<kbd>Space</kbd></button>
+    <button class="btn" id="nextBtn">NEXT MAP<kbd>N</kbd></button>
+    <button class="btn" id="menuBtn">MENU<kbd>Esc</kbd></button>
+  </div>
 </div>
 
 <script type="importmap">
@@ -238,30 +311,30 @@ const DECO = {
 const CITY_CARS = Object.values(V).filter((v) => v !== V.tractor);
 const MAPS = [
   { name: 'Suburbia', blurb: 'Quiet houses, terraces and parks. A gentle start.',
-    theme: 'suburb', seed: 101, cars: [V.hatch, V.suv, V.minivan, V.townCar, V.hatch80, V.wagon70, V.sedan70, V.police, V.van],
+    theme: 'suburb', time: 'day', weather: 'clear', seed: 101, cars: [V.hatch, V.suv, V.minivan, V.townCar, V.hatch80, V.wagon70, V.sedan70, V.police, V.van],
     carCount: 12, rivals: 2, layout: [
       ['houses', 'terraces', 'houses', 'apartments'],
       ['park', 'corners', 'market', 'terraces'],
       ['houses', 'petrol', 'park', 'houses']] },
   { name: 'Countryside', blurb: 'Farms, barns, allotments and orchards. Watch for tractors.',
-    theme: 'country', seed: 202, cars: [V.tractor, V.tractor, V.hatch, V.suv, V.minivan, V.van, V.truck, V.wagon70],
+    theme: 'country', time: 'sunset', weather: 'clear', seed: 202, cars: [V.tractor, V.tractor, V.hatch, V.suv, V.minivan, V.van, V.truck, V.wagon70],
     carCount: 9, rivals: 2, layout: [
       ['farm', 'allotments', 'orchard', 'farm'],
       ['glasshouses', 'village', 'orchard', 'glasshouses'],
       ['farm', 'orchard', 'allotments', 'village']] },
   { name: 'Business Park', blurb: 'Warehouses, car parks and offices, full of trucks.',
-    theme: 'industrial', seed: 303, cars: [V.truck, V.truck, V.van, V.van, V.bus, V.hatch, V.police, V.sedan70, V.suv],
+    theme: 'industrial', time: 'day', weather: 'rain', seed: 303, cars: [V.truck, V.truck, V.van, V.van, V.bus, V.hatch, V.police, V.sedan70, V.suv],
     carCount: 14, rivals: 2, layout: [
       ['industrial', 'carpark', 'officeBlock', 'depot'],
       ['petrol', 'offices', 'depot', 'corners'],
       ['carpark', 'industrial', 'park', 'industrial']] },
   { name: 'Downtown', blurb: 'The glass tower, the market hall and busy offices.',
-    theme: 'city', seed: 404, cars: CITY_CARS, carCount: 16, rivals: 2, layout: [
+    theme: 'city', time: 'night', weather: 'clear', seed: 404, cars: CITY_CARS, carCount: 16, rivals: 2, layout: [
       ['houses', 'terraces', 'apartments', 'terraces', 'houses'],
       ['market', 'offices', 'downtown', 'officeBlock', 'corners'],
       ['park', 'petrol', 'aptTower', 'industrial', 'carpark']] },
   { name: 'Metropolis', blurb: 'Towers everywhere and three rival holes. The big one.',
-    theme: 'metro', seed: 505, cars: CITY_CARS, carCount: 22, rivals: 3, layout: [
+    theme: 'metro', time: 'night', weather: 'snow', seed: 505, cars: CITY_CARS, carCount: 22, rivals: 3, layout: [
       ['offices', 'aptTower', 'downtown', 'aptTower', 'offices'],
       ['corners', 'downtown', 'officeBlock', 'downtown', 'corners'],
       ['market', 'offices', 'park', 'officeBlock', 'apartments'],
@@ -325,17 +398,18 @@ scene.fog = new THREE.Fog(0x9ec9ef, 240, 620);
 
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.3, 1500);
 const camLook = new THREE.Vector3();
+let menuAngle = 0.6, viewShift = 0;
 
 function onResize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.fov = camera.aspect < 0.8 ? 72 : 50;
+  viewShift = -1;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', onResize);
 onResize();
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7a5a, 1.6));
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -346,7 +420,7 @@ sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
 function placeSun() {
   sun.target.position.copy(camLook);
-  sun.position.copy(camLook).add(new THREE.Vector3(45, 90, 35));
+  sun.position.copy(camLook).addScaledVector(sun.userData.dir || new THREE.Vector3(0.4, 0.8, 0.3), 110);
 }
 
 const groundMat = new THREE.MeshStandardMaterial({ color: 0x7aa860, roughness: 1 });
@@ -384,6 +458,16 @@ async function loadAssets() {
     });
     models[id] = { scene: root, parts,
       w: box.max.x - box.min.x, d: box.max.z - box.min.z, h: box.max.y - box.min.y };
+    if (id === M.lamp) {
+      const head = new THREE.Vector3(); let n = 0;
+      for (const { geo } of parts) {
+        const a = geo.attributes.position;
+        for (let i = 0; i < a.count; i++) {
+          if (a.getY(i) > box.max.y - 0.6) { head.x += a.getX(i); head.y += a.getY(i); head.z += a.getZ(i); n++; }
+        }
+      }
+      models[id].head = head.divideScalar(Math.max(1, n));
+    }
   }));
 }
 
@@ -436,6 +520,340 @@ const slabMats = {
   res: new THREE.MeshStandardMaterial({ color: 0x86b06a, roughness: 1 }),
   com: new THREE.MeshStandardMaterial({ color: 0xb4b8bf, roughness: 1 })
 };
+
+// ============================================================
+// Atmosphere: sky, sun / moon, clouds, stars, weather and night lights
+// ============================================================
+const TIMES = {
+  day: { name: 'Day', top: 0x3a86d8, horizon: 0xc4e2f7, bottom: 0x8a9aa8, grey: 0x9aa6b2,
+    sun: 0xfff1d6, sunI: 2.6, dir: [0.45, 0.8, 0.35], disc: [0.62, 0.55, -0.56], discSize: 0.9993,
+    hemiSky: 0xffffff, hemiGround: 0x6b7a5a, hemiI: 1.6, cloud: 0xffffff, night: 0, exposure: 1 },
+  sunset: { name: 'Sunset', top: 0x2b3f7a, horizon: 0xff9c63, bottom: 0x5a4048, grey: 0x7d7078,
+    sun: 0xffa868, sunI: 2.1, dir: [0.75, 0.3, -0.6], disc: [0.75, 0.08, -0.66], discSize: 0.9985,
+    hemiSky: 0xffc7a0, hemiGround: 0x5a4a52, hemiI: 1.0, cloud: 0xffb894, night: 0.55, exposure: 1.05 },
+  night: { name: 'Night', top: 0x03060f, horizon: 0x15213c, bottom: 0x090c14, grey: 0x151a24,
+    sun: 0xa8bcff, sunI: 0.7, dir: [-0.4, 0.75, -0.5], disc: [-0.45, 0.42, -0.79], discSize: 0.9996,
+    hemiSky: 0x5a6a9a, hemiGround: 0x1a1d2a, hemiI: 0.75, cloud: 0x2a3142, night: 1, exposure: 1.1 }
+};
+const WEATHERS = {
+  clear: { name: 'Clear', clouds: 7, overcast: 0, fog: [200, 600, 1.0, 2.2] },
+  rain: { name: 'Rain', clouds: 26, overcast: 0.65, fog: [90, 380, 0.8, 2.4], precip: 'rain', drops: 6000, wind: [2, 1], sound: 0.05 },
+  storm: { name: 'Storm', clouds: 32, overcast: 0.85, fog: [70, 300, 0.6, 2.0], precip: 'rain', drops: 9000, wind: [7, 3], sound: 0.09, lightning: true },
+  snow: { name: 'Snow', clouds: 22, overcast: 0.5, fog: [70, 320, 0.6, 2.2], precip: 'snow', drops: 5000, wind: [1.2, 0.4], sound: 0.025, snow: 0.6 },
+  fog: { name: 'Fog', clouds: 10, overcast: 0.45, fog: [25, 120, 0.3, 1.6], sound: 0.015 }
+};
+const TIME_KEYS = Object.keys(TIMES), WEATHER_KEYS = Object.keys(WEATHERS);
+const ATMO_KEY = 'townEater.atmosphere';
+const atmoChoice = (() => {
+  try { return Object.assign({ time: 'auto', weather: 'auto' }, JSON.parse(localStorage.getItem(ATMO_KEY))); }
+  catch (e) { return { time: 'auto', weather: 'auto' }; }
+})();
+const atmo = { time: TIMES.day, weather: WEATHERS.clear, nightK: 0, flash: 0, bolt: 6, thunder: -1 };
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x6b7a5a, 1.6);
+scene.add(hemi);
+
+// soft radial sprite used for every glow
+const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+
+const skyU = {
+  uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uBottom: { value: new THREE.Color() },
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() },
+  uSunSize: { value: 0.999 }, uFlash: { value: 0 }
+};
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
+  uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+  vertexShader: `varying vec3 vDir;
+    void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }`,
+  fragmentShader: `uniform vec3 uTop, uHorizon, uBottom, uSunColor, uSunDir; uniform float uSunSize, uFlash; varying vec3 vDir;
+    void main() {
+      vec3 d = normalize(vDir);
+      vec3 c = d.y > 0.0 ? mix(uHorizon, uTop, pow(d.y, 0.5)) : mix(uHorizon, uBottom, clamp(-d.y * 4.0, 0.0, 1.0));
+      float s = max(dot(d, normalize(uSunDir)), 0.0);
+      c += uSunColor * (smoothstep(uSunSize, uSunSize + 0.0003, s) * 1.6 + pow(s, 90.0) * 0.4 + pow(s, 8.0) * 0.12);
+      gl_FragColor = vec4(c + vec3(0.75, 0.8, 1.0) * uFlash, 1.0);
+      #include <colorspace_fragment>
+    }`
+}));
+sky.frustumCulled = false;
+sky.renderOrder = -10;
+scene.add(sky);
+
+const stars = (() => {
+  const n = 1400, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const u = Math.random() * Math.PI * 2, v = Math.acos(Math.random() * 0.95);
+    pos.set([Math.sin(v) * Math.cos(u) * 850, Math.cos(v) * 850, Math.sin(v) * Math.sin(u) * 850], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.8, sizeAttenuation: false,
+    transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  p.frustumCulled = false;
+  sky.add(p);
+  return p;
+})();
+
+// low-poly clouds drifting high above the town
+const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+const cloudGeos = [0, 1, 2, 3].map((v) => {
+  const r = mulberry32(77 + v), parts = [];
+  const n = 5 + Math.floor(r() * 4);
+  for (let i = 0; i < n; i++) {
+    const s = 7 + r() * 9;
+    parts.push(new THREE.IcosahedronGeometry(s, 1).scale(1, 0.6, 1)
+      .translate((i - n / 2) * 9 + r() * 4, r() * 4, (r() - 0.5) * 12));
+  }
+  return mergeBoxes(parts);
+});
+const clouds = [];
+for (let i = 0; i < 36; i++) {
+  const c = new THREE.Mesh(cloudGeos[i % 4], cloudMat);
+  c.position.set(rand(-450, 450), rand(95, 150), rand(-450, 450));
+  c.rotation.y = rand(0, Math.PI);
+  c.scale.setScalar(rand(0.7, 1.4));
+  scene.add(c);
+  clouds.push(c);
+}
+
+// rain streaks and snowflakes: positions wrap around the camera in the shader
+const PRECIP_SIZE = 150, PRECIP_H = 80;
+function makePrecip(kind, count) {
+  const rain = kind === 'rain';
+  const verts = rain ? 2 : 1;
+  const pos = new Float32Array(count * verts * 3), end = new Float32Array(count * verts), seed = new Float32Array(count * verts);
+  for (let i = 0; i < count; i++) {
+    const x = Math.random() * PRECIP_SIZE, y = Math.random() * PRECIP_H, z = Math.random() * PRECIP_SIZE, s = Math.random();
+    for (let v = 0; v < verts; v++) { pos.set([x, y, z], (i * verts + v) * 3); end[i * verts + v] = v; seed[i * verts + v] = s; }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aEnd', new THREE.BufferAttribute(end, 1));
+  g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  const uniforms = { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector2() },
+    uOpacity: { value: 1 }, uSpeed: { value: rain ? 34 : 2.6 }, uColor: { value: new THREE.Color(rain ? 0xaec2dd : 0xffffff) } };
+  const mat = new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false,
+    vertexShader: `uniform float uTime, uSpeed; uniform vec3 uCenter; uniform vec2 uWind; attribute float aEnd, aSeed;
+      const float S = ${PRECIP_SIZE.toFixed(1)}, H = ${PRECIP_H.toFixed(1)};
+      void main() {
+        vec3 p = position;
+        float sp = uSpeed * (0.75 + 0.5 * aSeed);
+        p.y = mod(p.y - uTime * sp, H);
+        p.xz += uWind * uTime;
+        ${rain ? '' : 'p.x += sin(uTime * 1.3 + aSeed * 40.0) * 0.9; p.z += cos(uTime * 1.1 + aSeed * 30.0) * 0.7;'}
+        p.x = uCenter.x + mod(p.x - uCenter.x + S * 0.5, S) - S * 0.5;
+        p.z = uCenter.z + mod(p.z - uCenter.z + S * 0.5, S) - S * 0.5;
+        ${rain ? 'p -= normalize(vec3(uWind.x, -sp, uWind.y)) * aEnd * 1.6;' : ''}
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = ${rain ? '1.0' : '(0.18 + 0.14 * aSeed) * 900.0 / max(1.0, -mv.z)'};
+      }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uOpacity;
+      void main() {
+        ${rain ? 'float a = 0.4;' : 'float a = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)) * 0.95;'}
+        gl_FragColor = vec4(uColor, a * uOpacity);
+        #include <colorspace_fragment>
+      }`
+  });
+  const obj = rain ? new THREE.LineSegments(g, mat) : new THREE.Points(g, mat);
+  obj.frustumCulled = false;
+  obj.visible = false;
+  scene.add(obj);
+  return obj;
+}
+const precip = { rain: makePrecip('rain', 9000), snow: makePrecip('snow', 5000) };
+
+// light that follows your hole after dark, so you can see what you eat
+const holeLight = new THREE.PointLight(0xcfe9ff, 0, 30, 1.2);
+scene.add(holeLight);
+
+// street-lamp glows: a halo at the lamp head and a warm pool on the ground
+const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const lampPoolMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffb867, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, toneMapped: false });
+const lampHaloMat = new THREE.PointsMaterial({ map: glowTex, color: 0xffd9a0, size: 6, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, toneMapped: false });
+const headMat = new THREE.PointsMaterial({ map: glowTex, color: 0xfff4d8, size: 2.4, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, toneMapped: false });
+const tailMat = new THREE.PointsMaterial({ map: glowTex, color: 0xff3a2a, size: 1.4, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, toneMapped: false });
+const beamMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xfff0c8, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, toneMapped: false });
+
+function buildLampGlows(lamps) {
+  if (!lamps.length) return;
+  const head = models[M.lamp].head;
+  const pool = new THREE.InstancedMesh(poolGeo, lampPoolMat, lamps.length);
+  pool.frustumCulled = false;
+  const pos = new Float32Array(lamps.length * 3);
+  lamps.forEach((l, i) => {
+    const c = Math.cos(l.rot), s = Math.sin(l.rot);
+    const hx = l.x + head.x * c + head.z * s, hz = l.z - head.x * s + head.z * c;
+    pos.set([hx, head.y + 0.05, hz], i * 3);
+    pool.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(hx, 0.09, hz),
+      new THREE.Quaternion(), new THREE.Vector3(15, 1, 15)));
+    l.piece.glow = () => {
+      pool.setMatrixAt(i, ZERO); pool.instanceMatrix.needsUpdate = true;
+      halo.geometry.attributes.position.setY(i, -1e4); halo.geometry.attributes.position.needsUpdate = true;
+    };
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const halo = new THREE.Points(g, lampHaloMat);
+  halo.frustumCulled = false;
+  town.add(pool, halo);
+}
+
+function addCarLights(obj, mdl) {
+  const hw = mdl.w * 0.32, fz = mdl.d / 2, y = Math.min(0.75, mdl.h * 0.35);
+  const pts = (arr, mat) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    return new THREE.Points(g, mat);
+  };
+  obj.add(pts([-hw, y, fz, hw, y, fz], headMat));
+  obj.add(pts([-hw, y, -fz, hw, y, -fz], tailMat));
+  const beam = new THREE.Mesh(poolGeo, beamMat);
+  beam.scale.set(4.5, 1, 10);
+  beam.position.set(0, 0.08, fz + 4.5);
+  obj.add(beam);
+}
+
+// gentle filtered noise for rain, wind and storms
+let ambient = null;
+function updateAmbience() {
+  const vol = muted || !(state === 'playing' || state === 'menu') ? 0 : (atmo.weather.sound || 0);
+  if (!ambient) {
+    if (!vol || !actx) return;
+    const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const filter = actx.createBiquadFilter(); filter.type = 'lowpass';
+    const gain = actx.createGain(); gain.gain.value = 0;
+    src.connect(filter).connect(gain).connect(actx.destination);
+    src.start();
+    ambient = { filter, gain };
+  }
+  const rainy = atmo.weather.precip === 'rain';
+  ambient.filter.frequency.setTargetAtTime(rainy ? 2200 : 420, actx.currentTime, 0.3);
+  ambient.gain.gain.setTargetAtTime(vol, actx.currentTime, 0.5);
+}
+function thunder() {
+  if (muted || !actx) return;
+  const len = actx.sampleRate * 2.5;
+  const buf = actx.createBuffer(1, len, actx.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { last = last * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = last * 6 * Math.pow(1 - i / len, 2); }
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const g = actx.createGain(); g.gain.value = 0.5;
+  src.connect(g).connect(actx.destination);
+  src.start();
+}
+
+const baseColors = new Map();
+function tint(mat, hex, toward, k) {
+  if (!baseColors.has(mat)) baseColors.set(mat, hex);
+  mat.color.setHex(baseColors.get(mat)).lerp(new THREE.Color(toward), k);
+}
+
+function resolveAtmosphere() {
+  const t = atmoChoice.time === 'auto' ? map.time : atmoChoice.time;
+  const w = atmoChoice.weather === 'auto' ? map.weather : atmoChoice.weather;
+  return [t, w];
+}
+
+function applyAtmosphere() {
+  const [tk, wk] = resolveAtmosphere();
+  const T = TIMES[tk], W = WEATHERS[wk];
+  Object.assign(atmo, { time: T, weather: W, tk, wk });
+  const oc = W.overcast;
+  const c = (hex) => new THREE.Color(hex);
+  skyU.uTop.value.copy(c(T.top)).lerp(c(T.grey), oc);
+  skyU.uHorizon.value.copy(c(T.horizon)).lerp(c(T.grey), oc * 0.9);
+  skyU.uBottom.value.copy(c(T.bottom));
+  skyU.uSunColor.value.copy(c(T.sun)).multiplyScalar(1 - oc * 0.95);
+  skyU.uSunDir.value.set(...T.disc);
+  skyU.uSunSize.value = T.discSize;
+  scene.fog.color.copy(skyU.uHorizon.value);
+  scene.background.copy(skyU.uHorizon.value);
+  sun.color.setHex(T.sun);
+  sun.intensity = T.sunI * (1 - oc * 0.75);
+  sun.userData.dir = new THREE.Vector3(...T.dir).normalize();
+  hemi.color.setHex(T.hemiSky);
+  hemi.groundColor.setHex(T.hemiGround);
+  hemi.userData.base = T.hemiI * (1 - oc * 0.2);
+  hemi.intensity = hemi.userData.base;
+  renderer.toneMappingExposure = T.exposure;
+  cloudMat.color.setHex(T.cloud).lerp(c(T.grey), oc * 0.6);
+  clouds.forEach((cl, i) => { cl.visible = i < W.clouds; });
+  stars.material.opacity = T.night >= 1 ? 1 - oc : 0;
+  atmo.nightK = Math.min(1, T.night + oc * 0.35);
+  for (const m of [lampPoolMat, lampHaloMat, headMat, tailMat, beamMat]) m.opacity = atmo.nightK;
+  lampPoolMat.opacity *= 0.55; beamMat.opacity *= 0.35;
+  for (const [k, p] of Object.entries(precip)) {
+    p.visible = W.precip === k;
+    p.material.uniforms.uWind.value.set(...(W.wind || [0, 0]));
+    p.geometry.setDrawRange(0, (W.drops || 0) * (k === 'rain' ? 2 : 1));
+    p.material.uniforms.uColor.value.setHex(k === 'rain' ? (T.night >= 1 ? 0x6f7f99 : 0xaec2dd) : 0xffffff);
+  }
+  // snow settles on grass and lots; rain makes the asphalt shine
+  const snowK = W.snow || 0;
+  tint(groundMat, THEMES[map.theme].ground, 0xeef3f8, snowK);
+  tint(grassMat, 0x79b25a, 0xf2f6fa, snowK);
+  tint(slabMats.res, 0x86b06a, 0xeef3f8, snowK * 0.9);
+  asphaltMat.roughness = W.precip === 'rain' ? 0.35 : 0.95;
+  atmo.bolt = rand(3, 8);
+  updateAmbience();
+}
+
+function updateAtmosphere(dt) {
+  const t = performance.now() / 1000;
+  sky.position.copy(camera.position);
+  for (const p of Object.values(precip)) {
+    if (!p.visible) continue;
+    p.material.uniforms.uTime.value = t;
+    p.material.uniforms.uCenter.value.set(camLook.x, 0, camLook.z);
+  }
+  for (const c of clouds) {
+    if (!c.visible) continue;
+    c.position.x += dt * (2 + (atmo.weather.wind ? atmo.weather.wind[0] : 0));
+    if (c.position.x > CENTER.x + 480) c.position.x = CENTER.x - 480;
+  }
+  // fog thickens with distance from the camera to what it looks at
+  const [n0, f0, nk, fk] = atmo.weather.fog;
+  const dist = camera.position.distanceTo(camLook);
+  scene.fog.near = Math.max(n0, dist * nk);
+  scene.fog.far = Math.max(f0, dist * fk);
+  // lightning
+  if (atmo.weather.lightning) {
+    atmo.bolt -= dt;
+    if (atmo.bolt <= 0) { atmo.bolt = rand(4, 10); atmo.flash = 0.45; atmo.thunder = rand(0.4, 1.4); }
+    if (atmo.thunder > 0) { atmo.thunder -= dt; if (atmo.thunder <= 0) thunder(); }
+  }
+  atmo.flash = Math.max(0, atmo.flash - dt);
+  const f = atmo.flash > 0.32 || (atmo.flash > 0.08 && atmo.flash < 0.2) ? 1 : 0;
+  skyU.uFlash.value = f * 0.5;
+  hemi.intensity = hemi.userData.base + f * 3;
+  // the player's own light after dark
+  if (player && atmo.nightK > 0) {
+    holeLight.position.set(player.x, 4 + player.shown * 1.2, player.z + 2);
+    holeLight.distance = 22 + player.shown * 3;
+    holeLight.intensity = atmo.nightK * (40 + player.shown * 12);
+  } else {
+    holeLight.intensity = 0;
+  }
+}
 
 // ============================================================
 // Instancing for tiles, roads and props
@@ -505,9 +923,7 @@ function setMap(i) {
   const span = Math.max(TOWN_W, TOWN_D * 1.6);
   OVERVIEW_POS.set(CENTER.x, span * 0.58, CENTER.z + span * 0.62);
   const th = THEMES[map.theme];
-  scene.background.setHex(th.sky);
-  scene.fog.color.setHex(th.sky);
-  groundMat.color.setHex(th.ground);
+  applyAtmosphere();
   pit.scale.set(TOWN_W + ROAD_W + 2, TOWN_D + ROAD_W + 2, 1);
   pit.position.set(CENTER.x, -0.05, CENTER.z);
   ground.position.set(CENTER.x, -0.08, CENTER.z);
@@ -541,11 +957,13 @@ function buildTown() {
     return p;
   };
   const sizeOf = (w, d) => Math.hypot(w, d) / 2;
+  const lamps = [];
   const addProp = (tile, key, x, z, rotY) => {
     const mdl = models[M[key]];
     const p = addPiece({ kind: 'prop', key, label: LABEL[key], x, z,
       size: sizeOf(mdl.w, mdl.d), area: mdl.w * mdl.d });
     addInst('prop:' + key, p, x, 0.05, z, rotY);
+    if (key === 'lamp') lamps.push({ piece: p, x, z, rot: rotY });
     tile.children.push(p);
     return p;
   };
@@ -689,6 +1107,7 @@ function buildTown() {
       else pl.piece.inst = inst;
     }
   }
+  buildLampGlows(lamps);
 }
 
 function fallingVisual(p) {
@@ -729,6 +1148,7 @@ function spawnCar() {
     const id = pick(map.cars);
     const mdl = models[id];
     const obj = mdl.scene.clone(true);
+    addCarLights(obj, mdl);
     town.add(obj);
     const slow = id === V.tractor ? 0.5 : 1;
     const car = { kind: 'car', key: id === V.tractor ? 'tractor' : 'car',
@@ -825,6 +1245,7 @@ function eat(h, p) {
   h.r = Math.min(R_MAX, Math.sqrt(h.r * h.r + GROW * p.size * p.size));
   if (p.inst) p.inst.hide(p.instIdx);
   if (p.paintInst) p.paintInst.hide(p.paintIdx);
+  if (p.glow) p.glow();
   if (p.kind === 'road' || p.kind === 'tile' || p.kind === 'lot') groundLeft--;
   const obj = fallingVisual(p);
   falling.push({ obj, h, t: 0, x0: obj.position.x, y0: obj.position.y, z0: obj.position.z,
@@ -918,11 +1339,13 @@ window.addEventListener('keydown', (e) => {
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
   if (e.repeat) return;
   keys[k] = true;
-  if (k === 'm') muted = !muted;
+  if (k === 'm') { muted = !muted; updateAmbience(); }
   if (state === 'menu') {
-    if (k >= '1' && k <= String(MAPS.length)) startMap(Number(k) - 1);
-    else if (k === 'arrowright' || k === 'd') previewMap((mapIndex + 1) % MAPS.length);
-    else if (k === 'arrowleft' || k === 'a') previewMap((mapIndex + MAPS.length - 1) % MAPS.length);
+    if (k >= '1' && k <= String(MAPS.length)) previewMap(Number(k) - 1);
+    else if (k === 'arrowdown' || k === 'arrowright') previewMap((mapIndex + 1) % MAPS.length);
+    else if (k === 'arrowup' || k === 'arrowleft') previewMap((mapIndex + MAPS.length - 1) % MAPS.length);
+    else if (k === 'w') cycleChoice('weather');
+    else if (k === 't') cycleChoice('time');
     else if (k === ' ' || k === 'enter') startMap(mapIndex);
   } else if (state === 'over') {
     if (k === ' ' || k === 'enter') startMap(mapIndex);
@@ -948,12 +1371,17 @@ function pointerToTarget(e) {
 }
 window.addEventListener('pointermove', (e) => { if (state === 'playing') pointerToTarget(e); });
 window.addEventListener('pointerdown', (e) => {
-  if (e.target.closest && e.target.closest('.card')) return;   // map cards handle themselves
+  if (e.target.closest && e.target.closest('button, #side')) return;   // menus handle themselves
   if (state === 'playing') pointerToTarget(e);
   else if (state === 'paused') togglePause();
-  else if (state === 'over') startMap(mapIndex);
-  else if (state === 'menu') startMap(mapIndex);
 });
+const onClick = (id, fn) => document.getElementById(id).addEventListener('click', fn);
+onClick('playBtn', () => { if (state === 'menu') startMap(mapIndex); });
+onClick('resumeBtn', () => togglePause());
+onClick('quitBtn', () => toMenu());
+onClick('againBtn', () => startMap(mapIndex));
+onClick('nextBtn', () => startMap((mapIndex + 1) % MAPS.length));
+onClick('menuBtn', () => toMenu());
 
 function updatePlayer(dt) {
   let dx = 0, dz = 0;
@@ -1021,17 +1449,47 @@ function renderMapCards() {
   const res = loadResults();
   mapsEl.innerHTML = MAPS.map((m, i) => {
     const r = res[i];
-    const best = r ? `Best ${r.best}%${r.wins ? ` · ${r.wins} win${r.wins > 1 ? 's' : ''}` : ''}` : 'Not played yet';
+    const best = r ? `Best ${r.best}%` + (r.wins ? `<br>${r.wins} win${r.wins > 1 ? 's' : ''}` : '') : '—';
     return `<button class="card${i === mapIndex ? ' sel' : ''}" data-i="${i}">` +
-      `<h3><span class="num">${i + 1}</span>${m.name}</h3>` +
-      `<small>${m.blurb}</small>` +
-      `<small>${m.layout[0].length}×${m.layout.length} blocks · ${m.rivals} rivals</small>` +
-      `<div class="best">${best}</div></button>`;
+      `<span class="num">${i + 1}</span>` +
+      `<span><b>${m.name}</b><small>${m.blurb}</small>` +
+      `<small>${m.layout[0].length}×${m.layout.length} blocks · ${m.rivals} rivals · ` +
+      `${TIMES[m.time].name.toLowerCase()}, ${WEATHERS[m.weather].name.toLowerCase()}</small></span>` +
+      `<span class="best">${best}</span></button>`;
   }).join('');
   for (const b of mapsEl.querySelectorAll('.card')) {
-    b.addEventListener('pointerenter', () => { if (state === 'menu') previewMap(Number(b.dataset.i)); });
-    b.addEventListener('click', () => { if (state === 'menu') startMap(Number(b.dataset.i)); });
+    b.addEventListener('click', () => {
+      if (state !== 'menu') return;
+      const i = Number(b.dataset.i);
+      if (i === mapIndex) startMap(i); else previewMap(i);
+    });
   }
+  renderChoices();
+}
+
+const ICONS = { auto: '✨', clear: '☀️', rain: '🌧️', storm: '⛈️', snow: '❄️', fog: '🌫️',
+                day: '🌤️', sunset: '🌇', night: '🌙' };
+function renderChoices() {
+  const seg = (el, kind, keys, table) => {
+    document.getElementById(el).innerHTML = ['auto', ...keys].map((k) =>
+      `<button data-k="${k}" class="${atmoChoice[kind] === k ? 'on' : ''}">${ICONS[k]} ` +
+      `${k === 'auto' ? 'Map default' : table[k].name}</button>`).join('');
+    for (const b of document.querySelectorAll(`#${el} button`)) {
+      b.addEventListener('click', () => setChoice(kind, b.dataset.k));
+    }
+  };
+  seg('weatherSeg', 'weather', WEATHER_KEYS, WEATHERS);
+  seg('timeSeg', 'time', TIME_KEYS, TIMES);
+}
+function setChoice(kind, k) {
+  atmoChoice[kind] = k;
+  try { localStorage.setItem(ATMO_KEY, JSON.stringify(atmoChoice)); } catch (e) {}
+  applyAtmosphere();
+  renderChoices();
+}
+function cycleChoice(kind) {
+  const keys = ['auto', ...(kind === 'weather' ? WEATHER_KEYS : TIME_KEYS)];
+  setChoice(kind, keys[(keys.indexOf(atmoChoice[kind]) + 1) % keys.length]);
 }
 
 const boardEl = document.getElementById('board');
@@ -1091,6 +1549,7 @@ function toMenu() {
   state = 'menu';
   renderMapCards();
   showPanel('menu');
+  updateAmbience();
 }
 
 function startMap(i) {
@@ -1109,16 +1568,18 @@ function startMap(i) {
   for (let c = 0; c < map.carCount; c++) spawnCar();
   pointerTarget = null;
   elapsed = 0;
-  mapNameEl.textContent = `${mapIndex + 1}. ${map.name}`;
+  mapNameEl.textContent = `${mapIndex + 1}. ${map.name}  ${ICONS[atmo.tk]}${atmo.wk === 'clear' ? '' : ICONS[atmo.wk]}`;
   hudEl.style.visibility = 'visible';
   state = 'playing';
   showPanel(null);
   updateHUD();
   beep(520, 0.12, 'triangle');
+  updateAmbience();
 }
 function togglePause() {
   if (state === 'playing') { state = 'paused'; showPanel('paused'); }
   else if (state === 'paused') { state = 'playing'; showPanel(null); }
+  updateAmbience();
 }
 function finish() {
   state = 'over';
@@ -1129,11 +1590,12 @@ function finish() {
   document.getElementById('overTitle').textContent =
     winner.isPlayer ? 'YOU ATE THE TOWN!' : `${winner.name.toUpperCase()} WINS!`;
   document.getElementById('results').innerHTML =
-    `<p>${map.name}</p>` +
+    `<p style="color:#9aa6d8">${map.name} · ${atmo.time.name} · ${atmo.weather.name}</p>` +
     ranked.map((h, i) => `<p style="color:${h.css}">${i + 1}. ${h.name} · ${pct(h.town).toFixed(0)}% of the town</p>`).join('') +
     `<p>Town eaten in ${mins}:${secs}</p>`;
   showPanel('over');
   updateHUD();
+  updateAmbience();
   beep(winner.isPlayer ? 880 : 160, 0.5, winner.isPlayer ? 'triangle' : 'sawtooth', 0.06);
 }
 
@@ -1202,8 +1664,19 @@ function updateVisuals(dt) {
     const r = player.shown;
     desired.set(player.x, 16 + r * 3.2, player.z + 9 + r * 1.8);
     look.set(player.x, 0, player.z);
-  } else {
+  } else if (state === 'over') {
     desired.copy(OVERVIEW_POS); look.copy(CENTER);
+  } else {
+    menuAngle += dt * 0.05;
+    const span = Math.max(TOWN_W, TOWN_D * 1.4);
+    desired.set(CENTER.x + Math.sin(menuAngle) * span * 0.8, span * 0.42, CENTER.z + Math.cos(menuAngle) * span * 0.8);
+    look.copy(CENTER);
+  }
+  const shift = (state === 'menu' || state === 'loading') && window.innerWidth > 760 ? 215 : 0;
+  if (shift !== viewShift) {
+    viewShift = shift;
+    if (shift) camera.setViewOffset(window.innerWidth, window.innerHeight, -shift, 0, window.innerWidth, window.innerHeight);
+    else camera.clearViewOffset();
   }
   const k = Math.min(1, dt * 3);
   camera.position.lerp(desired, k);
@@ -1211,6 +1684,7 @@ function updateVisuals(dt) {
   camera.lookAt(camLook);
   placeSun();
   fadeOccluders(dt, following);
+  updateAtmosphere(dt);
 }
 
 // Buildings between the camera and your hole turn see-through
