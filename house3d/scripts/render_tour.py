@@ -42,12 +42,39 @@ if not os.path.exists(mpath):
 w = int(o["width"])
 sc.render.resolution_x, sc.render.resolution_y = w, int(w * 9 / 16) // 2 * 2
 os.makedirs(o["out"], exist_ok=True)
+# Fans spin far faster than 24 fps can show (they strobe), so they stand still in the film.
+for ob in bpy.data.objects:
+    if ob.name.startswith("ceiling_fan") and ob.animation_data:
+        ob.animation_data_clear()
+anim = [ob for ob in bpy.data.objects if ob.animation_data and ob.animation_data.action
+        and ob.name != "Cam_Tour"]
+
+
+def signature():
+    """What the frame shows: camera pose and lens plus every animated object's state. Frames
+    with the same signature as the one before (the pauses in each room) are copied, not rendered."""
+    cam = sc.camera
+    sig = [round(v, 5) for r in cam.matrix_world for v in r] + [round(cam.data.lens, 3)]
+    for ob in anim:
+        sig += [ob.hide_render, ob.hide_viewport] + [round(v, 5) for r in ob.matrix_world for v in r]
+    return sig
+
+
+import shutil
+prev_sig, prev_path = None, None
 end = int(o["end"]) or sc.frame_end
 for fr in range(int(o["start"]), end + 1, int(o["step"])):
     path = os.path.join(os.path.abspath(o["out"]), f"f{fr:05d}.png")
-    if os.path.exists(path):
-        continue
     sc.frame_set(fr)
+    sig = signature()
+    if os.path.exists(path):
+        prev_sig, prev_path = sig, path
+        continue
+    if sig == prev_sig and prev_path and o.get("dedupe", "1") == "1":
+        shutil.copyfile(prev_path, path)
+        print("COPY", fr, flush=True)
+        continue
+    prev_sig, prev_path = sig, path
     t = time.time()
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)

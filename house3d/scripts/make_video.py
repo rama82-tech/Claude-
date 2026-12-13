@@ -68,8 +68,9 @@ music = os.path.join(a.frames, "music.wav")
 cmd = ["ffmpeg", "-y", "-framerate", f"{src_fps}", "-i", os.path.join(tmp, "p%05d.png")]
 if os.path.exists(music):
     cmd += ["-i", music]
-cmd += ["-vf", f"minterpolate=fps={fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1",
-        "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+if a.step > 1:   # frames were skipped: synthesise the in-betweens
+    cmd += ["-vf", f"minterpolate=fps={fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"]
+cmd += ["-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
 if os.path.exists(music):
     cmd += ["-c:a", "aac", "-b:a", "192k", "-shortest"]
 cmd += [a.out]
