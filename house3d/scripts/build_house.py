@@ -1420,9 +1420,15 @@ wall_mirror("Mirror_B1L", 6.5, 12.7, "N", 5.6, 2.6, 2.0, c)
 # ---- PARKING / PORCH ------------------------------------------------------
 planter_box("PlanterBox", 20.2, 39.2, "N", 1.9)
 place("pg_agave", 20.2, 39.2, "N", z=1.4, h=1.6)
-place("pg_fig", 20.3, 34.7, h=4.5)
+place("pg_fig", 26.9, 29.95, h=4.5)
+for k in range(17):                                   # slatted teak feature wall along the parking bay
+    t0 = 30.2 + k * 0.52
+    wbox(f"ParkSlat{k}", 28.05, t0, 28.25, t0 + 0.32, 0.0, 8.0, M_WOODCHOP, bevel=0.01)
+wbox("ParkPlanter", 27.3, 30.2, 28.05, 39.0, 0.0, 1.3, "stone", bevel=0.02)
+for k, t_ in enumerate((31.5, 34.0, 36.5, 38.4)):
+    place("pg_agave", 27.7, t_, z=1.3, h=1.5)
 place("pg_agave", 16.8, 34.8, h=2.0)
-wbox("ParkLamp", 28.15, 34.0, 28.25, 34.6, 6.4, 7.0, GL_WARM)
+wbox("ParkLamp", 27.95, 34.0, 28.05, 34.6, 6.4, 7.0, GL_WARM)
 light("ParkLampL", "POINT", 27.8, 34.3, 6.7, 0, 25, (1.0, 0.75, 0.45), 0.2)
 downlight(24.6, 33.5, 25)
 place("tree_small_02", -7.0, 48.0, h=15)
