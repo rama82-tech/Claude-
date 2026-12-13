@@ -1,7 +1,8 @@
 # Samrat City Plot 54(S)&55: 3D home tour in Blender
 
 The source is a 2D concept plan (AnnaiBharath Housing, DWG 1, Rev 02, dated 30.06.26, **scale NTS**). It's built
-here as a furnished Blender model with Poly Haven models, textures and HDRI skies, three interior
+here as a furnished Blender model: **Poliigon** furniture and decor, **Poly Haven** lighting (HDRI
+skies and light fixtures) and Poly Haven surface textures, three interior
 styles, a time-of-day slider, a first-person walk, a dollhouse view, and a guided tour with room labels
 and music generated in code.
 
@@ -63,7 +64,8 @@ counter sits under the second landing, facing the kitchen.
 | Floors (hall / beds) | 3m grey porcelain, satin / grey-oak laminate | light oak planks | warm marble tiles / walnut herringbone |
 | Walls | white plaster | warm-white rough plaster | beige plaster |
 | Wood | black oak | oak | walnut, lacquered |
-| Upholstery | charcoal weave, teddy boucle | oat linen, cream boucle | emerald velvet, cognac leather (chesterfield) |
+| Seating | Poliigon Reversi grey leather sofa, Leya wingback chair, Nimbus coffee table | modelled oat-linen sofa, Poliigon Zion leather chair, round oak table | Poliigon Formentera leather sofa, two Leya wingbacks, brass drum table |
+| Upholstery | charcoal weave, teddy boucle | oat linen, cream boucle | emerald velvet, cognac leather |
 | Stone (counters, dining top) | white marble | terrazzo | Calacatta-style marble with brass |
 | Kitchen fronts | matte charcoal | sage green | walnut |
 | Metal | matte black | brushed steel | polished brass |
@@ -72,7 +74,8 @@ counter sits under the second landing, facing the kitchen.
 Every style has a six-seat set dining table (charger, plate, glass, napkin and cutlery at each seat,
 fruit bowl, candles), made beds with layered pillows and throws, rugs, abstract art, plants, table
 and floor lamps, curtains, a TV wall, an L-shaped kitchen with stone counters, hob, chimney, sink,
-fridge and styled countertops, and wall-hung bath fittings with glass showers. The pooja has a
+fridge and styled countertops, and bathrooms with Poliigon basins, toilets and rain shower heads
+behind glass screens. The pooja has a
 backlit jaali mandir, brass diyas and a marigold garland.
 
 **Light:** a sun lamp tracks the real sun path (rising over the road to the east, setting behind
@@ -84,13 +87,25 @@ through and still reflects, and floors use satin and gloss coats for soft reflec
 living hall → dining → pooja → kitchen → store → staircase & breakfast bar → Bedroom 1 → Bath 1 →
 Bedroom 2 & study → Bath 2 → back to the hall → rise to the dollhouse view.
 
+### Where each piece comes from
+
+| Source | Pieces |
+|---|---|
+| **Poliigon** (free models, [poliigon.com](https://www.poliigon.com/models/free)) | sofas (Reversi, Formentera), armchairs (Leya wingback + footrest, Zion), Nimbus coffee table, Shoreline rug, kitchen sink, microwave, basins, toilets, rain shower heads, teapot, cups, jug, vases, utensil jar, mortar and pestle, cheese platter, serving board, whiskey glasses, rattan trays, terracotta pot, fiddle-leaf fig, monstera, agave, echeveria and orchid plants |
+| **Poly Haven** (CC0) | the four HDRI skies (morning, noon, sunset, night), chandeliers, pendant and lantern lights, brass diya lantern and candle holders, ceiling fans, the two garden trees, and floor/wall/fabric textures |
+| Modelled in `build_house.py` | beds, wardrobes, dressers, nightstands, side tables, dining table and chairs, bar stools, Scandinavian sofa, console, mirrors, shelves, books, fruit, brass pooja vessels, kitchen cabinets, vanities, mandir |
+
+Poliigon's free library has no beds, wardrobes, dining sets, fans or trees, so those are modelled
+(or, for fans and trees, kept from Poly Haven).
+
 ## 3. Files
 
 | Path | What it is |
 |---|---|
 | `plan.json` | The plan as walls, openings and rooms in feet (made by `scripts/make_plan.py`) |
 | `scripts/build_floorplan.py` | Shell builder: walls, openings, floors, ceilings |
-| `scripts/fetch_polyhaven.py` | Downloads the CC0 Poly Haven models, textures and HDRIs used |
+| `scripts/fetch_poliigon.py` | Downloads the free Poliigon furniture and decor models (no key needed) |
+| `scripts/fetch_polyhaven.py` | Downloads the CC0 Poly Haven light fixtures, textures and HDRIs |
 | `scripts/build_house.py` | Builds the full house, styles, lights, cameras and tour into `home_tour.blend` |
 | `scripts/home_core.py` | Runtime embedded in the .blend: style switch, time of day, walk/dollhouse, tour, music, mute |
 | `scripts/render_views.py`, `render_tour.py`, `make_video.py` | Stills, tour frames, final MP4 |
@@ -99,7 +114,8 @@ Bedroom 2 & study → Bath 2 → back to the hall → rise to the dollhouse view
 ### Rebuild
 
 ```bash
-python3 scripts/fetch_polyhaven.py blender/assets          # ~300 MB, CC0
+python3 scripts/fetch_poliigon.py blender/assets           # ~750 MB, free Poliigon models (Pillow scales 8K maps to 1K)
+python3 scripts/fetch_polyhaven.py blender/assets          # CC0 lights, textures, HDRIs
 blender -b -P scripts/build_house.py -- --plan plan.json --assets blender/assets --out blender/home_tour.blend
 ```
 

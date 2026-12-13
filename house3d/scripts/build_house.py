@@ -334,6 +334,7 @@ M_CRYSTAL = paint("Crystal", (1, 1, 1), 0.0, trans=1.0)
 M_GOLD = paint("Brass", (0.95, 0.7, 0.35), 0.2, 1.0)
 M_MARIGOLD = paint("Marigold", (1.0, 0.42, 0.02), 0.7, sheen=0.5)
 M_TV = paint("TVScreen", (0.005, 0.005, 0.006), 0.04, coat=1.0)
+M_RATTAN = paint("Rattan", (0.55, 0.38, 0.2), 0.75, sheen=0.3)
 GL_WARM = glow("Glow_Bulb", (1.0, 0.78, 0.5), 12.0, base=(1, 1, 1))
 GL_SHADE = glow("Glow_Shade", (1.0, 0.72, 0.42), 3.0, base=(0.95, 0.9, 0.82), temp_shade=True)
 GL_STRIP = glow("Glow_Strip", (1.0, 0.75, 0.45), 18.0, base=(0.9, 0.9, 0.9))
@@ -474,6 +475,61 @@ class It:
 LIB = {}
 
 
+# Poliigon (free) furniture and decor: key -> (asset id, turn in degrees so the front faces -Y)
+PG = {
+    "pg_sofa_reversi": (4291, -90), "pg_sofa_formentera": (7877, 0), "pg_chair_leya": (4266, -90),
+    "pg_chair_zion": (4277, -90), "pg_table_nimbus": (4285, 0), "pg_rug_shoreline": (4048, 0),
+    "pg_basin": (4064, 0), "pg_toilet": (4075, 0), "pg_faucet": (7663, 0), "pg_shower": (7765, 0),
+    "pg_kitchen_sink": (4057, 0), "pg_microwave": (7780, 0), "pg_teapot": (3322, 0),
+    "pg_utensils": (3441, 0), "pg_mortar": (3431, 0), "pg_platter": (3502, 0), "pg_tray": (7605, 0),
+    "pg_glasses": (7634, 0), "pg_jug": (5415, 0), "pg_cups": (5431, 0), "pg_vase": (7286, 0),
+    "pg_board": (7054, 0), "pg_candles": (7852, 0), "pg_pot": (5423, 0), "pg_fig": (5258, 0),
+    "pg_monstera": (4452, 0), "pg_zz": (4468, 0), "pg_agave": (4430, 0), "pg_echeveria": (4464, 0),
+    "pg_orchid": (5294, 0),
+}
+
+
+def _load_poliigon(aid):
+    """Append every object of a Poliigon asset's .blend, fixing its texture paths."""
+    import glob as _g
+    import re as _re
+    pid, turn = PG[aid]
+    d = _g.glob(os.path.join(A, "poliigon", f"{pid}_*"))[0]
+    blend = _g.glob(os.path.join(d, "*.blend"))[0]
+    imgs_before = set(bpy.data.images)
+    with bpy.data.libraries.load(blend) as (src, dst):
+        dst.objects = src.objects
+    new = [o for o in dst.objects if o]
+    for o in new:
+        sc.collection.objects.link(o)
+    norm = lambda b: _re.sub(r"_\d+k(?=[_.]|$)", "", os.path.splitext(os.path.basename(b).lower())[0])
+    files = {norm(f): f for f in _g.glob(os.path.join(d, "*")) if f.lower().endswith((".jpg", ".png"))}
+    for im in set(bpy.data.images) - imgs_before:
+        fp = im.filepath
+        fp = os.path.join(d, fp[2:]) if fp.startswith("//") else fp
+        if im.source == "FILE" and not os.path.exists(fp):
+            f = files.get(norm(fp))
+            if f:
+                im.filepath = f
+                im.reload()
+    bpy.context.view_layer.update()          # bake parent empties into the meshes, drop the empties
+    for o in new:
+        if o.parent is not None:
+            mw = o.matrix_world.copy()
+            o.parent = None
+            o.matrix_world = mw
+    for o in [o for o in new if o.type == "EMPTY"]:
+        new.remove(o)
+        bpy.data.objects.remove(o, do_unlink=True)
+    if turn:
+        R = Matrix.Rotation(math.radians(turn), 4, "Z")
+        bpy.context.view_layer.update()
+        for o in new:
+            if o.parent is None:
+                o.matrix_world = R @ o.matrix_world
+    return new
+
+
 def lib(aid, variant=None):
     key = (aid, variant)
     if key in LIB:
@@ -482,19 +538,32 @@ def lib(aid, variant=None):
     C_LIB.children.link(lc)
     before = set(bpy.data.objects)
     alc = bpy.context.view_layer.layer_collection
-    bpy.ops.import_scene.gltf(filepath=os.path.join(A, "models", aid, f"{aid}.gltf"))
+    if aid in PG:
+        pg_new = _load_poliigon(aid)
+        if variant is None and any("_VAR" in o.name for o in pg_new if o.parent is None):
+            variant = 0          # multi-variant packs (vases, cups...) place one variant at a time
+    else:
+        bpy.ops.import_scene.gltf(filepath=os.path.join(A, "models", aid, f"{aid}.gltf"))
     new = [o for o in bpy.data.objects if o not in before]
+    cap, target = (60000, 45000) if aid in PG else (250000, 120000)
+    done_me = {}
     for o in new:   # decimate huge meshes while still visible (hidden collections are not evaluated)
-        if o.type == "MESH" and len(o.data.vertices) > 250000:
+        if o.type == "MESH" and o.data in done_me:
+            o.data = done_me[o.data]
+            continue
+        if o.type == "MESH" and len(o.data.vertices) > cap:
+            src_me = o.data
             md = o.modifiers.new("dec", "DECIMATE")
-            md.ratio = 120000 / len(o.data.vertices)
+            md.ratio = target / len(o.data.vertices)
             bpy.context.view_layer.update()
             ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
             nm = bpy.data.meshes.new_from_object(ev)
             o.modifiers.clear()
-            old = o.data
             o.data = nm
-            bpy.data.meshes.remove(old)
+            done_me[src_me] = nm
+    for me_ in list(done_me):
+        if me_.users == 0:
+            bpy.data.meshes.remove(me_)
     for o in new:
         for c in list(o.users_collection):
             c.objects.unlink(o)
@@ -527,7 +596,7 @@ def lib(aid, variant=None):
 
 
 def place(aid, x, t, face="S", z=0.0, c=C_COMMON, w=None, h=None, d=None, s=None, variant=None, rot=None, name=None):
-    """Instance a Poly Haven model, bottom-centre at (x, t, z); optional target width/height/depth (ft)."""
+    """Instance a Poly Haven or Poliigon (pg_*) model, bottom-centre at (x, t, z); optional target width/height/depth (ft)."""
     roots, objs, mn, mx = lib(aid, variant)
     size = (mx - mn) / FT
     if s is None:
@@ -856,6 +925,157 @@ def dresser(name, x, t, face, w_, c):
     return it
 
 
+# ---- modelled pieces (where Poliigon's free library has no match) ----------
+def side_table(name, x, t, c, kind, h_=2.0):
+    it = It(name, x, t, "S", c)
+    if kind == "modern":          # stone disc on a slim metal pedestal
+        it.cyl("top", 0, 0, h_ - 0.1, 0.1, 0.8, "stone", verts=40)
+        it.cyl("stem", 0, 0, 0.06, h_ - 0.16, 0.06, "metal", verts=16)
+        it.cyl("foot", 0, 0, 0, 0.06, 0.5, "metal", verts=32)
+    elif kind == "scandinavian":  # round oak top, three splayed legs
+        it.cyl("top", 0, 0, h_ - 0.1, 0.1, 0.75, "wood", verts=40)
+        for k in range(3):
+            a = 2 * math.pi * k / 3
+            leg = it.box(f"leg{k}", 0.42 * math.cos(a), 0.42 * math.sin(a), 0, 0.09, 0.09, h_ - 0.1, "wood", bevel=0.02)
+            leg.rotation_euler = (math.radians(8) * math.sin(a), -math.radians(8) * math.cos(a), 0)
+    else:                         # luxury drum: wood shell, brass bands
+        it.cyl("drum", 0, 0, 0, h_, 0.8, "wood", verts=48)
+        for z_ in (0.15, h_ - 0.2):
+            it.cyl(f"band{z_}", 0, 0, z_, 0.06, 0.81, "metal", verts=48)
+    return it
+
+
+def coffee_round(name, x, t, c, r_=1.7, h_=1.25):
+    it = It(name, x, t, "S", c)
+    it.cyl("top", 0, 0, h_ - 0.14, 0.14, r_, "wood", verts=64)
+    it.cyl("shelf", 0, 0, 0.35, 0.08, r_ - 0.3, "wood", verts=64)
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2
+        it.cyl(f"leg{k}", (r_ - 0.4) * math.cos(a), (r_ - 0.4) * math.sin(a), 0, h_ - 0.14, 0.08, "wood", verts=16)
+    return it
+
+
+def dining_chair(name, x, t, face, c, kind):
+    it = It(name, x, t, face, c)
+    if kind == "scandinavian":    # wishbone-like oak chair with a woven seat
+        for sx in (-1, 1):
+            it.cyl(f"legF{sx}", sx * 0.62, -0.55, 0, 1.5, 0.06, "wood", verts=12)
+            it.cyl(f"legB{sx}", sx * 0.62, 0.62, 0, 2.6, 0.06, "wood", verts=12)
+        it.box("seat", 0, 0, 1.45, 1.45, 1.45, 0.14, "fabric2", bevel=0.04, sub=1)
+        it.box("rail", 0, 0.62, 2.45, 1.4, 0.16, 0.22, "wood", bevel=0.05, sub=1)
+        for k in range(5):
+            it.box(f"spindle{k}", -0.5 + k * 0.25, 0.62, 1.6, 0.04, 0.04, 0.85, "wood")
+    else:                         # luxury: upholstered high back, tapered legs
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                it.cyl(f"leg{sx}{sy}", sx * 0.6, sy * 0.6, 0, 1.4, 0.07, "wood", r2=0.05, verts=12)
+        it.box("seat", 0, 0, 1.4, 1.55, 1.55, 0.32, "fabric", bevel=0.1, sub=2)
+        it.box("back", 0, 0.7, 1.7, 1.5, 0.22, 1.75, "fabric", bevel=0.12, sub=2, rx=-6)
+        it.box("cap", 0, 0.76, 3.42, 1.45, 0.08, 0.06, "metal")
+    return it
+
+
+def bar_stool(name, x, t, c=C_COMMON, h_=2.55):
+    it = It(name, x, t, "S", c)
+    it.cyl("seat", 0, 0, h_ - 0.18, 0.18, 0.62, "fabric", verts=40)
+    it.cyl("ring", 0, 0, 0.75, 0.05, 0.5, "metal", verts=40, cap=False)
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2
+        it.cyl(f"leg{k}", 0.48 * math.cos(a), 0.48 * math.sin(a), 0, h_ - 0.18, 0.05, "metal", verts=12)
+    return it
+
+
+def books(name, x, t, z, face, c=C_COMMON, n=6, seed=1):
+    import random as _r
+    rnd = _r.Random(seed)
+    it = It(name, x, t, face, c, z=z)
+    cols = [(0.55, 0.42, 0.3), (0.18, 0.24, 0.3), (0.75, 0.7, 0.6), (0.35, 0.15, 0.12), (0.3, 0.35, 0.28)]
+    px = -0.07 * n
+    for k in range(n):
+        th = rnd.uniform(0.1, 0.17)
+        hh = rnd.uniform(0.75, 0.95)
+        it.box(f"b{k}", px + th / 2, 0, 0, th, 0.6, hh, paint(f"Book{seed}_{k}", rnd.choice(cols), 0.6), bevel=0.01)
+        px += th + 0.01
+    return it
+
+
+def fruit(name, x, t, z, kind="apple", c=C_COMMON):
+    col = {"apple": (0.55, 0.06, 0.04), "lemon": (0.85, 0.65, 0.08), "orange": (0.9, 0.42, 0.05)}[kind]
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=14, radius=0.13 * FT, location=W(x, t, z + 0.12))
+    b_ = bpy.context.active_object
+    for cc in list(b_.users_collection):
+        cc.objects.unlink(b_)
+    b_.scale = (1, 1, 0.92) if kind != "lemon" else (1.25, 1, 1)
+    bpy.ops.object.shade_smooth() if False else None
+    for p in b_.data.polygons:
+        p.use_smooth = True
+    _finish(b_, paint(f"Fruit_{kind}", col, 0.35, coat=0.3), 0, 0, c)
+    b_.name = name
+    return b_
+
+
+def brass_vessel(name, x, t, z, h_, c=C_COMMON, kind="lota"):
+    it = It(name, x, t, "S", c, z=z)
+    if kind == "lota":      # round-bellied kalash
+        it.cyl("foot", 0, 0, 0, 0.08 * h_, 0.22 * h_, M_GOLD, r2=0.18 * h_, verts=32)
+        it.cyl("belly_lo", 0, 0, 0.08 * h_, 0.3 * h_, 0.2 * h_, M_GOLD, r2=0.42 * h_, verts=40)
+        it.cyl("belly_hi", 0, 0, 0.38 * h_, 0.3 * h_, 0.42 * h_, M_GOLD, r2=0.18 * h_, verts=40)
+        it.cyl("neck", 0, 0, 0.68 * h_, 0.2 * h_, 0.16 * h_, M_GOLD, r2=0.24 * h_, verts=32)
+        it.cyl("lip", 0, 0, 0.88 * h_, 0.06 * h_, 0.27 * h_, M_GOLD, verts=32)
+    else:                   # tall flower vase
+        it.cyl("base", 0, 0, 0, 0.3 * h_, 0.17 * h_, M_GOLD, r2=0.24 * h_, verts=32)
+        it.cyl("waist", 0, 0, 0.3 * h_, 0.45 * h_, 0.24 * h_, M_GOLD, r2=0.1 * h_, verts=32)
+        it.cyl("mouth", 0, 0, 0.75 * h_, 0.25 * h_, 0.1 * h_, M_GOLD, r2=0.2 * h_, verts=32)
+    return it
+
+
+def basket(name, x, t, w_, c=C_COMMON):
+    it = It(name, x, t, "S", c)
+    it.cyl("body", 0, 0, 0, 0.75 * w_, w_ / 2, M_RATTAN, r2=w_ / 2 * 1.08, verts=40)
+    it.cyl("rim", 0, 0, 0.72 * w_, 0.06, w_ / 2 * 1.1, "wood", verts=40, cap=False)
+    return it
+
+
+def console(name, x, t, face, w_, c):
+    it = It(name, x, t, face, c)
+    it.box("top", 0, 0, 2.6, w_, 1.1, 0.14, "stone", bevel=0.02)
+    it.box("shelf", 0, 0, 0.5, w_ - 0.3, 0.95, 0.08, "wood")
+    for sx in (-1, 1):
+        it.box(f"side{sx}", sx * (w_ / 2 - 0.12), 0, 0, 0.1, 1.0, 2.6, "metal")
+    return it
+
+
+def wall_mirror(name, x, t, face, z_center, w_, h_, c):
+    it = It(name, x, t, face, c, z=z_center - h_ / 2)
+    it.box("frame", 0, 0.03, 0, w_, 0.12, h_, "metal", bevel=0.04)
+    it.box("glass", 0, -0.04, 0.15, w_ - 0.3, 0.02, h_ - 0.3, M_MIRROR)
+    return it
+
+
+def standing_frame(name, x, t, z, face, w_, h_, c, seed):
+    it = It(name, x, t, face, c, z=z)
+    it.box("frame", 0, 0, 0, w_, 0.08, h_, "metal", rx=-10)
+    pic = it.box("pic", 0, -0.05, 0.08, w_ - 0.16, 0.01, h_ - 0.16, art(f"FrameArt{seed}", [(0.93, 0.9, 0.84), (0.75, 0.45, 0.28), (0.2, 0.3, 0.32), (0.85, 0.66, 0.4)], seed), rx=-10)
+    return it
+
+
+def shelves(name, x, t, face, w_, c=C_COMMON, levels=5, h_=7.0, d_=1.2):
+    it = It(name, x, t, face, c)
+    for k in range(levels):
+        it.box(f"shelf{k}", 0, 0, 0.3 + k * (h_ - 0.5) / (levels - 1), w_, d_, 0.06, M_STEEL)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            it.box(f"post{sx}{sy}", sx * (w_ / 2 - 0.04), sy * (d_ / 2 - 0.04), 0, 0.06, 0.06, h_, "metal")
+    return it
+
+
+def planter_box(name, x, t, face, w_, c=C_COMMON):
+    it = It(name, x, t, face, c)
+    it.box("box", 0, 0, 0, w_, 1.0, 1.4, "wood", bevel=0.03)
+    it.box("soil", 0, 0, 1.38, w_ - 0.15, 0.85, 0.03, paint("Soil", (0.08, 0.05, 0.03), 0.9))
+    return it
+
+
 # ---- LIVING HALL ----------------------------------------------------
 rug("Rug_Living", 19.0, 16.3, 27.0, 23.3)
 frame_art("Art_Sofa", 23.0, 13.2, "S", 5.0, 3.0, 6.4)
@@ -865,11 +1085,11 @@ wbox("TVUnitTop", 20.55, 27.05, 27.05, 28.45, 1.9, 1.98, "wood")
 wbox("TVUnitGlow", 20.8, 28.3, 26.8, 28.44, 0.5, 0.55, GL_STRIP)
 wbox("TV", 21.25, 28.28, 26.25, 28.42, 3.3, 6.1, M_TV, bevel=0.02)
 wbox("TVBacklight", 21.35, 28.42, 26.15, 28.44, 3.4, 6.0, GL_STRIP)
-place("ceramic_vase_03", 21.3, 27.8, z=1.98, h=1.2)
-place("ceramic_vase_02", 26.2, 27.8, z=1.98, h=0.9)
-place("book_encyclopedia_set_01", 25.1, 27.7, z=1.98, w=1.0)
-place("potted_plant_01", 27.55, 26.3, h=5.2)
-place("potted_plant_02", 13.8, 13.8, h=3.0)
+place("pg_vase", 21.3, 27.8, z=1.98, h=1.2, variant=0)
+place("pg_jug", 26.2, 27.8, z=1.98, h=0.8, variant=1)
+books("Books_TV", 25.1, 27.75, 1.98, "S", n=7, seed=3)
+place("pg_fig", 27.55, 26.3, h=5.2)
+place("pg_monstera", 13.8, 13.8, h=3.0)
 floor_lamp("FloorLamp_Living", 27.6, 23.4)
 window_drapes = None
 curtain("Drape_HallA", 28.0, 14.3, 28.0, 15.7)
@@ -879,39 +1099,41 @@ for x, t in [(20, 16), (26, 16), (20, 25.5), (26, 25.5), (11.5, 15.5), (11.5, 27
     downlight(x, t)
 for sname in ("modern", "scandinavian"):
     c = C_STYLE[sname]
-    sofa_proc(f"Sofa_{sname}", 23.0, 14.85, "S", 8.4, c, legs="metal" if sname == "modern" else "wood",
-              round_=0.06 if sname == "modern" else 0.14)
+    if sname == "scandinavian":
+        sofa_proc(f"Sofa_{sname}", 23.0, 14.85, "S", 8.4, c, legs="wood", round_=0.14)
     place("ceiling_fan", 23.0, 19.6, z=H - 1.69, c=c)
-for sname, (stand, ht) in {"modern": ("side_table_01", 1.8), "scandinavian": ("side_table_tall_01", 2.0),
-                           "luxury": ("WoodenTable_02", 2.0)}.items():
+for sname, ht in {"modern": 1.8, "scandinavian": 2.0, "luxury": 2.0}.items():
     c = C_STYLE[sname]
     for k, x in enumerate((18.2, 27.75)):
-        place(stand, x, 14.3, c=c, h=ht, name=f"Side_{sname}{k}")
+        side_table(f"Side_{sname}{k}", x, 14.3, c, sname, ht)
 for k, x in enumerate((18.2, 27.75)):
     table_lamp(f"Lamp_Sofa{k}", x, 14.3, 2.0, h=1.9)
 # modern
 c = C_STYLE["modern"]
-place("mid_century_lounge_chair", 26.5, 19.8, "W", c=c, w=2.9)
-place("modern_coffee_table_02", 23.0, 19.4, c=c, w=3.6)
-place("ceramic_vase_01", 22.6, 19.2, z=1.12, c=c, h=1.0)
+place("pg_sofa_reversi", 23.0, 14.9, c=c, s=1.0)
+place("pg_chair_leya", 26.4, 19.8, "W", c=c, s=1.0, variant=0)
+place("pg_table_nimbus", 23.0, 19.4, c=c, s=1.2)
+place("pg_vase", 22.6, 19.2, z=1.19, c=c, h=0.9, variant=2)
+place("pg_rug_shoreline", 22.6, 19.6, c=c, d=7.8, rot=90)
 # scandinavian
 c = C_STYLE["scandinavian"]
-place("modern_arm_chair_01", 26.5, 19.8, "W", c=c, w=2.6)
-place("coffee_table_round_01", 23.0, 19.4, c=c, w=3.4)
-place("wicker_basket_02", 18.6, 16.6, c=c, w=1.2)
-place("potted_plant_04", 23.0, 19.4, z=1.6, c=c, h=0.9)
+place("pg_chair_zion", 26.4, 19.8, "W", c=c, s=1.0)
+coffee_round("CoffeeScandi", 23.0, 19.4, c)
+basket("Basket_Living", 18.6, 16.6, 1.2, c)
+place("pg_tray", 23.0, 19.4, z=1.25, c=c, w=1.2)
+place("pg_echeveria", 23.0, 19.4, z=1.3, c=c, h=0.5)
 # warm luxury
 c = C_STYLE["luxury"]
-place("sofa_03", 23.0, 14.85, c=c, w=8.6)
-place("ArmChair_01", 26.6, 18.0, "W", c=c, w=2.7)
-place("ArmChair_01", 26.6, 21.4, "W", c=c, w=2.7)
+place("pg_sofa_formentera", 23.0, 14.95, c=c, s=1.0)
+place("pg_chair_leya", 26.4, 18.0, "W", c=c, s=1.0, variant=0)
+place("pg_chair_leya", 26.4, 21.5, "W", c=c, s=1.0, variant=0)
 it = It("CoffeeLux", 23.0, 19.4, "S", c)
 it.cyl("top", 0, 0, 1.25, 0.12, 2.0, "stone", verts=48)
 it.cyl("base", 0, 0, 0.0, 1.25, 1.2, "metal", r2=0.9, verts=48)
-place("brass_vase_02", 22.6, 19.2, z=1.37, c=c, h=1.1)
+brass_vessel("BrassVase_Living", 22.6, 19.2, 1.37, 1.1, c, kind="vase")
 place("Chandelier_02", 23.0, 19.6, z=H - 2.6, c=c, h=2.6)
 light("Chand_Living", "POINT", 23.0, 19.6, H - 1.9, 0, 60, (1.0, 0.75, 0.45), 0.5, c=c)
-place("marble_bust_01", 26.2, 27.7, z=1.98, c=c, h=1.1)
+place("pg_orchid", 26.2, 27.75, z=1.98, c=c, h=1.3)
 
 # ---- DINING (in the hall) -------------------------------------------
 dt = It("DiningTable", 15.0, 21.0, "E")
@@ -931,11 +1153,11 @@ for (x, t, fx) in setting:
     wbox(f"Napkin_{x}_{t}", px - 0.2, t + 0.5, px + 0.2, t + 0.72, 2.52, 2.56, "fabric2", bevel=0.02)
     wbox(f"Fork_{x}_{t}", px - 0.02, t - 0.62, px + 0.02, t - 0.5, 2.52, 2.535, M_STEEL)
     wbox(f"Knife_{x}_{t}", px - 0.25, t + 0.45, px + 0.25, t + 0.48, 2.52, 2.535, M_STEEL)
-place("wooden_bowl_01", 15.0, 21.0, z=2.52, w=1.1)
+place("pg_tray", 15.0, 21.0, z=2.52, w=1.3)
 for k, (dx, dt_) in enumerate([(-0.15, -0.1), (0.15, 0.05), (0.0, 0.2), (-0.1, -0.25)]):
-    place("food_apple_01" if k % 2 == 0 else "lemon", 15.0 + dx, 21.0 + dt_, z=2.6, h=0.3)
+    fruit(f"Fruit_D{k}", 15.0 + dx, 21.0 + dt_, 2.58, "apple" if k % 2 == 0 else "lemon")
 for k, t in enumerate((19.9, 22.1)):
-    place("wooden_candlestick", 15.0, t, z=2.52, h=0.8)
+    wcyl(f"CandleBase{k}", 15.0, t, 2.52, 3.25, 0.12, M_GOLD, r2=0.07)
     wcyl(f"Candle{k}", 15.0, t, 3.25, 3.75, 0.07, M_PLATE)
     wcyl(f"Flame{k}", 15.0, t, 3.78, 3.88, 0.025, GL_DIYA)
 c = C_STYLE["modern"]
@@ -949,13 +1171,13 @@ for sx in (-1, 1):
 light("Pend_DiningM", "AREA", 15.0, 21.0, 6.85, 0, 60, (1.0, 0.8, 0.55), 1.2, c=c, rot=(0, 0, 0))
 c = C_STYLE["scandinavian"]
 for k, (x, t, fx) in enumerate(setting):
-    place("painted_wooden_chair_01", x, t, fx, c=c, h=3.1)
+    dining_chair(f"DChairS{k}", x, t, fx, c, "scandinavian")
 for k, t in enumerate((19.8, 22.2)):
     place("modern_ceiling_lamp_01", 15.0, t, z=H - 3.12, c=c, h=3.12)
     light(f"Pend_DiningS{k}", "POINT", 15.0, t, 6.6, 0, 35, (1.0, 0.75, 0.5), 0.4, c=c)
 c = C_STYLE["luxury"]
 for k, (x, t, fx) in enumerate(setting):
-    place("gallinera_chair", x, t, fx, c=c, h=3.3)
+    dining_chair(f"DChairL{k}", x, t, fx, c, "luxury")
 place("Chandelier_01", 15.0, 21.0, z=H - 2.62, c=c, h=2.62)
 light("Pend_DiningL", "POINT", 15.0, 21.0, 7.9, 0, 60, (1.0, 0.75, 0.45), 0.5, c=c)
 place("brass_candleholders", 15.0, 21.0, z=2.52, c=c, w=1.6, rot=90)
@@ -965,9 +1187,9 @@ wbox("FoyerBench", 19.65, 29.5, 20.7, 32.9, 0.0, 1.45, "wood", bevel=0.02)
 wbox("FoyerCushion", 19.7, 29.55, 20.65, 32.85, 1.45, 1.75, "fabric2", bevel=0.08, sub=1)
 wbox("ShoeCabinet", 16.0, 30.0, 17.15, 33.0, 0.35, 3.0, "cabinet", bevel=0.02)
 wbox("ShoeTop", 16.0, 29.95, 17.2, 33.05, 3.0, 3.1, "stone")
-place("potted_plant_04", 16.6, 30.5, z=3.1, h=0.9)
-place("ceramic_vase_04", 16.6, 32.4, z=3.1, h=1.0)
-place("potted_plant_02", 19.0, 33.4, h=2.6)
+place("pg_agave", 16.6, 30.5, z=3.1, h=0.9)
+place("pg_vase", 16.6, 32.4, z=3.1, h=1.0, variant=3)
+place("pg_monstera", 19.0, 33.4, h=2.4)
 downlight(18.3, 31.4)
 for sname in ("modern", "scandinavian"):
     c = C_STYLE[sname]
@@ -977,8 +1199,8 @@ for sname in ("modern", "scandinavian"):
     f_ = wcyl(f"FoyerMirrorFrame_{sname}", 16.04, 31.5, 5.5, 5.53, 1.18, "metal", c, verts=48)
     f_.rotation_euler = (math.radians(90), 0, math.radians(90))
     f_.location = W(16.035, 31.5, 5.4)
-place("ornate_mirror_01", 16.05, 31.5, "E", z=4.0, c=C_STYLE["luxury"], h=3.0)
-place("ClassicConsole_01", 18.0, 33.6, "N", c=C_STYLE["luxury"], w=2.6)
+wall_mirror("FoyerMirror_lux", 16.1, 31.5, "E", 5.4, 2.2, 3.0, C_STYLE["luxury"])
+console("FoyerConsole_lux", 18.0, 33.4, "N", 2.6, C_STYLE["luxury"])
 
 # ---- POOJA -------------------------------------------------------------
 wbox("Mandir_Base", 11.4, 32.6, 14.85, 34.0, 0.0, 2.6, "wood", bevel=0.02)
@@ -992,9 +1214,9 @@ for k, x in enumerate((11.9, 14.35)):
     place("brass_diya_lantern", x, 33.2, z=2.75, h=1.1)
     wcyl(f"DiyaFlame{k}", x, 33.2, 3.05, 3.2, 0.04, GL_DIYA)
     light(f"DiyaL{k}", "POINT", x, 33.2, 3.3, 3, 12, (1.0, 0.55, 0.2), 0.1)
-place("brass_pot_01", 13.1, 33.25, z=2.75, w=0.8)
-place("brass_vase_01", 12.6, 33.6, z=5.12, h=0.9)
-place("brass_vase_01", 13.6, 33.6, z=5.12, h=0.9)
+brass_vessel("Kalash", 13.1, 33.25, 2.75, 0.8)
+brass_vessel("BrassVaseA", 12.6, 33.6, 5.12, 0.9, kind="vase")
+brass_vessel("BrassVaseB", 13.6, 33.6, 5.12, 0.9, kind="vase")
 for k in range(26):                                  # marigold garland swag across the arch
     u = k / 25
     x = 11.3 + u * 3.65
@@ -1010,16 +1232,22 @@ place("lantern_chandelier_01", 13.1, 31.3, z=H - 2.2, c=C_FIX, h=2.2)
 light("PoojaPend", "POINT", 13.1, 31.3, 8.0, 0, 25, (1.0, 0.7, 0.4), 0.3)
 
 # ---- STORE -------------------------------------------------------------
-place("steel_frame_shelves_03", 13.1, 38.15, "N", w=4.6)
-place("wicker_basket_02", 11.4, 35.4, w=1.0)
+shelves("StoreShelves", 13.1, 38.15, "N", 4.6)
+basket("Basket_Store", 11.4, 35.4, 1.0)
 downlight(13.1, 36.4, 25)
 
 # ---- KITCHEN -----------------------------------------------------------
 wbox("K_PlinthW", 0.75, 31.2, 2.6, 38.875, 0.0, 0.33, "metal")
 wbox("K_PlinthS", 2.6, 37.0, 10.25, 38.875, 0.0, 0.33, "metal")
-wbox("K_BaseW", 0.75, 31.2, 2.75, 38.875, 0.33, 2.75, "cabinet", bevel=0.01)
+wbox("K_BaseW", 0.75, 31.2, 2.75, 31.6, 0.33, 2.75, "cabinet", bevel=0.01)
+wbox("K_BaseW2", 0.75, 34.0, 2.75, 38.875, 0.33, 2.75, "cabinet", bevel=0.01)
+wbox("K_BaseSink", 0.75, 31.6, 2.75, 34.0, 0.33, 2.15, "cabinet", bevel=0.01)
+wbox("K_SinkFront", 2.55, 31.6, 2.75, 34.0, 2.15, 2.75, "cabinet", bevel=0.01)
 wbox("K_BaseS", 2.75, 36.875, 10.25, 38.875, 0.33, 2.75, "cabinet", bevel=0.01)
-wbox("K_TopW", 0.75, 31.05, 2.9, 38.875, 2.75, 2.9, "stone", bevel=0.01)
+wbox("K_TopW", 0.75, 31.05, 2.9, 31.62, 2.75, 2.9, "stone", bevel=0.01)
+wbox("K_TopW2", 0.75, 33.98, 2.9, 38.875, 2.75, 2.9, "stone", bevel=0.01)
+wbox("K_TopWb", 0.75, 31.6, 1.14, 34.0, 2.75, 2.9, "stone")
+wbox("K_TopWf", 2.46, 31.6, 2.9, 34.0, 2.75, 2.9, "stone")
 wbox("K_TopS", 2.75, 36.72, 10.25, 38.875, 2.75, 2.9, "stone", bevel=0.01)
 for t in (33.0, 35.0):
     wbox(f"K_GrooveW{t}", 2.74, t - 0.015, 2.77, t + 0.015, 0.35, 2.73, "metal")
@@ -1040,10 +1268,6 @@ for k, (x, t) in enumerate([(5.55, 37.6), (6.85, 37.6), (5.55, 38.2), (6.85, 38.
     wcyl(f"K_Burner{k}", x, t, 2.93, 2.935, 0.28, paint("BurnerRing", (0.15, 0.15, 0.15), 0.4), verts=32)
 wbox("K_Hood", 5.0, 37.35, 7.4, 38.875, 5.6, 6.0, M_STEEL, bevel=0.02)
 wbox("K_Chimney", 5.75, 38.0, 6.65, 38.875, 6.0, 10.0, M_STEEL)
-wbox("K_Sink", 1.15, 31.95, 2.45, 33.65, 2.86, 2.905, paint("SinkSteel", (0.55, 0.55, 0.55), 0.3, 1.0))
-wbox("K_SinkIn", 1.25, 32.05, 2.35, 33.55, 2.88, 2.91, paint("SinkDark", (0.2, 0.2, 0.2), 0.35, 1.0))
-wcyl("K_Faucet", 0.98, 32.8, 2.9, 4.05, 0.06, M_STEEL)
-wbox("K_Spout", 0.95, 32.76, 1.75, 32.84, 3.9, 4.0, M_STEEL, bevel=0.02)
 wbox("K_Fridge", 8.25, 28.7, 10.2, 31.0, 0.0, 6.2, M_STEEL, bevel=0.03)
 for zz in ((3.6, 5.8), (0.6, 3.3)):
     wbox(f"K_FridgeHandle{zz[0]}", 8.17, 29.0, 8.22, 29.1, zz[0], zz[1], "metal")
@@ -1052,24 +1276,29 @@ wbox("K_Pantry", 8.25, 28.7, 10.2, 31.0, 6.3, 8.3, "cabinet", bevel=0.01)
 wbox("K_Breakfast", 0.75, 27.15, 5.0, 28.1, 0.0, 3.4, "cabinet", bevel=0.01)
 wbox("K_BreakfastTop", 0.75, 26.85, 5.25, 28.15, 3.4, 3.55, "stone", bevel=0.01)
 for x in (1.9, 3.9):
-    place("bar_chair_round_01", x, 26.25, "S", h=2.55)
-place("wooden_cutting_board", 1.85, 35.6, "E", z=2.9, w=1.3)
-place("croissant", 1.8, 35.4, z=2.97, w=0.55)
-place("lemon", 1.9, 35.9, z=2.97, h=0.28)
-place("wooden_bowl_01", 3.0, 27.6, z=3.55, w=0.9)
+    bar_stool(f"Stool{x}", x, 26.25)
+place("pg_platter", 1.75, 35.6, "E", z=2.9, w=0.75)
+place("pg_board", 1.0, 36.6, "E", z=2.9, w=0.9, variant=1)
+place("pg_tray", 3.0, 27.6, z=3.55, w=1.0)
 for k, (dx, dt_) in enumerate([(-0.12, -0.05), (0.12, 0.08), (0.0, -0.18)]):
-    place("food_apple_01", 3.0 + dx, 27.6 + dt_, z=3.62, h=0.28)
-place("jug_01", 8.6, 37.5, z=2.9, h=0.6)
-place("tea_set_01", 9.0, 38.2, z=2.9, w=1.6)
-place("potted_plant_04", 1.3, 35.0, z=2.9, h=0.8)
-place("wine_bottles_01", 4.3, 38.4, z=2.9, w=1.3)
-place("ceramic_vase_02", 1.3, 37.9, z=2.9, h=0.8)
+    fruit(f"Fruit_K{k}", 3.0 + dx, 27.6 + dt_, 3.6, ("apple", "orange", "lemon")[k])
+place("pg_jug", 8.6, 37.5, z=2.9, h=0.65, variant=0)
+place("pg_teapot", 9.85, 37.9, "N", z=2.9, w=0.8)
+for k, x in enumerate((3.3, 3.6)):
+    place("pg_cups", x, 38.3, z=2.9, h=0.25, variant=k)
+place("pg_orchid", 1.3, 35.0, z=2.9, h=1.2)
+place("pg_glasses", 4.3, 38.35, z=2.9, h=0.85)
+place("pg_utensils", 1.3, 37.9, z=2.9, h=1.0)
+place("pg_mortar", 1.45, 37.2, z=2.9, h=0.4)
+place("pg_microwave", 8.5, 38.05, "N", z=2.9, w=1.8)
+place("pg_kitchen_sink", 1.8, 32.8, "E", z=2.24, w=2.4)
+place("pg_pot", 4.0, 37.4, z=4.75, h=0.45, variant=1)
 for x, t in [(4.5, 31.0), (4.5, 34.8), (8.0, 34.2), (6.0, 28.6)]:
     downlight(x, t, 30)
 
 # ---- STAIR & passages ---------------------------------------------------
 light("StairLight", "POINT", 5.0, 22.6, 15.5, 0, 60, (1.0, 0.78, 0.55), 0.6)
-place("potted_plant_01", 2.0, 19.0, z=8 * r, h=4.0)
+place("pg_fig", 2.0, 19.0, z=8 * r, h=4.0)
 frame_art("Art_Stair", 0.8, 22.6, "E", 2.6, 3.4, 10.0)
 
 # ---- BATHS ---------------------------------------------------------------
@@ -1077,19 +1306,14 @@ def tiles(n, x0, t0, x1, t1, h=6.9):
     wbox(n, x0, t0, x1, t1, 0.0, h, "bathtile")
 
 
-def wc(name, x, t, face, panel):
-    wbox(name + "_panel", *panel, 0.0, 3.4, "bathtile")
-    it = It(name, x, t, face)
-    it.box("bowl", 0, 0.15, 0.9, 1.15, 1.75, 0.95, M_WHITE, bevel=0.3, sub=2)
-    it.box("seat", 0, 0.15, 1.85, 1.15, 1.75, 0.06, M_WHITE, bevel=0.03, sub=1)
+def wc(name, x, t, face):
+    place("pg_toilet", x, t, face, d=2.2, name=name)
 
 
 def vanity(name, x0, t0, x1, t1, bx, bt, tap):
     wbox(name + "_body", x0, t0, x1, t1, 1.2, 2.75, "wood", bevel=0.02)
     wbox(name + "_top", x0, t0, x1, t1, 2.75, 2.85, "stone", bevel=0.01)
-    wcyl(name + "_basin", bx, bt, 2.85, 3.3, 0.55, M_WHITE, r2=0.62, verts=48)
-    wcyl(name + "_basinIn", bx, bt, 3.0, 3.31, 0.5, paint("BasinIn", (0.85, 0.85, 0.84), 0.1), verts=48)
-    wcyl(name + "_tap", tap[0], tap[1], 2.85, 3.75, 0.05, "metal")
+    place("pg_basin", bx, bt, tap, z=2.85, w=1.9, name=name + "_basin")
 
 
 # Bath 1
@@ -1097,14 +1321,13 @@ tiles("T1_N", 3.2, 13.125, 9.25, 13.175)
 tiles("T1_S", 0.75, 17.075, 9.25, 17.125)
 tiles("T1_W", 0.75, 13.125, 0.8, 17.125, 6.0)
 tiles("T1_E", 9.2, 13.125, 9.25, 17.125)
-vanity("V1", 0.8, 15.6, 3.0, 17.075, 1.9, 16.3, (1.9, 16.95))
+vanity("V1", 0.8, 15.6, 3.0, 17.075, 1.9, 16.3, "N")
 wbox("V1_mirrorglow", 0.95, 17.05, 2.85, 17.075, 3.95, 6.55, GL_STRIP)
 wbox("V1_mirror", 1.0, 17.0, 2.8, 17.05, 4.0, 6.5, M_MIRROR)
-wc("WC1", 4.4, 16.05, "N", (3.75, 16.6, 5.05, 17.075))
+wc("WC1", 4.4, 15.95, "N")
 wbox("Shower1_glass", 6.4, 13.4, 6.45, 16.2, 0.1, 6.8, M_GLASS)
 wbox("Shower1_profile", 6.38, 13.4, 6.47, 16.2, 6.8, 6.85, "metal")
-wcyl("Shower1_head", 7.85, 15.1, 7.0, 7.05, 0.45, "metal")
-wbox("Shower1_arm", 7.8, 15.05, 7.9, 17.075, 7.05, 7.12, "metal")
+place("pg_shower", 7.85, 16.2, "N", z=6.6, d=1.75, name="Shower1_head")
 wbox("Towel1_rail", 4.0, 13.2, 5.6, 13.25, 4.6, 4.65, "metal")
 wbox("Towel1", 4.2, 13.2, 5.4, 13.32, 3.0, 4.65, "fabric2", bevel=0.03)
 downlight(4.6, 15.1, 25)
@@ -1113,13 +1336,12 @@ tiles("T2_N", 24.25, 0.75, 28.25, 0.8)
 tiles("T2_S", 26.9, 7.7, 28.25, 7.75)
 tiles("T2_W", 24.25, 0.75, 24.3, 7.75)
 tiles("T2_E", 28.2, 0.75, 28.25, 7.75, 6.0)
-wc("WC2", 27.35, 1.85, "W", (27.75, 1.2, 28.2, 2.5))
-vanity("V2", 26.95, 4.6, 28.2, 6.9, 27.55, 5.75, (28.05, 5.75))
+wc("WC2", 27.1, 1.85, "W")
+vanity("V2", 26.95, 4.6, 28.2, 6.9, 27.55, 5.75, "W")
 wbox("V2_mirrorglow", 28.175, 4.75, 28.2, 6.75, 3.95, 5.95, GL_STRIP)
 wbox("V2_mirror", 28.13, 4.8, 28.18, 6.7, 4.0, 5.9, M_MIRROR)
 wbox("Shower2_glass", 24.3, 3.55, 25.6, 3.6, 0.1, 6.8, M_GLASS)
-wcyl("Shower2_head", 25.1, 1.9, 7.0, 7.05, 0.4, "metal")
-wbox("Shower2_arm", 25.05, 0.75, 25.15, 1.9, 7.05, 7.12, "metal")
+place("pg_shower", 25.1, 1.61, "S", z=6.6, d=1.72, name="Shower2_head")
 downlight(26.2, 4.4, 25)
 
 # ---- BEDROOM 1 ------------------------------------------------------------
@@ -1132,7 +1354,7 @@ for t in (2.05, 2.45, 5.05, 5.45):
     wbox(f"Wardrobe1_h{t}", 11.44, t - 0.03, 11.48, t + 0.03, 3.0, 5.0, "metal")
 wbox("Bench1", 3.5, 8.15, 7.5, 9.45, 0.4, 1.55, "fabric2", bevel=0.1, sub=1)
 wbox("Bench1_legs", 3.7, 8.3, 7.3, 9.3, 0.0, 0.4, "metal")
-place("potted_plant_02", 12.9, 7.6, h=3.2)
+place("pg_monstera", 12.9, 7.6, h=3.2)
 curtain("Drape_B1A", 0.95, 2.45, 0.95, 3.25)
 curtain("Drape_B1B", 0.95, 9.05, 0.95, 10.3)
 wbox("Rod_B1", 0.9, 2.3, 1.0, 10.45, 9.45, 9.55, "metal", C_FIX)
@@ -1156,8 +1378,8 @@ wbox("Desk2", 26.65, 8.7, 28.25, 12.4, 2.4, 2.55, "wood", bevel=0.01)
 for t in (8.85, 12.25):
     wbox(f"Desk2_leg{t}", 26.75, t - 0.05, 28.15, t + 0.05, 0.0, 2.4, "metal")
 table_lamp("Lamp_Desk2", 27.7, 9.3, 2.55, h=1.5)
-place("book_encyclopedia_set_01", 27.9, 11.6, "W", z=2.55, w=1.1)
-place("potted_plant_04", 27.6, 12.0, z=2.55, h=0.8)
+books("Books_Desk", 27.85, 11.5, 2.55, "W", n=6, seed=9)
+place("pg_echeveria", 27.6, 12.1, z=2.55, h=0.5)
 wbox("Blind_B2", 28.05, 8.0, 28.15, 12.0, 8.0, 9.6, "curtain", bevel=0.02)
 floor_lamp("FloorLamp_B2", 14.4, 8.4)
 for k, x in enumerate((14.95, 22.8)):
@@ -1177,28 +1399,29 @@ for sname in ("modern", "scandinavian"):
     dresser(f"Dresser1_{sname}", 6.5, 12.0, "N", 4.2, c)
 for k, (x, t) in enumerate([(1.5, 1.6), (9.6, 1.6), (14.95, 1.6), (22.8, 1.6)]):
     nightstand(f"NS_M{k}", x, t, C_STYLE["modern"])
-    place("painted_wooden_nightstand", x, t, c=C_STYLE["scandinavian"], h=1.9)
-    place("ClassicNightstand_01", x, t, c=C_STYLE["luxury"], h=1.9)
+    nightstand(f"NS_S{k}", x, t, C_STYLE["scandinavian"], w_=1.5)
+    nightstand(f"NS_L{k}", x, t, C_STYLE["luxury"], w_=1.6, h_=2.0)
 c = C_STYLE["modern"]
-place("mid_century_lounge_chair", 2.4, 10.4, "E", c=c, w=2.6)
+place("pg_chair_leya", 2.4, 10.4, "E", c=c, s=1.0, variant=0)
 chair_proc("DeskChairM", 25.9, 10.5, "E", c)
-place("ceramic_vase_03", 5.2, 12.1, z=2.55, c=c, h=1.1)
+place("pg_vase", 5.2, 12.1, z=2.55, c=c, h=1.0, variant=1)
 c = C_STYLE["scandinavian"]
-place("modern_arm_chair_01", 2.4, 10.4, "E", c=c, w=2.5)
-place("painted_wooden_chair_01", 25.9, 10.5, "E", c=c, h=3.1)
-place("standing_picture_frame_01", 7.8, 12.1, "N", z=2.55, c=c, h=0.8)
+place("pg_chair_zion", 2.4, 10.4, "E", c=c, s=1.0)
+dining_chair("DeskChairS", 25.9, 10.5, "E", c, "scandinavian")
+standing_frame("Frame_B1", 7.8, 12.1, 2.55, "N", 0.6, 0.8, c, 2.2)
 c = C_STYLE["luxury"]
-place("ArmChair_01", 2.4, 10.4, "E", c=c, w=2.6)
-place("Ottoman_01", 3.9, 11.4, c=c, w=1.8)
-place("gallinera_chair", 25.9, 10.5, "E", c=c, h=3.3)
-place("vintage_wooden_drawer_01", 6.5, 11.9, "N", c=c, w=4.5)
-place("antique_ceramic_vase_01", 5.2, 11.9, z=3.6, c=c, h=1.1)
-place("fancy_picture_frame_01", 6.5, 12.7, "N", z=4.6, c=c, w=2.6)
+place("pg_chair_leya", 2.4, 10.2, "E", c=c, s=1.0, variant=0)
+place("pg_chair_leya", 3.9, 11.8, "E", c=c, s=1.0, variant=1)
+dining_chair("DeskChairL", 25.9, 10.5, "E", c, "luxury")
+dresser("Dresser1_luxury", 6.5, 12.0, "N", 4.4, c)
+place("pg_jug", 5.2, 11.9, z=2.55, c=c, h=0.9, variant=2)
+wall_mirror("Mirror_B1L", 6.5, 12.7, "N", 5.6, 2.6, 2.0, c)
 
 # ---- PARKING / PORCH ------------------------------------------------------
-place("planter_box_01", 20.2, 39.2, "N", w=1.9)
-place("potted_plant_01", 20.3, 34.7, h=4.5)
-place("planter_pot_clay", 16.8, 34.8, w=0.9)
+planter_box("PlanterBox", 20.2, 39.2, "N", 1.9)
+place("pg_agave", 20.2, 39.2, "N", z=1.4, h=1.6)
+place("pg_fig", 20.3, 34.7, h=4.5)
+place("pg_agave", 16.8, 34.8, h=2.0)
 wbox("ParkLamp", 28.15, 34.0, 28.25, 34.6, 6.4, 7.0, GL_WARM)
 light("ParkLampL", "POINT", 27.8, 34.3, 6.7, 0, 25, (1.0, 0.75, 0.45), 0.2)
 downlight(24.6, 33.5, 25)

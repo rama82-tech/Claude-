@@ -3,20 +3,10 @@ Models as 1k glTF, textures as 1k JPG (diff / nor_gl / rough), HDRIs as 2k .hdr.
 Usage: python3 fetch_polyhaven.py /path/to/assets"""
 import json, os, sys, urllib.request, concurrent.futures as cf
 
-MODELS = """sofa_02 sofa_03 Sofa_01 modern_arm_chair_01 mid_century_lounge_chair ArmChair_01 Ottoman_01
-modern_coffee_table_01 modern_coffee_table_02 coffee_table_round_01 side_table_01 side_table_tall_01
-throw_pillows_01 gallinera_table gallinera_chair WoodenTable_02 dining_chair_02 round_wooden_table_01
-painted_wooden_chair_01 ClassicNightstand_01 painted_wooden_nightstand modern_wooden_cabinet drawer_cabinet
-vintage_wooden_drawer_01 ClassicConsole_01 wooden_display_shelves_01 steel_frame_shelves_03 bar_chair_round_01
-modern_ceiling_lamp_01 Chandelier_01 Chandelier_02 lantern_chandelier_01 ceiling_fan
-potted_plant_01 potted_plant_02 potted_plant_04 pachira_aquatica_01 calathea_orbifolia_01 anthurium_botany_01
-planter_box_01 planter_pot_clay shrub_01 shrub_02 tree_small_02
-hanging_picture_frame_01 hanging_picture_frame_02 hanging_picture_frame_03 fancy_picture_frame_01
-ornate_mirror_01 decorative_book_set_01 book_encyclopedia_set_01 ceramic_vase_01 ceramic_vase_02 ceramic_vase_03
-ceramic_vase_04 brass_vase_01 brass_vase_02 antique_ceramic_vase_01 tea_set_01 wooden_bowl_01
-carved_wooden_elephant marble_bust_01 standing_picture_frame_01 wicker_basket_02 brass_diya_lantern brass_pot_01
-brass_candleholders wine_bottles_01 jug_01 wooden_cutting_board food_apple_01 lemon croissant
-wooden_candlestick""".split()
+# Poly Haven supplies the lighting: the HDRI skies below plus the light fixtures.
+# Furniture and decor come from Poliigon (fetch_poliigon.py) or are modelled in build_house.py.
+MODELS = """modern_ceiling_lamp_01 Chandelier_01 Chandelier_02 lantern_chandelier_01 brass_diya_lantern
+brass_candleholders ceiling_fan tree_small_02""".split()
 TEXTURES = """large_grey_tiles marble_tiles laminate_floor_02 white_plaster_02 wool_boucle black_oak_veneer marble_01
 plank_flooring_04 white_rough_plaster rough_linen oak_veneer_01 terrazzo_tiles herringbone_parquet beige_wall_001
 velour_velvet brown_leather european_walnut_veneer_04 granite_tile_04 granite_tile anti_skid_tiles patio_tiles
