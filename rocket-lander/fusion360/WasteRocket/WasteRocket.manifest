@@ -1,0 +1,10 @@
+{
+	"autodeskProduct": "Fusion360",
+	"type": "script",
+	"author": "Class 9 project",
+	"description": {
+		"": "Builds a waste-material Falcon-style rocket model from the Class 9 measurements (cm)."
+	},
+	"supportedOS": "windows|mac",
+	"editEnabled": true
+}
