@@ -11,7 +11,7 @@ TEXTURES = """large_grey_tiles marble_tiles laminate_floor_02 white_plaster_02 w
 plank_flooring_04 white_rough_plaster rough_linen oak_veneer_01 terrazzo_tiles herringbone_parquet beige_wall_001
 velour_velvet brown_leather european_walnut_veneer_04 granite_tile_04 granite_tile anti_skid_tiles patio_tiles
 herringbone_pavement_02 poly_wool_herringbone caban curly_teddy_natural bi_stretch white_oak_veneer
-square_tiles_02 long_white_tiles cotton_jersey""".split()
+square_tiles_02 long_white_tiles cotton_jersey plastered_wall_04 painted_plaster_wall sandstone_blocks_08 exterior_wall_cladding_02""".split()
 HDRIS = "qwantani_morning_puresky qwantani_noon_puresky qwantani_sunset_puresky qwantani_night_puresky".split()
 UA = {"User-Agent": "house-visualizer/1.0"}
 

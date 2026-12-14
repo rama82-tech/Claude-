@@ -71,7 +71,10 @@ TEX_MM = {"large_grey_tiles": 3000, "marble_tiles": 2000, "laminate_floor_02": 1
           "european_walnut_veneer_04": 1000, "granite_tile_04": 2000, "granite_tile": 2300,
           "anti_skid_tiles": 1800, "patio_tiles": 2150, "herringbone_pavement_02": 2480,
           "poly_wool_herringbone": 272, "caban": 273, "curly_teddy_natural": 333, "bi_stretch": 264,
-          "white_oak_veneer": 500, "square_tiles_02": 2400, "long_white_tiles": 1270, "cotton_jersey": 264}
+          "white_oak_veneer": 500, "square_tiles_02": 2400, "long_white_tiles": 1270, "cotton_jersey": 264,
+          "plastered_wall_04": 3200, "painted_plaster_wall": 2000, "sandstone_blocks_08": 3000,
+          "exterior_wall_cladding_02": 1990}
+TEX_MEAN = {"plastered_wall_04": 0.54, "painted_plaster_wall": 0.645, "sandstone_blocks_08": 0.58}
 
 
 def _img(path, color=True):
@@ -253,6 +256,103 @@ def plaster(name, rgb, tex, strength=0.35):
     return m
 
 
+def wall_finish(name, rgb, tex, vary=0.55, bump=0.5, rough=(0.55, 0.85), base=None, base_h=0.1,
+                base_rough=0.35, base_tex=None):
+    """Real wall surface from a Poly Haven scan: the scan's trowel marks, patches and roughness
+    show through a paint colour (vary = how much), and a band at the foot of the wall
+    (skirting inside, stone plinth outside) up to base_h metres in world height."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    N = nt.nodes.new
+    L = nt.links.new
+    b = nt.nodes["Principled BSDF"]
+    tc, mp = N("ShaderNodeTexCoord"), N("ShaderNodeMapping")
+    L(tc.outputs["Object"], mp.inputs["Vector"])
+
+    def tx(t, kind, color, scale_m):
+        n = N("ShaderNodeTexImage")
+        n.image = _img(os.path.join(A, "textures", t, f"{t}_{kind}_1k.jpg"), color)
+        n.projection, n.projection_blend = "BOX", 0.2
+        mm = N("ShaderNodeMapping")
+        mm.inputs["Scale"].default_value = (1 / scale_m,) * 3
+        L(tc.outputs["Object"], mm.inputs["Vector"])
+        L(mm.outputs["Vector"], n.inputs["Vector"])
+        return n
+
+    size = TEX_MM[tex] / 1000.0
+    dif = tx(tex, "diff", True, size)
+    norm = N("ShaderNodeVectorMath")             # the scan's tone variation around 1.0
+    norm.operation = "SCALE"
+    norm.inputs["Scale"].default_value = 1.0 / TEX_MEAN[tex]
+    L(dif.outputs["Color"], norm.inputs[0])
+    mix = N("ShaderNodeMix")
+    mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+    mix.inputs["Factor"].default_value = vary
+    mix.inputs[6].default_value = (*rgb, 1)
+    L(norm.outputs[0], mix.inputs[7])
+    wall_col = mix.outputs[2]
+    rg = tx(tex, "rough", False, size)
+    mr = N("ShaderNodeMapRange")
+    mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = rough
+    L(rg.outputs["Color"], mr.inputs["Value"])
+    wall_rough = mr.outputs["Result"]
+    nr = tx(tex, "nor_gl", False, size)
+    nm = N("ShaderNodeNormalMap")
+    nm.inputs["Strength"].default_value = bump
+    L(nr.outputs["Color"], nm.inputs["Color"])
+    wall_nrm = nm.outputs["Normal"]
+    if base is None:
+        L(wall_col, b.inputs["Base Color"])
+        L(wall_rough, b.inputs["Roughness"])
+        L(wall_nrm, b.inputs["Normal"])
+        return m
+    # band at the foot of the wall, by world height
+    geo = N("ShaderNodeNewGeometry")
+    sep = N("ShaderNodeSeparateXYZ")
+    L(geo.outputs["Position"], sep.inputs[0])
+    lt = N("ShaderNodeMath")
+    lt.operation = "LESS_THAN"
+    lt.inputs[1].default_value = base_h
+    L(sep.outputs[2], lt.inputs[0])
+    if base_tex:
+        bs = TEX_MM[base_tex] / 1000.0
+        bd = tx(base_tex, "diff", True, bs)
+        bcol = bd.outputs["Color"]
+        if base != (1, 1, 1):
+            bm_ = N("ShaderNodeMix")
+            bm_.data_type, bm_.blend_type = "RGBA", "MULTIPLY"
+            bm_.inputs["Factor"].default_value = 1.0
+            bm_.inputs[7].default_value = (*base, 1)
+            L(bcol, bm_.inputs[6])
+            bcol = bm_.outputs[2]
+        br = tx(base_tex, "rough", False, bs).outputs["Color"]
+        bnm = N("ShaderNodeNormalMap")
+        bnm.inputs["Strength"].default_value = 1.0
+        L(tx(base_tex, "nor_gl", False, bs).outputs["Color"], bnm.inputs["Color"])
+        bnrm = bnm.outputs["Normal"]
+    else:
+        bcol, br, bnrm = None, None, wall_nrm
+    for kind, wv, bv in (("RGBA", wall_col, bcol), ("FLOAT", wall_rough, br)):
+        mx = N("ShaderNodeMix")
+        mx.data_type = kind
+        L(lt.outputs[0], mx.inputs["Factor"])
+        ia, ib = (6, 7) if kind == "RGBA" else (2, 3)
+        L(wv, mx.inputs[ia])
+        if bv is None:
+            mx.inputs[ib].default_value = (*base, 1) if kind == "RGBA" else base_rough
+        else:
+            L(bv, mx.inputs[ib])
+        L(mx.outputs[2 if kind == "RGBA" else 0], b.inputs["Base Color" if kind == "RGBA" else "Roughness"])
+    vm = N("ShaderNodeMix")
+    vm.data_type = "VECTOR"
+    L(lt.outputs[0], vm.inputs["Factor"])
+    L(wall_nrm, vm.inputs[4])
+    L(bnrm, vm.inputs[5])
+    L(vm.outputs[1], b.inputs["Normal"])
+    return m
+
+
 # material per style slot ------------------------------------------------
 S = {}
 
@@ -280,8 +380,13 @@ slot("floor_kitchen", porcelain("t7", (0.62, 0.62, 0.61), (0.6, 0.6, 0.59), 2.0,
      pbr("t9", "marble_tiles", rough=0.3, coat=0.3))
 slot("floor_bath", pbr("t10", "anti_skid_tiles", rough=0.9, tint=(0.75, 0.75, 0.75)),
      pbr("t11", "anti_skid_tiles", rough=0.9), pbr("t12", "anti_skid_tiles", rough=0.9, tint=(0.95, 0.85, 0.72)))
-slot("wall", plaster("t13", (0.9, 0.9, 0.89), "white_plaster_02"), plaster("t14", (0.93, 0.91, 0.86), "white_rough_plaster"),
-     plaster("t15", (0.86, 0.78, 0.66), "beige_wall_001"))
+slot("wall", wall_finish("t13", (0.88, 0.875, 0.86), "plastered_wall_04", vary=0.8, bump=0.7, base=(0.06, 0.06, 0.065)),
+     wall_finish("t14", (0.93, 0.91, 0.87), "plastered_wall_04", vary=0.7, bump=0.7, base=(0.93, 0.91, 0.87), base_rough=0.25),
+     wall_finish("t15", (0.84, 0.76, 0.64), "plastered_wall_04", vary=0.85, bump=0.7, base=(0.3, 0.2, 0.12), base_rough=0.3))
+# limewash feature wall behind the beds: the scan's full cloudy tone and trowel relief
+slot("accent", wall_finish("t13a", (0.78, 0.7, 0.6), "plastered_wall_04", vary=1.0, bump=1.2, base=(0.06, 0.06, 0.065)),
+     wall_finish("t14a", (0.62, 0.67, 0.58), "plastered_wall_04", vary=1.0, bump=1.2, base=(0.93, 0.91, 0.87), base_rough=0.25),
+     wall_finish("t15a", (0.72, 0.55, 0.42), "plastered_wall_04", vary=1.0, bump=1.2, base=(0.3, 0.2, 0.12), base_rough=0.3))
 slot("wood", pbr("t16", "black_oak_veneer", box=True, rough=0.8), pbr("t17", "oak_veneer_01", box=True, rough=0.9, scale=0.5),
      pbr("t18", "european_walnut_veneer_04", box=True, rough=0.5, coat=0.4))
 slot("fabric", pbr("t19", "bi_stretch", box=True, tint=(0.42, 0.42, 0.42), hue_sat=(0.5, 0.0, 1.1), sheen=0.5),
@@ -327,7 +432,9 @@ M_CONC = pbr("Concrete_Slab", "patio_tiles", rough=0.9, box=True)
 M_PAVER = pbr("Paver", "herringbone_pavement_02", rough=0.9)
 M_ROAD = paint("Asphalt", (0.07, 0.07, 0.075), 0.9)
 M_GRASS = paint("Lawn", (0.16, 0.24, 0.09), 0.95)
-M_EXT = paint("ExteriorPaint", (0.86, 0.83, 0.78), 0.85)
+M_EXT = wall_finish("ExteriorPlaster", (0.9, 0.86, 0.8), "painted_plaster_wall", vary=0.8, bump=0.8, rough=(0.75, 0.95))
+M_EXTWALL = wall_finish("ExteriorPlaster_Plinth", (0.9, 0.86, 0.8), "painted_plaster_wall", vary=0.8, bump=0.8,
+                        rough=(0.75, 0.95), base=(1.0, 0.95, 0.9), base_h=0.9, base_tex="sandstone_blocks_08")
 M_WOODCHOP = pbr("Wood_Light", "oak_veneer_01", box=True, scale=0.5, rough=0.7)
 M_PLATE = paint("Porcelain", (0.95, 0.95, 0.93), 0.1, coat=0.8)
 M_CRYSTAL = paint("Crystal", (1, 1, 1), 0.0, trans=1.0)
@@ -760,9 +867,43 @@ for ob in list(bpy.data.collections["FP_Floors"].objects):
     else:
         ob.data.materials.clear()
         ob.data.materials.append(M_PAVER)
+def outside_faces(ob, mat_index):
+    """Give the faces that look out of the house the exterior finish: a face is outside when
+    most rays from it, fanned around its normal, leave without hitting another wall."""
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    me = ob.data
+    mw = ob.matrix_world
+    bvh = BVHTree.FromPolygons([mw @ v.co for v in me.vertices], [p.vertices[:] for p in me.polygons])
+    n_out = 0
+    for p in me.polygons:
+        if abs(p.normal.z) > 0.7:
+            continue
+        nrm = (mw.to_3x3() @ p.normal).normalized()
+        side = nrm.cross(Vector((0, 0, 1))).normalized()
+        c = mw @ p.center
+        free = 0
+        for a in (-0.5, -0.25, 0, 0.25, 0.5):
+            for up in (0.0, 0.15):
+                d = (nrm + side * a + Vector((0, 0, up))).normalized()
+                hit = bvh.ray_cast(c + nrm * 0.01, d, 25.0)
+                free += hit[0] is None
+        if free >= 8:
+            p.material_index = mat_index
+            n_out += 1
+    print("outside faces", ob.name, n_out)
+
+
 styled(bpy.data.objects["Walls"], "wall")
+bpy.data.objects["Walls"].data.materials.append(M_EXTWALL)
+outside_faces(bpy.data.objects["Walls"], 1)
 cut = bpy.data.objects["Walls_Cutaway"]
 styled(cut, "wall")
+for p_ in cut.data.polygons:          # the cut caps move up one slot, after the exterior finish
+    if p_.material_index == 1:
+        p_.material_index = 2
+cut.data.materials.append(M_EXTWALL)
+outside_faces(cut, 1)
 cut.data.materials.append(bpy.data.materials["FP_WallCap"])
 for ob in bpy.data.collections["FP_Openings"].objects:
     if "_leaf" in ob.name:
@@ -782,7 +923,7 @@ for ob in bpy.data.collections["FP_InteriorLights"].objects:   # soft room fill
 R = C_ROOF
 for i, (x0, t0, x1, t1) in enumerate([(0, 0, 29, 17.125), (10.0, 17.125, 29, 28.5), (0, 28.5, 29, D)]):
     wbox(f"RoofSlab{i}", x0, t0, x1, t1, 10.4, 10.9, M_CONC, R)
-for i, (x0, t0, x1, t1) in enumerate([(0, 0, 29, 0.375), (0, D - 0.375, 29, D), (0, 0, 0.375, D), (28.625, 0, 29, D)]):
+for i, (x0, t0, x1, t1) in enumerate([(0, 0, 29, 0.375), (0, D - 0.375, 16.0, D), (0, 0, 0.375, D), (28.625, 0, 29, D)]):
     wbox(f"Parapet{i}", x0, t0, x1, t1, 10.9, 13.9, M_EXT, R)
 for i, (x0, t0, x1, t1) in enumerate([(0, 17.125, 10.0, 17.5), (0, 28.125, 10.0, 28.5), (0, 17.125, 0.375, 28.5),
                                       (9.625, 17.125, 10.0, 24.6), (9.625, 27.6, 10.0, 28.5)]):
@@ -796,20 +937,134 @@ wbox("Road", -14, 41.0, 44, 64.5, -0.27, -0.12, M_ROAD)
 wbox("Footpath", -14, 39.95, 44, 41.0, -0.27, 0.2, M_CONC)
 wbox("WestPassage", -2.25, 0, 0, D, -0.15, 0.0, M_PAVER)
 wbox("EastPassage", 29.0, 0, 30.25, D, -0.15, 0.0, M_PAVER)
-gate = It("MainGate", 24.4, 39.95, "S")
-for k in range(18):
-    gate.cyl(f"bar{k}", -2.98 + k * 0.35, 0, 0.3, 4.3, 0.04, "metal", verts=8)
-for zz in (0.25, 2.4, 4.55):
-    gate.box(f"rail{zz}", 0, 0, zz, 6.2, 0.12, 0.12, "metal")
-wick = It("WicketGate", 16.6, 38.5, "E")
-for k in range(8):
-    wick.cyl(f"bar{k}", -1.3 + k * 0.37, 0, 0.3, 4.3, 0.04, "metal", verts=8)
-for zz in (0.25, 4.55):
-    wick.box(f"rail{zz}", 0, 0, zz, 2.9, 0.12, 0.12, "metal")
-for i, (x, t) in enumerate([(21.0, 40.0), (27.9, 40.0), (16.2, 40.0)]):
-    wbox(f"PierLamp{i}", x - 0.3, t - 0.3, x + 0.3, t + 0.3, 4.0, 4.6, GL_WARM)
-    light(f"PierLampL{i}", "POINT", x, t, 4.9, 0, 15, (1.0, 0.75, 0.45), 0.2)
+# ------------------------------------------------- front elevation ---
+# Modelled on the client's reference photo: ochre plaster with dark brown grooves, charcoal
+# split-stone cladding inside a brown box frame, a grey textured fascia over the porch with
+# a glass railing on the roof, grey/beige compound wall and a slatted gate with white jaali.
+M_OCHRE = wall_finish("Facade_Ochre", (0.52, 0.19, 0.035), "painted_plaster_wall", vary=0.6, bump=0.6, rough=(0.6, 0.85))
+M_GREYTEX = wall_finish("Facade_GreyTexture", (0.15, 0.155, 0.165), "painted_plaster_wall", vary=1.0, bump=2.0, rough=(0.8, 1.0))
+M_BEIGE = wall_finish("Facade_Beige", (0.64, 0.48, 0.25), "painted_plaster_wall", vary=0.6, bump=0.6, rough=(0.7, 0.9))
+M_BROWN = paint("Facade_Brown", (0.12, 0.075, 0.05), 0.55)
+M_WHITEPLASTER = wall_finish("Facade_White", (0.92, 0.92, 0.9), "painted_plaster_wall", vary=0.4, bump=0.4, rough=(0.6, 0.85))
+M_LEDGE = pbr("Facade_StoneCladding", "exterior_wall_cladding_02", box=True, scale=0.55, rough=0.9,
+              hue_sat=(0.5, 0.12, 0.42), normal=1.6)
+M_RAILGLASS = paint("RailGlass", (0.9, 0.95, 0.95), 0.02, trans=1.0)
+M_BLACKMETAL = paint("BlackMetal", (0.02, 0.02, 0.02), 0.4, 0.8)
 
+
+def jaali_mat(name, seed, aspect=2.0):
+    """White laser-cut panel: clusters of leaf-shaped cut-outs (dark) drawn with numpy."""
+    import numpy as np
+    w, h = 256, int(256 * aspect)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    cut = np.zeros((h, w), bool)
+    rng = np.random.default_rng(seed)
+    for _ in range(int(16 * aspect)):
+        cx, cy = rng.uniform(0, w), rng.uniform(0, h)
+        n, base = int(rng.integers(5, 9)), rng.uniform(0, math.pi)
+        L_, W_ = rng.uniform(22, 36), rng.uniform(4, 6.5)
+        for k in range(n):
+            a = base + k * 2 * math.pi / n
+            mx, my = cx + math.cos(a) * L_ * 0.62, cy + math.sin(a) * L_ * 0.62
+            dx, dy = xx - mx, yy - my
+            u = dx * math.cos(a) + dy * math.sin(a)
+            v = -dx * math.sin(a) + dy * math.cos(a)
+            leaf = (u / (L_ * 0.5)) ** 2 + (v / W_) ** 2 < 1
+            vein = np.abs(v) < 1.1
+            cut |= leaf & ~vein
+    m_ = 10                                   # solid border
+    cut[:m_, :] = cut[-m_:, :] = False
+    cut[:, :m_] = cut[:, -m_:] = False
+    img = bpy.data.images.new(name + "_img", w, h)
+    px = np.ones((h, w, 4), np.float32)
+    px[cut, :3] = 0.03
+    img.pixels.foreach_set(px.ravel())
+    img.pack()
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    tx_ = nt.nodes.new("ShaderNodeTexImage")
+    tx_.image = img
+    tx_.interpolation = "Closest"
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    com = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+    nt.links.new(sep.outputs[0], com.inputs[0])
+    nt.links.new(sep.outputs[2], com.inputs[1])
+    nt.links.new(com.outputs[0], tx_.inputs["Vector"])
+    b = nt.nodes["Principled BSDF"]
+    nt.links.new(tx_.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.35
+    b.inputs["Coat Weight"].default_value = 0.3
+    return m
+
+
+FR = D + 0.0          # face of the front wall (t)
+# kitchen front, west half: ochre panel with brown grooves, up to the parapet top
+wbox("Fac_Ochre", 0.0, FR, 8.7, FR + 0.08, 0.0, 13.9, M_OCHRE)
+for k, zz in enumerate([2.2, 3.9, 5.6, 7.3, 9.0, 10.7, 12.4]):
+    wbox(f"Fac_Groove{k}", 0.0, FR + 0.08, 8.7, FR + 0.11, zz, zz + 0.16, M_BROWN)
+# store front: charcoal split-stone cladding round the high window, inside a brown box frame
+WX0, WX1, WZ0, WZ1 = 11.5, 14.5, 6.0, 7.5
+for i, (x0, x1, z0, z1) in enumerate([(9.2, 16.0, 0.0, WZ0), (9.2, 16.0, WZ1, 10.4),
+                                      (9.2, WX0, WZ0, WZ1), (WX1, 16.0, WZ0, WZ1)]):
+    wbox(f"Fac_Stone{i}", x0, FR, x1, FR + 0.1, z0, z1, M_LEDGE)
+wbox("Fac_FrameTop", 8.7, FR - 0.02, 16.3, FR + 1.5, 10.4, 11.3, M_BROWN, bevel=0.02)
+wbox("Fac_FrameSide", 8.7, FR - 0.02, 9.2, FR + 1.5, 0.0, 10.4, M_BROWN, bevel=0.02)
+for i, (x0, x1, z0, z1) in enumerate([(WX0 - 0.3, WX1 + 0.3, WZ0 - 0.3, WZ0), (WX0 - 0.3, WX1 + 0.3, WZ1, WZ1 + 0.3),
+                                      (WX0 - 0.3, WX0, WZ0, WZ1), (WX1, WX1 + 0.3, WZ0, WZ1)]):
+    wbox(f"Fac_WinSurround{i}", x0, FR, x1, FR + 0.2, z0, z1, M_WHITEPLASTER)
+wbox("Fac_ParapetStone", 9.2, FR, 16.0, FR + 0.1, 11.3, 13.9, M_LEDGE)
+# porch front: deep grey textured fascia and corner column, white soffit
+wbox("Fac_Fascia", 16.0, FR - 1.0, 29.0, FR + 0.6, 9.9, 10.9, M_GREYTEX)
+wbox("Fac_FasciaSoffit", 16.0, FR - 1.0, 29.0, FR + 0.6, 9.88, 9.9, M_WHITEPLASTER)
+wbox("Fac_Column", 28.35, FR - 1.0, 29.0, FR + 0.6, 0.0, 9.9, M_GREYTEX)
+# roof over the porch: stone-clad upstand + frameless glass railing on steel posts
+wbox("Fac_RailWall", 16.0, D - 0.375, 29.0, FR + 0.1, 10.9, 11.9, M_LEDGE, R)
+wbox("Fac_RailGlass", 16.1, D - 0.25, 28.9, D - 0.2, 11.9, 14.6, M_RAILGLASS, R)
+for k, xx in enumerate([16.3, 19.4, 22.5, 25.6, 28.7]):
+    wcyl(f"Fac_RailPost{k}", xx, D - 0.1, 11.9, 14.8, 0.06, M_STEEL, R)
+wbox("Fac_RailTop", 16.1, D - 0.16, 28.9, D - 0.04, 14.6, 14.75, M_STEEL, R)
+# white coping along the front parapet
+wbox("Fac_Coping", -0.1, D - 0.5, 16.1, FR + 0.25, 13.9, 14.15, M_WHITEPLASTER, R)
+
+# compound wall: grey west piece, beige with a brown band elsewhere, grey gate pillars
+CW = D + 0.75          # outer face of the front compound wall
+wbox("CW_FaceA", -2.625, CW, 0.0, CW + 0.05, -0.15, 4.0, M_GREYTEX)
+for i, (x0, x1) in enumerate([(16.0, 16.5), (19.5, 21.3), (27.5, 30.625)]):
+    wbox(f"CW_Face{i}", x0, CW, x1, CW + 0.05, -0.15, 4.0, M_BEIGE)
+    wbox(f"CW_Band{i}", x0, CW + 0.05, x1, CW + 0.08, 3.35, 3.5, M_BROWN)
+for i, x in enumerate([16.2, 21.0, 27.9]):
+    wbox(f"CW_Pillar{i}", x - 0.45, D - 0.05, x + 0.45, CW + 0.15, -0.15, 4.0, M_GREYTEX)
+    wbox(f"PierLampBase{i}", x - 0.32, 39.68, x + 0.32, 40.32, 4.0, 4.08, M_BLACKMETAL)
+    wbox(f"PierLamp{i}", x - 0.26, 39.74, x + 0.26, 40.26, 4.08, 4.62, GL_WARM)
+    wbox(f"PierLampCap{i}", x - 0.34, 39.66, x + 0.34, 40.34, 4.62, 4.72, M_BLACKMETAL)
+    light(f"PierLampL{i}", "POINT", x, 40.0, 4.35, 0, 15, (1.0, 0.75, 0.45), 0.2)
+
+# main gate: dark brown horizontal slats, white jaali panels each side, white kick panel
+J1, J2 = jaali_mat("Jaali_A", 7), jaali_mat("Jaali_B", 11)
+gate = It("MainGate", 24.4, 40.0, "S")
+gw = 5.9
+gate.box("frameL", -gw / 2 + 0.06, 0, 0.15, 0.12, 0.14, 5.0, M_BROWN)
+gate.box("frameR", gw / 2 - 0.06, 0, 0.15, 0.12, 0.14, 5.0, M_BROWN)
+gate.box("frameT", 0, 0, 5.03, gw, 0.14, 0.12, M_BROWN)
+gate.box("kick", 0, 0, 0.15, gw - 0.24, 0.1, 1.0, M_WHITE)
+gate.box("kickrail", 0, 0, 1.15, gw - 0.24, 0.12, 0.1, M_BROWN)
+for k in range(8):
+    gate.box(f"slat{k}", 0, 0, 1.4 + k * 0.45, 2.6, 0.08, 0.3, M_BROWN)
+for side, mj in ((-1, J1), (1, J2)):
+    cx_ = side * (gw / 2 - 0.12 - 0.85)
+    gate.box(f"jaali{side}", cx_, 0, 1.3, 1.6, 0.05, 3.6, mj)
+    gate.box(f"jaaliframe{side}", cx_, 0, 1.25, 1.75, 0.03, 3.7, M_BROWN)
+gate.box("handle", 0.2, 0.1, 2.6, 0.06, 0.06, 1.2, M_GOLD)
+wick = It("WicketGate", 16.6, 38.5, "E")      # stands open: the tour walks in here
+ww = 2.9
+wick.box("frameL", -ww / 2 + 0.06, 0, 0.15, 0.12, 0.14, 5.0, M_BROWN)
+wick.box("frameR", ww / 2 - 0.06, 0, 0.15, 0.12, 0.14, 5.0, M_BROWN)
+wick.box("frameT", 0, 0, 5.03, ww, 0.14, 0.12, M_BROWN)
+wick.box("kick", 0, 0, 0.15, ww - 0.24, 0.1, 1.0, M_WHITE)
+wick.box("jaali", 0, 0, 1.3, ww - 0.4, 0.05, 3.6, jaali_mat("Jaali_C", 3, 1.5))
 # ------------------------------------------------------------ staircase ---
 r = 10.5 / 20
 def tread(name, x0, t0, x1, t1, top, solid=False, thick=0.55):
@@ -1363,6 +1618,7 @@ downlight(26.2, 4.4, 25)
 
 # ---- BEDROOM 1 ------------------------------------------------------------
 rug("Rug_Bed1", 2.0, 5.0, 9.0, 11.0)
+wbox("Accent_Bed1", 0.75, 0.75, 13.5, 0.79, 0.0, 10.0, "accent")
 frame_art("Art_Bed1", 5.5, 0.8, "S", 4.4, 2.2, 6.6)
 wbox("Wardrobe1", 11.5, 0.75, 13.5, 6.75, 0.0, 8.0, "wood", bevel=0.01)
 for t in (2.25, 3.75, 5.25):
@@ -1383,6 +1639,7 @@ for x, t in [(3.5, 3.5), (9.5, 3.5), (3.5, 10.2), (9.5, 10.2)]:
 
 # ---- BEDROOM 2 ------------------------------------------------------------
 rug("Rug_Bed2", 15.6, 5.0, 22.2, 10.2)
+wbox("Accent_Bed2", 13.875, 0.75, 23.875, 0.79, 0.0, 10.0, "accent")
 frame_art("Art_Bed2", 18.875, 0.8, "S", 3.6, 2.0, 6.6)
 wbox("Wardrobe2", 18.2, 10.75, 24.2, 12.75, 0.0, 8.0, "wood", bevel=0.01)
 for x in (19.7, 21.2, 22.7):
