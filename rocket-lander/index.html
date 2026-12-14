@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Self-landing rocket</title>
+<meta name="claude:search" content="An interactive simulator of a Falcon 9-style rocket booster that keeps itself upright with PID control and lands on a ship at sea. You can change wind and the PID gains, or fly it by hand, and watch a live graph of tilt against target. Below it, Class 9 maths that explains the landing burn, and a plan to build an Arduino model from waste that steadies itself and opens its legs to land.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eaf1f4,#0b151a);--ink:light-dark(#0c1a20,#e4edf0);--mute:light-dark(#4a5d66,#93a7b0);--card:light-dark(#fff,#12212a);--line:light-dark(#c9d7dd,#24384284);--acc:#e8441f;--sky:#0f2a36}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(28px,4vw,40px);margin-bottom:10px}h3{font-size:22px;margin-bottom:6px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:20px 0 14px}header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
+.sim{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media(max-width:900px){.sim{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;border-radius:14px;overflow:hidden;background:var(--sky)}
+#scene{display:block;width:100%;height:min(68vh,620px);min-height:380px;touch-action:none}
+#phase{position:absolute;left:14px;top:12px;color:#fff;font:700 22px/1.1 "Barlow Condensed",sans-serif;text-shadow:0 1px 4px #0008}
+#result{position:absolute;inset:0;display:none;place-items:center;background:#0006}
+#result div{background:var(--card);color:var(--ink);border-radius:14px;padding:20px 22px;max-width:340px;text-align:center}
+#result h3{font-size:32px}#result p{margin:6px 0 14px}
+.graphbox{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:12px;padding:10px 12px}
+.graphbox p{margin:0;font-size:14px;color:var(--mute)}.graphbox b{color:var(--acc)}
+#graph{display:block;width:100%;height:120px}
+aside{display:grid;gap:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.panel h3{font-size:20px}
+.tele{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.tele div{font-size:13px;color:var(--mute)}.tele b{display:block;font:600 20px/1.2 "Barlow Condensed",sans-serif;color:var(--ink)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:transparent}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+label.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:14px;margin-top:10px}
+label.sl input{grid-column:1/-1;width:100%;accent-color:var(--acc);height:28px}
+label.ck{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;min-height:32px}
+label.ck input{width:20px;height:20px;accent-color:var(--acc)}
+.manual{display:none;margin-top:10px}.manual.on{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px}
+.manual button{min-height:56px;user-select:none;-webkit-user-select:none;touch-action:none}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+section{padding:44px 0 8px}
+.band{background:var(--ink);color:var(--bg);margin-top:40px;padding-bottom:40px}
+.band .card{background:color-mix(in srgb,var(--bg) 8%,var(--ink));border-color:transparent;color:var(--bg)}
+.lead{max-width:70ch;color:var(--mute);margin:0 0 18px}.band .lead{color:color-mix(in srgb,var(--bg) 75%,var(--ink))}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 22px;padding:0;list-style:none}
+.steps li{flex:1 1 120px;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px}
+.steps li b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif}
+.band .steps li{background:color-mix(in srgb,var(--bg) 10%,var(--ink));border-color:transparent;color:var(--bg)}
+.band .steps li.here,.steps li.here{background:var(--acc);border-color:var(--acc);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card p{margin:6px 0}.eq{font:600 17px/1.5 Inter,sans-serif;background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:8px;padding:8px 10px;margin:8px 0}
+.big{font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--acc)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+ol.build{padding-left:22px;margin:0}ol.build li{margin-bottom:10px}
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:22px 0 8px}
+pre{background:#0d1418;color:#d9e6ea;border-radius:12px;padding:14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0;max-height:520px}
+.warn{border-left:4px solid var(--acc)}
+footer{padding:30px 0 40px;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Self-landing rocket</h1>
+  <p>A Falcon 9-style first stage falls from 3 km, keeps itself upright with a PID controller and lands on a ship. Change the wind and the controller, or fly it yourself. Below the simulator are the maths and a plan for a real model you can build from waste.</p>
+</header>
+
+<div class="sim">
+  <div>
+    <div class="stage">
+      <canvas id="scene" aria-label="Rocket landing simulation"></canvas>
+      <div id="phase">Grid fins steering</div>
+      <div id="result" role="dialog" aria-live="polite"><div><h3 id="rTitle">Landed</h3><p id="rText"></p><button class="main" id="again2">Fly again</button></div></div>
+    </div>
+    <div class="graphbox">
+      <p><b>Orange</b>: tilt of the rocket. Dashed: the tilt the computer wants. Grey fill: throttle. Try Kd = 0 and watch it wobble.</p>
+      <canvas id="graph" aria-label="Graph of tilt against target"></canvas>
+    </div>
+  </div>
+
+  <aside>
+    <div class="panel">
+      <div class="tele">
+        <div>Altitude<b id="tAlt">0 m</b></div>
+        <div>Falling at<b id="tVy">0 m/s</b></div>
+        <div>Off target by<b id="tX">0 m</b></div>
+        <div>Tilt<b id="tTh">0°</b></div>
+        <div>Engine angle<b id="tG">0°</b></div>
+        <div>Throttle<b id="tThr">0%</b></div>
+        <div>Fuel left<b id="tF">0 kg</b></div>
+        <div>Burn starts at<b id="tIgn">–</b></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="row"><button class="main" id="again">Fly again</button><button id="rand">Random start</button><button id="pause">Pause</button></div>
+      <div class="seg" style="margin-top:12px" role="group" aria-label="Who flies">
+        <button id="mAuto" aria-pressed="true">Autopilot</button><button id="mMan" aria-pressed="false">Fly it yourself</button>
+      </div>
+      <div class="manual" id="manual">
+        <button id="bL" aria-label="Lean left">◄ Lean</button><button id="bT" class="main">Thrust</button><button id="bR" aria-label="Lean right">Lean ►</button>
+      </div>
+      <p class="hint" id="manHint" hidden>Keys: ↑ or Space = thrust, ← → = lean. With the stabiliser on, you choose the lean and the PID holds it. Switch the stabiliser off to feel how hard it is.</p>
+      <label class="ck"><input type="checkbox" id="stab" checked> Stabiliser (PID) on</label>
+      <label class="ck"><input type="checkbox" id="slow"> Slow motion</label>
+      <label class="sl">Wind <span id="vWind"></span><input type="range" id="wind" min="0" max="20" step="1" value="6"></label>
+    </div>
+    <div class="panel">
+      <h3>PID gains</h3>
+      <label class="sl">Kp: push back when leaning <span id="vKp"></span><input type="range" id="kp" min="0" max="4" step="0.1" value="2"></label>
+      <label class="sl">Ki: fix steady lean <span id="vKi"></span><input type="range" id="ki" min="0" max="1" step="0.05" value="0.15"></label>
+      <label class="sl">Kd: brake the swing <span id="vKd"></span><input type="range" id="kd" min="0" max="4" step="0.1" value="2"></label>
+      <div class="row" style="margin-top:10px"><button data-p="2,0.15,2">Good tune</button><button data-p="2,0.15,0">No Kd</button><button data-p="4,0.15,0.3">Too jumpy</button></div>
+    </div>
+  </aside>
+</div>
+</div>
+
+<section class="band">
+<div class="wrap">
+  <h2>How a booster lands itself</h2>
+  <p class="lead">This is the order of events in the Falcon 9 sample mission profile from your slides. The simulator covers the last three steps.</p>
+  <ol class="steps">
+    <li><b>Launch</b>9 Merlin engines</li><li><b>Stage separation</b>above the atmosphere</li><li><b>Flip</b>nitrogen gas thrusters</li><li><b>Boostback burn</b>head back to the ship</li><li><b>Entry burn</b>slow down before thick air</li>
+    <li class="here"><b>Grid fins steer</b>aerodynamic guidance</li><li class="here"><b>Landing burn</b>one engine, timed exactly</li><li class="here"><b>Touchdown</b>4 landing legs</li>
+  </ol>
+  <div class="cards">
+    <div class="card">
+      <h3>1. Why it can't just hover</h3>
+      <p>Weight of the empty first stage (Class 9, Gravitation):</p>
+      <div class="eq">W = mg = 25,600 × 9.8 ≈ 251 kN</div>
+      <p>One Merlin 1D gives 854 kN. Even turned down to about 40% (a public estimate, not in your guides) that is about 342 kN, which is still more than 251 kN.</p>
+      <p>Even its gentlest burn pushes up harder than gravity pulls down, so the booster can't hover. It has to reach zero speed exactly at the deck. Engineers call this a <b>hoverslam</b>.</p>
+    </div>
+    <div class="card">
+      <h3>2. When to light the engine</h3>
+      <p>Third equation of motion (Class 9, Motion), with final speed v = 0:</p>
+      <div class="eq">v² = u² + 2as → s = u² ÷ 2a</div>
+      <p>Newton's second law gives the braking: a = F ÷ m − g. With 4,000 kg of fuel left, m = 29,600 kg. At 80% throttle F = 683 kN:</p>
+      <div class="eq">a = 683,000 ÷ 29,600 − 9.8 ≈ 13.3 m/s²</div>
+      <p>Falling at u = 200 m/s: s = 40,000 ÷ 26.6 ≈ <b>1,504 m</b>. The simulator works this out many times a second (see "Burn starts at"). It plans for 80% so it has spare thrust for steering and gusts.</p>
+    </div>
+    <div class="card">
+      <h3>3. Staying upright: PID</h3>
+      <p>Error e = tilt wanted − tilt now. Every moment the computer calculates:</p>
+      <div class="eq">output = Kp·e + Ki·(sum of e) + Kd·(how fast e changes)</div>
+      <p><b>P</b> pushes back harder the more it leans. <b>I</b> fixes a lean that won't go away, such as steady wind. <b>D</b> brakes the swing so it doesn't overshoot.</p>
+      <p>It's the same thing you do when balancing a stick on your palm.</p>
+    </div>
+    <div class="card">
+      <h3>4. Turning force: torque</h3>
+      <p>The engine swivels (gimbals) a few degrees, 5° in the simulator. Part of the thrust then pushes sideways, about 1/11 of it (sin 5° ≈ 0.087, which you'll meet in Class 10).</p>
+      <div class="eq">torque = force × distance = (500 kN × 0.087) × 15 m ≈ 650 kN·m</div>
+      <p>15 m is roughly the gap from the engine to the centre of mass. While the engine is off, the grid fins at the top do this job using the air rushing past.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">Numbers used, from your two PDFs</h3>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Item</th><th>Value</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td>First stage height / diameter</td><td>41.2 m / 3.7 m</td><td>Rocket size, how hard it is to turn</td></tr>
+      <tr><td>First stage empty mass</td><td>25,600 kg</td><td>Mass in F = ma</td></tr>
+      <tr><td>Merlin 1D sea-level thrust</td><td>854 kN each, 9 engines</td><td>One engine for the landing burn</td></tr>
+      <tr><td>Specific impulse (sea level)</td><td>283 s</td><td>How fast fuel is used</td></tr>
+      <tr><td>Landing legs</td><td>4, carbon fibre with aluminium honeycomb</td><td>Open about 180 m above the deck</td></tr>
+      <tr><td>Descent attitude control</td><td>Nitrogen gas thrusters and grid fins</td><td>Steering before the burn</td></tr>
+      <tr><td>Full rocket height</td><td>70 m (Block 5)</td><td>Your waste model scale (1 : 100)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="lead" style="margin-top:12px">Sources: "Falcon Rockets and Engines" slides (OLLI, Fall 2023) and the Falcon 9 Payload User's Guide Rev 1 (2009). The simulator simplifies the physics: it's flat (2D), air density is constant, and the engine can relight instantly. The real Merlin can't do that last one.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+  <h2>Build a real model that steadies itself and lands</h2>
+  <p class="lead">A real flying self-lander is too dangerous and difficult for a school project. This model uses the same idea as Falcon 9 (sensor → PID → motor) with no fuel and no propellers.</p>
+  <p class="lead">The rocket hangs from a string. As you lower it and it swings, servos keep the rocket standing straight. Near the table its legs spring open, and an LED and buzzer signal touchdown.</p>
+
+  <div class="two">
+    <div class="card">
+      <h3>Parts</h3>
+      <table class="stack">
+        <thead><tr><th>Part</th><th>Job</th><th>About</th></tr></thead>
+        <tbody>
+          <tr><td>Arduino Uno or Nano</td><td>The flight computer</td><td>₹350–500</td></tr>
+          <tr><td>MPU6050 gyro + accelerometer</td><td>Senses tilt</td><td>₹150</td></tr>
+          <tr><td>2 × SG90 or MG90S servo</td><td>Gimbal: tilts the rocket in 2 directions</td><td>₹200</td></tr>
+          <tr><td>1 × SG90 servo</td><td>Releases the legs</td><td>₹100</td></tr>
+          <tr><td>HC-SR04 ultrasonic sensor</td><td>Measures height above the table</td><td>₹80</td></tr>
+          <tr><td>LED, buzzer, jumper wires, breadboard</td><td>Touchdown signal</td><td>₹100</td></tr>
+          <tr><td>4 × AA battery box or USB power bank</td><td>Power for the servos</td><td>₹100</td></tr>
+          <tr><td>Waste: bottle or paper rolls, cardboard, 4 ice-cream sticks, rubber bands, thread, empty thread reel</td><td>Body, base, legs, lowering pulley</td><td>Free</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Prices are rough local estimates.</p>
+    </div>
+    <div class="card">
+      <h3>Wiring</h3>
+      <table class="stack">
+        <thead><tr><th>From</th><th>To Arduino</th></tr></thead>
+        <tbody>
+          <tr><td>MPU6050 VCC, GND</td><td>5V, GND</td></tr>
+          <tr><td>MPU6050 SDA, SCL</td><td>A4, A5</td></tr>
+          <tr><td>Pitch servo signal</td><td>D9</td></tr>
+          <tr><td>Roll servo signal</td><td>D10</td></tr>
+          <tr><td>Leg servo signal</td><td>D11</td></tr>
+          <tr><td>HC-SR04 Trig, Echo</td><td>D6, D7</td></tr>
+          <tr><td>Buzzer (+)</td><td>D8</td></tr>
+          <tr><td>LED (+, through a 220 Ω resistor)</td><td>D13</td></tr>
+          <tr><td>Servo red / brown wires</td><td>Battery + / −. Join battery − to Arduino GND.</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Servos draw too much current for the Arduino's own 5V pin, so give them the battery box.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Building steps</h3>
+    <ol class="build">
+      <li><b>Base ("engine section").</b> Cut a 15 cm cardboard square. Tie 4 threads to its corners and join them above to one string wound on an empty thread reel. That reel is your crane for lowering.</li>
+      <li><b>Gimbal.</b> Glue the pitch servo flat in the middle of the base. Glue the roll servo onto the pitch servo's arm, turned 90°. This gives two directions of tilt, like the Falcon 9 engine gimbal.</li>
+      <li><b>Rocket.</b> Make a light body about 35 cm tall from a paper roll or a small bottle (use the shapes from your earlier waste model). Glue a bottle cap at its bottom, then glue the cap onto the roll servo's arm. Keep it light: SG90 servos are weak.</li>
+      <li><b>Sensor.</b> Glue the MPU6050 flat inside the rocket's bottom, chip facing up. It must move with the rocket, not with the base.</li>
+      <li><b>Legs.</b> Tape 4 ice-cream sticks at the base corners as hinges, folded up. A rubber band pulls each one outward. One thread loop holds all four closed and goes to the leg servo's arm. When the servo turns, the thread is released and the legs spring open.</li>
+      <li><b>Height sensor.</b> Fix the HC-SR04 under the base, facing down. Mount it about 4 cm above the leg feet, so it reads about 4 cm when the feet touch the table.</li>
+      <li><b>Upload and test.</b> Upload the code with the rocket held upright. Tilt the base gently by hand: the rocket should stay straight. If a servo makes the lean worse, change that servo's DIR value from 1 to −1.</li>
+      <li><b>Landing demo.</b> Lift the base about 60 cm and lower it slowly with the reel while it swings. The rocket stays upright, the legs open at 25 cm, and the LED and buzzer go off on touchdown. Press the Arduino's reset button to try again.</li>
+    </ol>
+  </div>
+
+  <div class="two" style="margin-top:16px">
+    <div class="card">
+      <h3>Maths inside the model</h3>
+      <p><b>Echo distance</b> (Class 9, Sound): distance = speed of sound × time ÷ 2 = 0.0343 cm/µs × time ÷ 2. You divide by 2 because the sound goes down and comes back.</p>
+      <p><b>Mixing two sensors:</b> tilt = 0.98 × (gyro estimate) + 0.02 × (accelerometer estimate). This is a weighted average. The gyro is smooth but drifts slowly, and the accelerometer doesn't drift but is shaky. Mixing them gives a good reading.</p>
+      <p><b>PID</b>, exactly as in the simulator, run about 150 times a second.</p>
+    </div>
+    <div class="card warn">
+      <h3>Safety</h3>
+      <p>No fuel, no rocket motors, no propellers. Servos can pinch fingers, so keep hands away while powered. Ask an adult to help with any soldering and with the batteries.</p>
+      <p>Tuning tip: start with Ki = 0 and Kd = 0, then raise Kp until it follows well. Add Ki so it stands fully straight, and a little Kd if it shakes.</p>
+    </div>
+  </div>
+
+  <div class="codehead"><h3>Arduino code</h3><button id="copy">Copy code</button></div>
+<pre id="code"><code>// Self-stabilising, self-landing rocket model (Class 9 project)
+#include &lt;Wire.h&gt;
+#include &lt;Servo.h&gt;
+
+// ---------- pins ----------
+const int PITCH_PIN = 9, ROLL_PIN = 10, LEG_PIN = 11;
+const int TRIG = 6, ECHO = 7, BUZZ = 8, LED = 13;
+
+// ---------- tuning: change these! ----------
+float Kp = 1.0, Ki = 2.0, Kd = 0.03;
+const int DIR_P = 1, DIR_R = 1;          // set to -1 if a servo moves the wrong way
+const float LEGS_OPEN_CM = 25, TOUCH_CM = 5;
+
+Servo sP, sR, sL;
+const int MPU = 0x68;
+float pitch = 0, roll = 0, iP = 0, iR = 0, prevP = 0, prevR = 0;
+unsigned long tPrev, tSonar = 0;
+bool legsOut = false, landed = false;
+
+int16_t rd() { int16_t h = Wire.read(); return (h &lt;&lt; 8) | Wire.read(); }
+
+// Read tilt in degrees (complementary filter: 98% gyro + 2% accelerometer)
+void readTilt(float dt) {
+  Wire.beginTransmission(MPU); Wire.write(0x3B); Wire.endTransmission(false);
+  Wire.requestFrom(MPU, 14, true);
+  float ax = rd(), ay = rd(), az = rd(); rd();          // skip temperature
+  float gx = rd() / 131.0, gy = rd() / 131.0; rd();     // deg per second
+  float accRoll  = atan2(ay, az) * 57.3;
+  float accPitch = atan2(-ax, sqrt(ay * ay + az * az)) * 57.3;
+  roll  = 0.98 * (roll  + gx * dt) + 0.02 * accRoll;
+  pitch = 0.98 * (pitch + gy * dt) + 0.02 * accPitch;
+}
+
+// PID: output = Kp*e + Ki*(sum of e) + Kd*(change of e)
+float pid(float e, float &amp;integ, float &amp;prevE, float dt) {
+  integ = constrain(integ + e * dt, -20, 20);
+  float d = (e - prevE) / dt;
+  prevE = e;
+  return Kp * e + Ki * integ + Kd * d;
+}
+
+// Ultrasonic distance: speed of sound x time / 2
+float distanceCm() {
+  digitalWrite(TRIG, LOW);  delayMicroseconds(2);
+  digitalWrite(TRIG, HIGH); delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+  unsigned long us = pulseIn(ECHO, HIGH, 20000);
+  if (us == 0) return 999;
+  return us * 0.0343 / 2;
+}
+
+void setup() {
+  Wire.begin();
+  Wire.beginTransmission(MPU); Wire.write(0x6B); Wire.write(0); Wire.endTransmission(true); // wake MPU6050
+  sP.attach(PITCH_PIN); sR.attach(ROLL_PIN); sL.attach(LEG_PIN);
+  sP.write(90); sR.write(90); sL.write(0);               // gimbal centred, legs held closed
+  pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT);
+  pinMode(LED, OUTPUT);  pinMode(BUZZ, OUTPUT);
+  Serial.begin(115200);
+  delay(1500);
+  tPrev = micros();
+}
+
+void loop() {
+  unsigned long now = micros();
+  float dt = (now - tPrev) / 1e6; tPrev = now;
+  if (dt &lt;= 0 || dt &gt; 0.1) dt = 0.01;
+
+  // 1. Stabilise: keep the rocket at 0 degrees tilt
+  readTilt(dt);
+  float outP = pid(-pitch, iP, prevP, dt);   // compute first: constrain() is a macro
+  float outR = pid(-roll,  iR, prevR, dt);
+  outP = constrain(outP, -35, 35);
+  outR = constrain(outR, -35, 35);
+  sP.write(90 + DIR_P * outP);
+  sR.write(90 + DIR_R * outR);
+
+  // 2. Land: check height 10 times a second
+  if (millis() - tSonar &gt; 100) {
+    tSonar = millis();
+    float cm = distanceCm();
+    if (!legsOut &amp;&amp; cm &lt; LEGS_OPEN_CM) { sL.write(90); legsOut = true; }   // legs out
+    if (legsOut &amp;&amp; !landed &amp;&amp; cm &lt; TOUCH_CM) {                           // touchdown
+      landed = true; digitalWrite(LED, HIGH); tone(BUZZ, 1000, 600);
+    }
+    Serial.print(pitch); Serial.print('\t'); Serial.print(roll);
+    Serial.print('\t'); Serial.println(cm);   // open Serial Plotter to see the graph
+  }
+  delay(5);
+}</code></pre>
+  <p class="hint">Open Tools → Serial Plotter in the Arduino IDE to see a live tilt graph, just like the one under the simulator.</p>
+</div>
+</section>
+
+<footer><div class="wrap">Made for a Class 9 space + maths project. Falcon 9 figures come from the two PDFs listed above. The simulator is an educational model, not a flight program.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const D=Math.PI/180, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const G=9.81, DRY=25600, FUEL0=6000, TMAX=854000, VE=283*9.81, LEN=41.2, DIA=3.7, LCG=15, GMAX=5*D, RHO=1.2, AREA=Math.PI*1.85**2, CFIN=56, DECK=26, START=3200;
+const cv=$('scene'), cx=cv.getContext('2d'), gv=$('graph'), gx=gv.getContext('2d');
+const cfg={kp:2,ki:0.15,kd:2,wind:6,auto:true,stab:true,slow:false};
+const keys={};
+let S, hist=[], smoke=[], paused=false, last=performance.now(), acc=0;
+
+function reset(rand){
+  const r=()=>Math.random()*2-1;
+  S={x:rand?r()*200:-170,y:START,vx:rand?r()*10:9,vy:-200,th:(rand?r()*10:6)*D,w:0,fuel:FUEL0,thr:0,gim:0,fin:0,lit:false,legs:0,t:0,ie:0,gust:0,thDes:0,done:null,ign:null,hist:0};
+  hist=[];smoke=[];$('result').style.display='none';
+}
+
+function step(dt){
+  if(S.done) return;
+  const m=DRY+S.fuel, I=m*LEN*LEN/12, c=Math.cos(S.th);
+  const foot=LCG+3.2*S.legs, h=S.y-foot*c;
+  S.gust+=((Math.random()*2-1)*5-S.gust*0.8)*dt;
+  const W=cfg.wind*(1+0.5*S.gust);
+  const q=0.5*RHO*(S.vy*S.vy+(S.vx-W)**2);
+  const dragY=-0.5*RHO*1.0*AREA*S.vy*Math.abs(S.vy);
+  const rel=W-S.vx, side=0.5*RHO*0.6*LEN*DIA*rel*Math.abs(rel);
+  const aAvail=0.8*TMAX/m-G;
+
+  // guidance: where to point
+  let thDes=0, aLat=0;
+  if(cfg.auto){
+    if(S.lit){const lim=h<12?0.05:0.12;const vxT=clamp(-0.15*S.x,-15,15)*clamp((h-8)/30,0,1);thDes=clamp(0.045*(vxT-S.vx),-lim,lim);}
+    else aLat=clamp(0.3*(clamp(-0.08*S.x,-25,25)-S.vx),-1,1)*q*1.2e-4;
+  }else{
+    thDes=(keys.r?8:keys.l?-8:0)*D;
+  }
+  S.thDes=thDes;
+
+  // throttle
+  let thr=0;
+  if(cfg.auto){
+    if(!S.lit&&S.vy<0&&h<=S.vy*S.vy/(2*aAvail)+15){S.lit=true;S.ign=h;}
+    if(S.lit){
+      const vT=-Math.sqrt(2.25+2*aAvail*Math.max(h,0));
+      const az=G+aAvail+3*(vT-S.vy)-dragY/m;
+      const want=m*az/(TMAX*Math.max(c,0.3));
+      thr=want<0.4?((S.vy<-0.5&&h>0.5)?0.4:0):Math.min(1,want);
+    }
+  }else thr=keys.t?1:0;
+  if(S.fuel<=0) thr=0;
+  S.thr=thr;
+
+  // attitude PID
+  const e=thDes-S.th;
+  S.ie=clamp(S.ie+e*dt,-0.5,0.5);
+  let aCmd=cfg.kp*e+cfg.ki*S.ie-cfg.kd*S.w;
+  if(!cfg.stab) aCmd=cfg.auto?0:(keys.r?0.25:keys.l?-0.25:0);
+  const finMax=q*CFIN; let tau=0;
+  S.fin=finMax>1?clamp(aCmd*I/finMax,-1,1):0; tau+=S.fin*finMax;
+  const T=thr*TMAX;
+  if(T>0){const need=aCmd*I-S.fin*finMax;S.gim=clamp(Math.asin(clamp(need/(T*LCG),-1,1)),-GMAX,GMAX);tau+=T*Math.sin(S.gim)*LCG;}
+  else S.gim*=0.9;
+  tau+=side*4+cfg.wind*S.gust*15000;
+
+  const ang=S.th-S.gim;
+  S.vx+=((T*Math.sin(ang)+side)/m+aLat)*dt;
+  S.vy+=((T*Math.cos(ang)+dragY)/m-G)*dt;
+  S.w+=tau/I*dt;
+  S.x+=S.vx*dt; S.y+=S.vy*dt; S.th+=S.w*dt;
+  S.fuel=Math.max(0,S.fuel-T/VE*dt);
+  if(h<180) S.legs=Math.min(1,S.legs+dt/2);
+  S.t+=dt;
+
+  const by=S.y-Math.cos(S.th)*(LCG+1.5);
+  if(T>0&&by<45&&Math.random()<0.5*S.thr){const s=Math.random()<0.5?-1:1;
+    smoke.push({x:S.x-Math.sin(S.th)*(LCG+1.5),y:0.8,vx:s*(8+Math.random()*16)+W*0.3,vy:Math.random()*2,r:1.5,a:0.6*(1-by/45)});
+    if(smoke.length>260) smoke.shift();}
+
+  S.hist+=dt;
+  if(S.hist>=0.05){S.hist=0;hist.push([S.t,S.th/D,thDes/D,thr]);if(hist.length>700)hist.shift();}
+
+  const hNow=S.y-(LCG+3.2*S.legs)*Math.cos(S.th);
+  if(hNow<=0) land();
+}
+
+function land(){
+  const down=-S.vy, side=Math.abs(S.vx), tilt=Math.abs(S.th/D), off=Math.abs(S.x);
+  let ok=false, title, why;
+  if(off>DECK){title='Splashdown';why=`Missed the ship by ${(off-DECK).toFixed(0)} m. The booster is in the ocean.`;}
+  else if(S.legs<1){title='Crash';why='The legs were not fully open.';}
+  else if(down>4){title='Crash';why=`Hit the deck at ${down.toFixed(1)} m/s. The legs can only take about 4 m/s.`;}
+  else if(tilt>8){title='Tipped over';why=`Touched down tilted ${tilt.toFixed(1)}°.`;}
+  else if(side>2){title='Tipped over';why=`Sliding sideways at ${side.toFixed(1)} m/s.`;}
+  else{ok=true;title=off<8?'Bullseye landing':'Landed';why=`Down speed ${down.toFixed(1)} m/s, tilt ${tilt.toFixed(1)}°, ${off.toFixed(1)} m from centre, ${S.fuel.toFixed(0)} kg fuel left.`;}
+  S.done=ok?'ok':'bad';
+  if(ok){S.vy=0;S.vx=0;S.w=0;S.thr=0;S.y=(LCG+3.2)*Math.cos(S.th);}
+  $('rTitle').textContent=title;$('rText').textContent=why;
+  $('result').style.display='grid';
+}
+
+// ---------- drawing ----------
+function size(c){const r=c.getBoundingClientRect(),p=devicePixelRatio||1;c.width=Math.round(r.width*p);c.height=Math.round(r.height*p);return p;}
+let P1=size(cv),P2=size(gv);
+const ro=new ResizeObserver(()=>{P1=size(cv);P2=size(gv);});ro.observe(cv);ro.observe(gv);
+
+function draw(){
+  const Wd=cv.width,H=cv.height,k=H/130;
+  const camY=Math.max(S.y,(H*0.45-60*P1)/k), camX=S.x;
+  const sx=wx=>Wd/2+(wx-camX)*k, sy=wy=>H*0.55-(wy-camY)*k;
+  const hi=clamp(S.y/START,0,1);
+  const g=cx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,`rgb(${8+20*(1-hi)},${22+40*(1-hi)},${38+50*(1-hi)})`);g.addColorStop(1,`rgb(${30+60*(1-hi)},${60+60*(1-hi)},${80+50*(1-hi)})`);
+  cx.fillStyle=g;cx.fillRect(0,0,Wd,H);
+  // altitude lines
+  cx.font=`${12*P1}px Inter,sans-serif`;cx.fillStyle='#ffffff55';cx.strokeStyle='#ffffff18';cx.lineWidth=1;
+  for(let a=Math.floor((camY-70)/50)*50;a<camY+80;a+=50){if(a<=0)continue;const y=sy(a);cx.beginPath();cx.moveTo(0,y);cx.lineTo(Wd,y);cx.stroke();cx.fillText(a.toLocaleString()+' m',8*P1,y-4*P1);}
+  // sea
+  const sea=sy(-4);
+  if(sea<H){cx.fillStyle='#0b3141';cx.fillRect(0,sea,Wd,H-sea);cx.strokeStyle='#ffffff22';
+    for(let i=0;i<6;i++){const y=sea+i*9*P1+4;cx.beginPath();for(let x=0;x<=Wd;x+=12*P1){const yy=y+Math.sin(x*0.02/P1+S.t*1.5+i)*2*P1;x?cx.lineTo(x,yy):cx.moveTo(x,yy);}cx.stroke();}
+    // ship
+    cx.fillStyle='#262c31';cx.fillRect(sx(-DECK-4),sy(0),(2*DECK+8)*k,6*k);
+    cx.fillStyle='#3b444b';cx.fillRect(sx(-DECK),sy(0),2*DECK*k,1.2*k);
+    cx.fillStyle='#f2f2f2';cx.fillRect(sx(-8),sy(0)-0.4*k,16*k,0.5*k);
+    cx.fillStyle='#e8441f';cx.fillRect(sx(-1),sy(0)-0.4*k,2*k,0.5*k);
+    if(S.thr>0){const gl=cx.createRadialGradient(sx(S.x),sy(0),0,sx(S.x),sy(0),40*k);const it=clamp(1-(S.y-20)/120,0,1)*S.thr;gl.addColorStop(0,`rgba(255,170,90,${0.5*it})`);gl.addColorStop(1,'rgba(255,170,90,0)');cx.fillStyle=gl;cx.fillRect(0,0,Wd,H);}
+  }
+  // smoke
+  for(const p of smoke){p.x+=p.vx*0.016;p.y=Math.max(0.3,p.y+p.vy*0.016);p.r+=0.12;p.a*=0.985;cx.fillStyle=`rgba(225,230,232,${p.a*0.5})`;cx.beginPath();cx.arc(sx(p.x),sy(p.y),p.r*k,0,7);cx.fill();}
+  drawRocket(sx(S.x),sy(S.y),k);
+  // altitude bar
+  const bx=Wd-26*P1, top=40*P1, bot=H-30*P1, yb=a=>bot-(clamp(a,0,START)/START)*(bot-top);
+  cx.strokeStyle='#ffffff55';cx.lineWidth=3*P1;cx.beginPath();cx.moveTo(bx,top);cx.lineTo(bx,bot);cx.stroke();
+  if(S.ign){cx.fillStyle='#e8441f';cx.fillRect(bx-8*P1,yb(S.ign)-1.5*P1,16*P1,3*P1);}
+  cx.fillStyle='#fff';cx.beginPath();cx.arc(bx,yb(S.y),6*P1,0,7);cx.fill();
+  cx.textAlign='right';cx.fillStyle='#ffffffaa';cx.fillText('3 km',bx-10*P1,top+4*P1);cx.fillText('ship',bx-10*P1,bot+4*P1);cx.textAlign='left';
+}
+
+function drawRocket(X,Y,k){
+  cx.save();cx.translate(X,Y);cx.rotate(S.th);
+  const m=v=>v*k, r=DIA/2;
+  // flame
+  if(S.thr>0){cx.save();cx.translate(0,m(LCG));cx.rotate(-S.gim);
+    const L=m((7+22*S.thr)*(0.9+Math.random()*0.2));
+    const fg=cx.createLinearGradient(0,m(2),0,m(2)+L);fg.addColorStop(0,'#fffbe8');fg.addColorStop(0.25,'#ffb347');fg.addColorStop(0.7,'rgba(232,68,31,0.5)');fg.addColorStop(1,'rgba(232,68,31,0)');
+    cx.fillStyle=fg;cx.beginPath();cx.moveTo(-m(0.65),m(2));cx.quadraticCurveTo(-m(1.3),m(2)+L*0.4,0,m(2)+L);cx.quadraticCurveTo(m(1.3),m(2)+L*0.4,m(0.65),m(2));cx.fill();cx.restore();}
+  // engines
+  cx.fillStyle='#2a2f33';
+  for(const ox of[-1.15,1.15]){cx.beginPath();cx.moveTo(m(ox-0.35),m(LCG));cx.lineTo(m(ox+0.35),m(LCG));cx.lineTo(m(ox+0.55),m(LCG+1.6));cx.lineTo(m(ox-0.55),m(LCG+1.6));cx.fill();}
+  cx.save();cx.translate(0,m(LCG));cx.rotate(-S.gim);cx.fillStyle='#3a4045';cx.beginPath();cx.moveTo(-m(0.4),0);cx.lineTo(m(0.4),0);cx.lineTo(m(0.65),m(2));cx.lineTo(-m(0.65),m(2));cx.fill();cx.restore();
+  // body
+  const bg=cx.createLinearGradient(-m(r),0,m(r),0);bg.addColorStop(0,'#c9d1d5');bg.addColorStop(0.35,'#f6f8f9');bg.addColorStop(1,'#9aa4aa');
+  cx.fillStyle=bg;cx.fillRect(-m(r),-m(LEN-LCG),m(DIA),m(LEN));
+  const so=cx.createLinearGradient(0,m(LCG),0,m(LCG-16));so.addColorStop(0,'rgba(40,36,32,0.75)');so.addColorStop(1,'rgba(40,36,32,0)');
+  cx.fillStyle=so;cx.fillRect(-m(r),m(LCG-16),m(DIA),m(16));
+  cx.fillStyle='#15191c';cx.fillRect(-m(r),-m(LEN-LCG),m(DIA),m(4.5));
+  // grid fins
+  for(const s of[-1,1]){cx.save();cx.translate(s*m(r),-m(LEN-LCG-5.4));cx.transform(1,s*S.fin*0.35,0,1,0,0);
+    cx.fillStyle='#4a5157';cx.fillRect(s>0?0:-m(1.8),-m(0.7),m(1.8),m(1.4));cx.strokeStyle='#22272b';cx.lineWidth=Math.max(1,k*0.12);
+    for(let i=1;i<4;i++){const xx=(s>0?0:-m(1.8))+m(1.8)*i/4;cx.beginPath();cx.moveTo(xx,-m(0.7));cx.lineTo(xx,m(0.7));cx.stroke();}cx.restore();}
+  // legs
+  const phi=(178-(178-62)*S.legs)*D, hy=m(LCG-1.5);
+  cx.strokeStyle='#1b1f22';cx.lineCap='round';
+  for(const s of[-1,1]){const fx=s*(m(r)+Math.sin(phi)*m(10)), fy=hy+Math.cos(phi)*m(10);
+    cx.lineWidth=Math.max(2,k*0.9);cx.beginPath();cx.moveTo(s*m(r),hy);cx.lineTo(fx,fy);cx.stroke();
+    if(S.legs>0.05){cx.lineWidth=Math.max(1,k*0.35);cx.beginPath();cx.moveTo(s*m(r),hy-m(8));cx.lineTo(s*m(r)+(fx-s*m(r))*0.6,hy+(fy-hy)*0.6);cx.stroke();}}
+  cx.restore();
+}
+
+function drawGraph(){
+  const Wd=gv.width,H=gv.height;gx.clearRect(0,0,Wd,H);
+  const css=getComputedStyle(document.body), ink=css.color;
+  const yv=v=>H/2-clamp(v,-15,15)/15*(H/2-6*P2);
+  gx.strokeStyle=ink;gx.globalAlpha=0.15;gx.beginPath();gx.moveTo(0,H/2);gx.lineTo(Wd,H/2);gx.stroke();gx.globalAlpha=1;
+  if(hist.length<2)return;
+  const t1=hist[hist.length-1][0], t0=t1-30, xv=t=>(t-t0)/30*Wd;
+  gx.fillStyle=ink;gx.globalAlpha=0.12;gx.beginPath();gx.moveTo(xv(hist[0][0]),H);for(const p of hist)gx.lineTo(xv(p[0]),H-p[3]*H*0.9);gx.lineTo(xv(t1),H);gx.fill();gx.globalAlpha=1;
+  gx.setLineDash([5*P2,4*P2]);gx.strokeStyle=ink;gx.lineWidth=1.5*P2;gx.beginPath();hist.forEach((p,i)=>i?gx.lineTo(xv(p[0]),yv(p[2])):gx.moveTo(xv(p[0]),yv(p[2])));gx.stroke();gx.setLineDash([]);
+  gx.strokeStyle='#e8441f';gx.lineWidth=2.5*P2;gx.beginPath();hist.forEach((p,i)=>i?gx.lineTo(xv(p[0]),yv(p[1])):gx.moveTo(xv(p[0]),yv(p[1])));gx.stroke();
+  gx.fillStyle=ink;gx.globalAlpha=0.6;gx.font=`${11*P2}px Inter,sans-serif`;gx.fillText('+15°',4*P2,12*P2);gx.fillText('−15°',4*P2,H-4*P2);gx.globalAlpha=1;
+}
+
+function tele(){
+  const h=Math.max(0,S.y-(LCG+3.2*S.legs)*Math.cos(S.th));
+  $('tAlt').textContent=Math.round(h).toLocaleString()+' m';
+  $('tVy').textContent=Math.max(0,-S.vy).toFixed(1)+' m/s';
+  $('tX').textContent=Math.abs(S.x).toFixed(0)+' m';
+  $('tTh').textContent=(S.th/D).toFixed(1)+'°';
+  $('tG').textContent=(S.gim/D).toFixed(1)+'°';
+  $('tThr').textContent=Math.round(S.thr*100)+'%';
+  $('tF').textContent=Math.round(S.fuel).toLocaleString()+' kg';
+  const m=DRY+S.fuel,a=0.8*TMAX/m-G;
+  $('tIgn').textContent=S.ign?Math.round(S.ign).toLocaleString()+' m ✓':(cfg.auto?Math.round(S.vy*S.vy/(2*a)+15).toLocaleString()+' m':'you decide');
+  $('phase').textContent=S.done?(S.done==='ok'?'Touchdown':'Mission lost'):S.thr>0?'Landing burn':S.legs>0&&S.legs<1?'Legs deploying':cfg.auto?(S.lit?'Landing burn':'Grid fins steering'):'Manual control';
+}
+
+function frame(now){
+  let dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(!paused){acc+=dt*(cfg.slow?0.35:1);const h=1/240;while(acc>=h){step(h);acc-=h;}}
+  draw();drawGraph();tele();requestAnimationFrame(frame);
+}
+
+// ---------- controls ----------
+const sl=[['kp','vKp',1],['ki','vKi',2],['kd','vKd',1],['wind','vWind',0]];
+function syncSl(){for(const[id,v,d]of sl){cfg[id]=+$(id).value;$(v).textContent=(+$(id).value).toFixed(d)+(id==='wind'?' m/s':'');}}
+for(const[id]of sl)$(id).addEventListener('input',syncSl);
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{const[p,i,d]=b.dataset.p.split(',');$('kp').value=p;$('ki').value=i;$('kd').value=d;syncSl();}));
+$('again').onclick=$('again2').onclick=()=>reset(false);
+$('rand').onclick=()=>reset(true);
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause';};
+$('stab').onchange=e=>cfg.stab=e.target.checked;
+$('slow').onchange=e=>cfg.slow=e.target.checked;
+function mode(a){cfg.auto=a;$('mAuto').setAttribute('aria-pressed',a);$('mMan').setAttribute('aria-pressed',!a);$('manual').classList.toggle('on',!a);$('manHint').hidden=a;reset(false);}
+$('mAuto').onclick=()=>mode(true);$('mMan').onclick=()=>mode(false);
+for(const[id,key]of[['bL','l'],['bR','r'],['bT','t']]){const b=$(id);
+  b.addEventListener('pointerdown',e=>{keys[key]=true;b.setPointerCapture(e.pointerId);});
+  for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>keys[key]=false);}
+const km={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'t',' ':'t'};
+addEventListener('keydown',e=>{if(!cfg.auto&&km[e.key]){keys[km[e.key]]=true;e.preventDefault();}});
+addEventListener('keyup',e=>{if(km[e.key])keys[km[e.key]]=false;});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').textContent);$('copy').textContent='Copied';}catch(e){$('copy').textContent='Select and copy';}setTimeout(()=>$('copy').textContent='Copy code',1800);};
+
+syncSl();reset(false);requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
