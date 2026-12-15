@@ -461,7 +461,11 @@ async function loadAssets() {
   loader.setMeshoptDecoder(MeshoptDecoder);
   const ids = [...new Set([...Object.values(M), ...Object.values(V)])];
   await Promise.all(ids.map(async (id) => {
-    const root = (await loader.loadAsync(`${MODEL_DIR}${id}.glb`)).scene;
+    // The offline build embeds every model (base64) so it runs from file://.
+    const embedded = globalThis.TE_GLB && globalThis.TE_GLB[id];
+    const root = (embedded
+      ? await loader.parseAsync(Uint8Array.from(atob(embedded), (c) => c.charCodeAt(0)).buffer, '')
+      : await loader.loadAsync(`${MODEL_DIR}${id}.glb`)).scene;
     root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(root);
     const parts = [];

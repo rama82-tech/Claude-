@@ -20,6 +20,18 @@ python3 -m http.server 8000
 Then open http://localhost:8000/coin-dash-3d/ or http://localhost:8000/town-eater/.
 Town Eater is self-contained (its own three.js and compressed models), so it can also be served from inside `town-eater/`.
 
+### Town Eater without a server
+
+`town-eater.zip` (about 1.1 MB) holds a single-file build, `Town Eater.html`, that
+runs by double-clicking it: three.js is bundled in and every model is embedded.
+Rebuild it after changing the game with:
+
+```sh
+npm i esbuild
+node town-eater/tools/build-offline.mjs     # writes dist/town-eater/
+cd dist && zip -r -9 ../town-eater.zip town-eater
+```
+
 ## Credits
 
 - Town Eater models: Polyfork (https://polyfork.dev), CC BY 4.0. Per-model credits in `town-eater/CREDITS.md`.
