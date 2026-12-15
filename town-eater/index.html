@@ -159,6 +159,31 @@
     font-size: 15px; font-weight: 700; pointer-events: none; transition: opacity 0.6s;
   }
   #touchHint.show { display: block; }
+  /* ---- online panel ---- */
+  #online .box {
+    background: #070b1cf0; border-radius: 18px; padding: 24px 26px; width: min(440px, 100%);
+    box-sizing: border-box; text-align: left; box-shadow: 0 10px 40px #0008;
+  }
+  #online h1 { font-size: 30px; text-align: center; }
+  #online label { display: block; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; color: #7f8cc0; margin: 12px 0 6px; text-transform: uppercase; }
+  #online input, #online select {
+    font: inherit; font-size: 17px; font-weight: 700; color: #fff; background: #ffffff12; border: 0;
+    border-radius: 10px; padding: 10px 12px; box-shadow: inset 0 0 0 2px #ffffff1f; width: 100%; box-sizing: border-box;
+  }
+  #online select option { color: #000; }
+  #online .row2 { display: flex; gap: 8px; }
+  #online .row2 input { text-transform: uppercase; letter-spacing: 0.2em; }
+  #online .btn { width: 100%; margin-top: 10px; }
+  #online .row2 .btn { width: auto; margin-top: 0; }
+  #online .or { text-align: center; color: #7f8cc0; margin: 16px 0 0; font-size: 13px; }
+  #roomCode { font-size: 44px; font-weight: 900; letter-spacing: 0.25em; text-align: center; color: #ffd34d; margin: 2px 0 4px; }
+  #netPlayers div { display: flex; align-items: center; gap: 8px; font-weight: 700; padding: 3px 0; }
+  #netPlayers .dot { width: 12px; height: 12px; border-radius: 50%; }
+  #netStatus { color: #9fb3ff; font-size: 14px; min-height: 20px; text-align: center; margin-top: 12px; }
+  #netStatus.err { color: #ff8f8f; }
+  #online .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: #c7d0f2; }
+  #online .check input { width: auto; }
+  #online .check label { margin: 0; text-transform: none; letter-spacing: 0; font-size: 14px; color: #c7d0f2; }
   .touchOnly { display: none; }
   body.touch .touchOnly { display: inline; }
   body.touch .keysOnly, body.touch kbd { display: none; }
@@ -218,8 +243,39 @@
     <div class="credit">3D models by Polyfork (polyfork.dev), CC BY 4.0 · see CREDITS.md</div>
   </div>
 </div>
+<div class="panel" id="online">
+  <div class="box">
+    <h1>🌐 PLAY ONLINE</h1>
+    <div id="netStart">
+      <label for="netName">Your name</label>
+      <input id="netName" maxlength="12" autocomplete="off">
+      <button class="btn primary" id="hostBtn">HOST A GAME</button>
+      <p class="or">or join a friend's game with their code</p>
+      <div class="row2">
+        <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters">
+        <button class="btn" id="joinBtn">JOIN</button>
+      </div>
+    </div>
+    <div id="netLobby" hidden>
+      <label>Room code</label>
+      <div id="roomCode"></div>
+      <button class="btn" id="copyBtn" hidden>COPY INVITE LINK</button>
+      <label>Players</label>
+      <div id="netPlayers"></div>
+      <div id="hostOpts">
+        <label for="netMap">Map</label>
+        <select id="netMap"></select>
+        <div class="check"><input type="checkbox" id="netBots" checked><label for="netBots">Add bots</label></div>
+        <button class="btn primary" id="netStartBtn">START GAME</button>
+      </div>
+    </div>
+    <p id="netStatus"></p>
+    <button class="btn" id="netBack">BACK</button>
+  </div>
+</div>
 <div class="panel" id="paused">
-  <h1>PAUSED</h1>
+  <h1 id="pausedTitle">PAUSED</h1>
+  <p id="pausedNote"></p>
   <div class="btns">
     <button class="btn primary" id="resumeBtn">RESUME<kbd>P</kbd></button>
     <button class="btn" id="quitBtn">MENU<kbd>Esc</kbd></button>
@@ -241,6 +297,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader, MeshoptDecoder } from './vendor/loaders.min.js';
+import { Peer } from './vendor/peer.min.js';
 
 // ============================================================
 // Models (Polyfork, CC BY 4.0): metres, centred, base at y = 0
@@ -835,7 +892,9 @@ function tint(mat, hex, toward, k) {
   mat.color.setHex(baseColors.get(mat)).lerp(new THREE.Color(toward), k);
 }
 
+let netAtmo = null;    // an online guest uses the host's time of day and weather
 function resolveAtmosphere() {
+  if (netAtmo) return netAtmo;
   const t = atmoChoice.time === 'auto' ? map.time : atmoChoice.time;
   const w = atmoChoice.weather === 'auto' ? map.weather : atmoChoice.weather;
   return [t, w];
@@ -977,6 +1036,9 @@ let totalTown = 0;
 let groundLeft = 0;
 let carTimer = 0;
 let elapsed = 0;
+let pieceById = new Map();
+let carSeq = 0;
+const CAR_MODELS = [...new Set(Object.values(V))];
 
 function matrixAt(x, y, z, rotY) {
   tmpQ.setFromAxisAngle(YAXIS, rotY);
@@ -1180,6 +1242,9 @@ function buildTown() {
     }
   }
   buildLampGlows(lamps);
+  // stable ids: the town is built the same way from the map seed on every computer
+  pieceById = new Map();
+  pieces.forEach((p, i) => { p.id = i; pieceById.set(i, p); });
 }
 
 function fallingVisual(p) {
@@ -1218,20 +1283,25 @@ function spawnCar() {
     if (!roadAlive(x, z) || !roadAlive(x + dx * 6, z + dz * 6)) continue;
     if (holes.some((h) => Math.hypot(h.x - x, h.z - z) < h.r + 12)) continue;
     const id = pick(map.cars);
-    const mdl = models[id];
-    const obj = mdl.scene.clone(true);
-    addCarLights(obj, mdl);
-    town.add(obj);
-    const slow = id === V.tractor ? 0.5 : 1;
-    const car = { kind: 'car', key: id === V.tractor ? 'tractor' : 'car',
-      label: id === V.tractor ? LABEL.tractor : LABEL.car, obj, i, k, dx, dz, t, alive: true,
-      size: Math.hypot(mdl.w, mdl.d) / 2, area: mdl.w * mdl.d, children: [],
-      speed: CAR_SPEED * slow * rand(0.85, 1.15) };
-    pieces.push(car);
-    cars.push(car);
+    const car = makeCar('c' + (carSeq++), id);
+    Object.assign(car, { i, k, dx, dz, t, speed: CAR_SPEED * (id === V.tractor ? 0.5 : 1) * rand(0.85, 1.15) });
     placeCar(car);
     return;
   }
+}
+
+function makeCar(carId, modelId) {
+  const mdl = models[modelId];
+  const obj = mdl.scene.clone(true);
+  addCarLights(obj, mdl);
+  town.add(obj);
+  const car = { id: carId, mi: CAR_MODELS.indexOf(modelId), kind: 'car', key: modelId === V.tractor ? 'tractor' : 'car',
+    label: modelId === V.tractor ? LABEL.tractor : LABEL.car, obj, alive: true, x: 0, z: 0,
+    size: Math.hypot(mdl.w, mdl.d) / 2, area: mdl.w * mdl.d, children: [] };
+  pieces.push(car);
+  cars.push(car);
+  pieceById.set(carId, car);
+  return car;
 }
 
 function placeCar(car) {
@@ -1323,11 +1393,12 @@ function eat(h, p) {
   falling.push({ obj, h, t: 0, x0: obj.position.x, y0: obj.position.y, z0: obj.position.z,
                  depth: 3 + (p.height || p.size) * 1.2 });
   for (const c of p.children) eat(h, c);
-  if (p.kind === 'road') {
+  if (net.role === 'host' && p.id !== undefined) net.events.push([p.id, holes.indexOf(h)]);
+  if (p.kind === 'road' && net.role !== 'guest') {   // guests hear about cars from the host
     for (const car of cars) if (car.alive && roadAt(car.x, car.z) === p) eat(h, car);
   }
   if (h.chewing === p) h.chewing = null;
-  if (h.isPlayer) {
+  if (humans.includes(h)) {
     if (p.kind === 'lot' && p.size > 4) {
       addToast(h.x, 4 + h.r, h.z, LABEL[p.key].replace(/^the /, '').toUpperCase() + '!', '#ffd34d');
     }
@@ -1408,6 +1479,11 @@ let pointerTarget = null;
 let muted = false;
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  if (e.target.closest && e.target.closest('input, select')) {
+    if (k === 'enter' && e.target.id === 'joinCode') joinGame();
+    return;
+  }
+  if (panels.online.classList.contains('show')) { if (k === 'escape') closeOnline(); return; }
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
   if (e.repeat) return;
   keys[k] = true;
@@ -1420,9 +1496,9 @@ window.addEventListener('keydown', (e) => {
     else if (k === 't') cycleChoice('time');
     else if (k === ' ' || k === 'enter') startMap(mapIndex);
   } else if (state === 'over') {
-    if (k === ' ' || k === 'enter') startMap(mapIndex);
-    else if (k === 'n') startMap((mapIndex + 1) % MAPS.length);
-    else if (k === 'escape') toMenu();
+    if (k === ' ' || k === 'enter') playAgain(mapIndex);
+    else if (k === 'n') playAgain((mapIndex + 1) % MAPS.length);
+    else if (k === 'escape') overMenu();
   } else if (state === 'paused') {
     if (k === 'escape') toMenu();
     else if (k === 'p' || k === ' ' || k === 'enter') togglePause();
@@ -1508,7 +1584,7 @@ window.addEventListener('pointerup', endTouch);
 window.addEventListener('pointercancel', endTouch);
 // phones: stop the page from scrolling or zooming under the game
 document.addEventListener('touchmove', (e) => { if (state === 'playing' && e.cancelable) e.preventDefault(); }, { passive: false });
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') togglePause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing' && !net.role) togglePause(); });
 
 function toggleMute() {
   muted = !muted;
@@ -1520,10 +1596,19 @@ onClick('pauseBtn', () => togglePause());
 onClick('muteBtn', () => toggleMute());
 onClick('playBtn', () => { if (state === 'menu') startMap(mapIndex); });
 onClick('resumeBtn', () => togglePause());
-onClick('quitBtn', () => toMenu());
-onClick('againBtn', () => startMap(mapIndex));
-onClick('nextBtn', () => startMap((mapIndex + 1) % MAPS.length));
-onClick('menuBtn', () => toMenu());
+onClick('quitBtn', () => { if (net.role) leaveOnline(); else toMenu(); });
+onClick('againBtn', () => playAgain(mapIndex));
+onClick('nextBtn', () => playAgain((mapIndex + 1) % MAPS.length));
+onClick('menuBtn', () => overMenu());
+function playAgain(i) {
+  if (net.role === 'host') netStartGame(i);
+  else if (!net.role) startMap(i);
+}
+function overMenu() {
+  if (net.role === 'host') { toMenu(); openOnline(); }
+  else if (net.role === 'guest') leaveOnline();
+  else toMenu();
+}
 
 function updateHumans(dt) {
   const solo = humans.length === 1;
@@ -1638,8 +1723,10 @@ function renderChoices() {
   const modeEl = document.getElementById('modeSeg');
   modeEl.innerHTML = Object.entries(MODES).map(([k, m]) =>
     `<button data-k="${k}" class="${atmoChoice.mode === k ? 'on' : ''}">${m.icon} ${m.name}</button>`).join('');
+  modeEl.insertAdjacentHTML('beforeend', '<button data-k="online">🌐 Online</button>');
   for (const b of modeEl.querySelectorAll('button')) {
     b.addEventListener('click', () => {
+      if (b.dataset.k === 'online') { if (state === 'menu') openOnline(); return; }
       atmoChoice.mode = b.dataset.k;
       try { localStorage.setItem(ATMO_KEY, JSON.stringify(atmoChoice)); } catch (e) {}
       renderMapCards();
@@ -1695,7 +1782,7 @@ function updateHUD() {
 // ============================================================
 let state = 'loading';       // loading | menu | playing | paused | over
 const panels = { menu: document.getElementById('menu'), paused: document.getElementById('paused'),
-                 over: document.getElementById('over') };
+                 over: document.getElementById('over'), online: document.getElementById('online') };
 const showPanel = (name) => { releaseSticks(); for (const k in panels) panels[k].classList.toggle('show', k === name); };
 const hudEl = document.getElementById('hud');
 
@@ -1724,6 +1811,9 @@ function toMenu() {
   updateAmbience();
 }
 
+// where the people start (around the middle) and the bots (in the corners)
+const START_SPOTS = [[0, 0], [1, 0], [0, 1], [1, 1]];
+const CORNERS = [[0, 0], [1, 1], [1, 0], [0, 1]];
 function startMap(i) {
   setMap(i);
   buildTown();
@@ -1736,15 +1826,20 @@ function startMap(i) {
     const H = HUMANS[i];
     humans.push(makeHole(solo ? H.solo : H.name, H.color, (ci + i) * PITCH, ck * PITCH, true));
   }
-  player = humans[0];
   holes = [...humans];
-  const corners = [[0, 0], [NX, NZ], [NX, 0], [0, NZ]];
-  for (let r = 0; r < mode.bots(map); r++) {
-    const [name, color] = RIVALS[r];
-    const [i2, k2] = corners[r];
-    holes.push(makeHole(name, color, i2 * PITCH, k2 * PITCH, false));
-  }
+  addBots(mode.bots(map));
   for (let c = 0; c < map.carCount; c++) spawnCar();
+  beginRound();
+}
+function addBots(n) {
+  for (let r = 0; r < n; r++) {
+    const [name, color] = RIVALS[r];
+    const [a, b] = CORNERS[r];
+    holes.push(makeHole(name, color, a * NX * PITCH, b * NZ * PITCH, false));
+  }
+}
+function beginRound() {
+  player = humans[0];
   pointerTarget = null;
   elapsed = 0;
   mapNameEl.textContent = `${mapIndex + 1}. ${map.name}  ${ICONS[atmo.tk]}${atmo.wk === 'clear' ? '' : ICONS[atmo.wk]}`;
@@ -1758,6 +1853,17 @@ function startMap(i) {
   updateAmbience();
 }
 function togglePause() {
+  if (net.role) {            // online the game can't stop: this only opens the game menu
+    const open = !panels.paused.classList.contains('show');
+    document.getElementById('pausedTitle').textContent = 'GAME MENU';
+    document.getElementById('pausedNote').textContent = 'The online game keeps running.';
+    document.getElementById('quitBtn').firstChild.textContent = 'LEAVE GAME';
+    showPanel(open ? 'paused' : null);
+    return;
+  }
+  document.getElementById('pausedTitle').textContent = 'PAUSED';
+  document.getElementById('pausedNote').textContent = '';
+  document.getElementById('quitBtn').firstChild.textContent = 'MENU';
   if (state === 'playing') { state = 'paused'; showPanel('paused'); }
   else if (state === 'paused') { state = 'playing'; showPanel(null); }
   updateAmbience();
@@ -1767,24 +1873,32 @@ function finish() {
   const ranked = [...holes].sort((a, b) => b.town - a.town);
   const winner = ranked[0];
   const solo = humans.length === 1;
-  if (solo) saveResult(mapIndex, pct(player.town), winner.isPlayer);
+  const iWon = humans.includes(winner);
+  if (solo && !net.role) saveResult(mapIndex, pct(player.town), iWon);
   const mins = Math.floor(elapsed / 60), secs = String(Math.floor(elapsed % 60)).padStart(2, '0');
   document.getElementById('overTitle').textContent =
-    solo && winner.isPlayer ? 'YOU ATE THE TOWN!' : `${winner.name.toUpperCase()} WINS!`;
+    solo && iWon ? 'YOU ATE THE TOWN!' : `${winner.name.toUpperCase()} WINS!`;
   document.getElementById('results').innerHTML =
     `<p style="color:#9aa6d8">${map.name} · ${atmo.time.name} · ${atmo.weather.name}</p>` +
     ranked.map((h, i) => `<p style="color:${h.css}">${i + 1}. ${h.name} · ${pct(h.town).toFixed(0)}% of the town</p>`).join('') +
-    `<p>Town eaten in ${mins}:${secs}</p>`;
+    `<p>Town eaten in ${mins}:${secs}</p>` +
+    (net.role === 'guest' ? '<p style="color:#9fb3ff">Waiting for the host to start the next round…</p>' : '');
+  for (const id of ['againBtn', 'nextBtn']) document.getElementById(id).hidden = net.role === 'guest';
+  document.getElementById('menuBtn').firstChild.textContent =
+    net.role === 'guest' ? 'LEAVE' : net.role === 'host' ? 'LOBBY' : 'MENU';
+  if (net.role === 'host') netSend({ t: 'over', ...snapshot() });
   showPanel('over');
   updateHUD();
   updateAmbience();
-  beep(winner.isPlayer ? 880 : 160, 0.5, winner.isPlayer ? 'triangle' : 'sawtooth', 0.06);
+  beep(iWon ? 880 : 160, 0.5, iWon ? 'triangle' : 'sawtooth', 0.06);
 }
 
 function update(dt) {
   elapsed += dt;
   updateHumans(dt);
   for (const h of holes) if (!h.isPlayer) updateAI(h, dt);
+  // people playing from other computers: follow the position they report
+  for (const h of holes) if (h.remote && h.netX !== undefined) moveToward(h, h.netX, h.netZ, holeSpeed(h) * 1.8, dt);
   for (let i = 0; i < holes.length; i++) for (let j = i + 1; j < holes.length; j++) {
     const a = holes[i], b = holes[j];
     const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = (a.r + b.r) * 0.95;
@@ -1905,7 +2019,11 @@ const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (state === 'playing') {
-    update(dt);
+    if (net.role === 'guest') updateGuest(dt); else update(dt);
+    if (net.role === 'host') {
+      net.sendT -= dt;
+      if (net.sendT <= 0 && state === 'playing') { net.sendT = 1 / 15; netSend({ t: 'snap', ...snapshot() }); }
+    }
     hudTimer -= dt;
     if (hudTimer <= 0) { hudTimer = 0.25; updateHUD(); }
   }
@@ -1915,8 +2033,374 @@ function frame() {
 }
 
 // ============================================================
+// Online multiplayer: peer-to-peer through PeerJS (WebRTC).
+// The host's browser runs the whole game (town, cars, bots, eating) and sends
+// snapshots; each guest moves its own hole and reports where it is.
+// ============================================================
+const NET_PREFIX = 'town-eater-v1-';
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const ONLINE_COLORS = [0x4cc9f0, 0xffa62b, 0xff8fd8, 0xffe14d];
+const MAX_ONLINE = 4;
+const NAME_KEY = 'townEater.name';
+const net = { role: null, peer: null, host: null, code: '', players: [], events: [], sendT: 0, joinTimer: 0 };
+// net.players (host): [{ id, name, conn }], index 0 is the host
+
+// ?peer=host:port uses your own PeerJS server instead of the free public one
+function peerOptions() {
+  const q = new URLSearchParams(location.search).get('peer');
+  if (!q) return { debug: 0 };
+  const [hp, ...path] = q.replace(/^\w+:\/\//, '').split('/');
+  const [host, port] = hp.split(':');
+  const secure = /^https|^wss/.test(q) || (!port && !/^localhost$|^127\./.test(host)) || port === '443';
+  return { host, port: Number(port) || (secure ? 443 : 80), path: '/' + path.join('/'), secure, debug: 0 };
+}
+
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function myName() {
+  const n = $('netName').value.trim().slice(0, 12) || 'Player';
+  try { localStorage.setItem(NAME_KEY, n); } catch (e) {}
+  return n;
+}
+function netStatus(msg, err) {
+  $('netStatus').textContent = msg || '';
+  $('netStatus').classList.toggle('err', !!err);
+}
+
+function openOnline() {
+  try { $('netName').value = localStorage.getItem(NAME_KEY) || ''; } catch (e) {}
+  $('netMap').innerHTML = MAPS.map((m, i) => `<option value="${i}">${i + 1}. ${esc(m.name)}</option>`).join('');
+  $('netMap').value = String(mapIndex);
+  renderLobby();
+  showPanel('online');
+}
+function closeOnline() {
+  if (net.role) leaveOnline();
+  netStatus('');
+  showPanel('menu');
+}
+
+function renderLobby() {
+  const inRoom = !!net.role;
+  $('netStart').hidden = inRoom;
+  $('netLobby').hidden = !inRoom;
+  $('netBack').firstChild.textContent = inRoom ? 'LEAVE' : 'BACK';
+  if (!inRoom) return;
+  $('roomCode').textContent = net.code;
+  $('copyBtn').hidden = !/^https?:/.test(location.protocol);
+  const list = net.role === 'host' ? net.players.map((p) => p.name) : net.lobby || [];
+  $('netPlayers').innerHTML = list.map((n, i) =>
+    `<div><span class="dot" style="background:#${new THREE.Color(ONLINE_COLORS[i]).getHexString()}"></span>` +
+    `${esc(n)}${i === 0 ? ' <small style="color:#8fa0d8">(host)</small>' : ''}</div>`).join('') ||
+    '<div style="color:#8fa0d8">Connecting…</div>';
+  $('hostOpts').hidden = net.role !== 'host';
+}
+
+function randomCode() {
+  let c = '';
+  for (let i = 0; i < 5; i++) c += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  return c;
+}
+
+// ---------- host ----------
+function hostGame() {
+  if (net.role) return;
+  const name = myName();
+  net.role = 'host';
+  net.code = randomCode();
+  net.players = [{ id: 'host', name, conn: null }];
+  netStatus('Opening a room…');
+  renderLobby();
+  const peer = new Peer(NET_PREFIX + net.code, peerOptions());
+  net.peer = peer;
+  peer.on('open', () => netStatus('Share the code. Friends join with "Join" on their screen.'));
+  peer.on('connection', (conn) => {
+    conn.on('data', (d) => onHostData(conn, d));
+    conn.on('close', () => dropGuest(conn));
+    conn.on('error', () => dropGuest(conn));
+  });
+  peer.on('disconnected', () => { if (net.peer === peer && !peer.destroyed) peer.reconnect(); });
+  peer.on('error', (err) => {
+    if (net.peer !== peer) return;
+    if (err.type === 'unavailable-id') {          // that code is taken: pick another
+      peer.destroy(); net.role = null; hostGame(); return;
+    }
+    if (err.type === 'peer-unavailable') return;
+    netStatus(netErrorText(err), true);
+  });
+}
+
+function onHostData(conn, d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'hello') {
+    if (net.players.some((p) => p.conn === conn)) return;
+    if (net.players.length >= MAX_ONLINE) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
+    net.players.push({ id: conn.peer, name: String(d.name || 'Player').slice(0, 12), conn });
+    broadcastLobby();
+    if (state === 'playing' || state === 'over') conn.send({ t: 'wait' });
+    beep(660, 0.1, 'triangle');
+  } else if (d.t === 'pos') {
+    const h = holes.find((o) => o.remote === conn.peer);
+    if (h && Number.isFinite(d.x) && Number.isFinite(d.z)) {
+      h.netX = clamp(d.x, BOUNDS.minX, BOUNDS.maxX);
+      h.netZ = clamp(d.z, BOUNDS.minZ, BOUNDS.maxZ);
+    }
+  } else if (d.t === 'leave') {
+    dropGuest(conn);
+  }
+}
+
+function dropGuest(conn) {
+  const i = net.players.findIndex((p) => p.conn === conn);
+  if (i < 0) return;
+  const p = net.players[i];
+  net.players.splice(i, 1);
+  // their hole stays in the game and a bot takes over
+  const h = holes.find((o) => o.remote === p.id);
+  if (h) {
+    h.remote = null; h.isPlayer = false;
+    h.name += ' (bot)'; h.label.textContent = h.name;
+  }
+  try { conn.close(); } catch (e) {}
+  broadcastLobby();
+  netStatus(`${p.name} left.`);
+}
+
+function broadcastLobby() {
+  renderLobby();
+  netSend({ t: 'lobby', players: net.players.map((p) => p.name), map: Number($('netMap').value) });
+}
+
+function netSend(msg) {
+  if (net.role !== 'host') return;
+  for (const p of net.players) if (p.conn && p.conn.open) { try { p.conn.send(msg); } catch (e) {} }
+}
+
+const r2 = (v) => Math.round(v * 100) / 100;
+function snapshot() {
+  return {
+    e: r2(elapsed),
+    h: holes.map((h) => [r2(h.x), r2(h.z), Math.round(h.r * 1000) / 1000, r2(h.town),
+                         h.chewing && h.chewing.id !== undefined ? h.chewing.id : -1]),
+    c: cars.filter((c) => c.alive).map((c) => [c.id, c.mi, r2(c.x), r2(c.z), r2(c.obj.rotation.y)]),
+    ev: net.events.splice(0)
+  };
+}
+
+function netStartGame(i) {
+  if (net.role !== 'host') return;
+  i = Number.isInteger(i) ? i : Number($('netMap').value);
+  $('netMap').value = String(i);
+  setMap(i);
+  buildTown();
+  clearRound();
+  net.events = [];
+  const ci = Math.floor(NX / 2), ck = Math.floor(NZ / 2);
+  humans = [];
+  holes = [];
+  net.players.forEach((p, k) => {
+    const [a, b] = START_SPOTS[k];
+    const h = makeHole(p.name, ONLINE_COLORS[k], (ci + a) * PITCH, (ck + b) * PITCH, true);
+    if (p.conn) h.remote = p.id; else humans.push(h);
+    holes.push(h);
+  });
+  const others = net.players.length - 1;
+  addBots($('netBots').checked ? Math.max(others ? 0 : 1, map.rivals - others) : 0);
+  for (let c = 0; c < map.carCount; c++) spawnCar();
+  const [tk, wk] = resolveAtmosphere();
+  const roster = holes.map((h) => ({ name: h.name, color: '#' + h.group.children[2].material.color.getHexString(),
+                                     x: h.x, z: h.z, remote: h.remote || null }));
+  for (const p of net.players) {
+    if (!p.conn || !p.conn.open) continue;
+    p.conn.send({ t: 'start', map: i, tk, wk, holes: roster, you: roster.findIndex((h) => h.remote === p.id), ...snapshot() });
+  }
+  net.sendT = 0;
+  beginRound();
+}
+
+// ---------- guest ----------
+function joinGame() {
+  if (net.role) return;
+  const code = $('joinCode').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{5}$/.test(code)) { netStatus('Type the 5-letter code from the host.', true); return; }
+  const name = myName();
+  net.role = 'guest';
+  net.code = code;
+  net.lobby = [];
+  netStatus('Connecting…');
+  renderLobby();
+  const peer = new Peer(peerOptions());
+  net.peer = peer;
+  peer.on('open', () => {
+    const conn = peer.connect(NET_PREFIX + code, { reliable: true, serialization: 'json' });
+    net.host = conn;
+    conn.on('open', () => { clearTimeout(net.joinTimer); conn.send({ t: 'hello', name }); netStatus('Connected! Waiting for the host to start…'); });
+    conn.on('data', onGuestData);
+    conn.on('close', () => { if (net.host === conn) leaveOnline('The host closed the game.'); });
+  });
+  peer.on('error', (err) => {
+    if (net.peer !== peer) return;
+    if (err.type === 'peer-unavailable') leaveOnline(`No game found with code ${code}. Check the code and try again.`);
+    else leaveOnline(netErrorText(err));
+  });
+  net.joinTimer = setTimeout(() => {
+    if (net.peer === peer && !(net.host && net.host.open)) leaveOnline('Could not reach that game. Try again.');
+  }, 20000);
+}
+
+function onGuestData(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'lobby') {
+    net.lobby = d.players;
+    if (state === 'menu') { previewMap(d.map); renderLobby(); }
+  } else if (d.t === 'wait') {
+    netStatus('A round is on. You will join the next one.');
+  } else if (d.t === 'full') {
+    leaveOnline('That game is full (4 players).');
+  } else if (d.t === 'start') {
+    guestStart(d);
+  } else if (d.t === 'snap') {
+    if (state === 'playing') applySnap(d);
+  } else if (d.t === 'over') {
+    if (state === 'playing') { applySnap(d); finish(); }
+  }
+}
+
+function guestStart(d) {
+  netAtmo = [d.tk, d.wk];
+  setMap(d.map);
+  buildTown();
+  clearRound();
+  humans = [];
+  holes = d.holes.map((o, i) => {
+    const h = makeHole(o.name, new THREE.Color(o.color).getHex(), o.x, o.z, i === d.you);
+    if (i === d.you) humans.push(h);
+    return h;
+  });
+  if (!humans.length) return;
+  beginRound();
+  applySnap(d);
+}
+
+function applySnap(s) {
+  const me = humans[0];
+  elapsed = s.e;
+  for (const [id, hi] of s.ev) {
+    const p = pieceById.get(id), h = holes[hi];
+    if (p && h) eat(h, p);
+  }
+  s.h.forEach(([x, z, r, town, chew], i) => {
+    const h = holes[i];
+    if (!h) return;
+    if (h !== me) { h.netX = x; h.netZ = z; }
+    else if (Math.hypot(x - h.x, z - h.z) > 8 + h.r) { h.x = x; h.z = z; }   // far out of step: snap back
+    h.r = r; h.town = town; h.chewId = chew;
+  });
+  const seen = new Set();
+  for (const [id, mi, x, z, rot] of s.c) {
+    seen.add(id);
+    let c = pieceById.get(id);
+    if (!c) { c = makeCar(id, CAR_MODELS[mi]); c.x = x; c.z = z; c.obj.position.set(x, 0.03, z); }
+    if (!c.alive) continue;
+    c.netX = x; c.netZ = z; c.obj.rotation.y = rot;
+  }
+  for (const c of cars) if (c.alive && !seen.has(c.id)) { c.alive = false; town.remove(c.obj); }
+  cars = cars.filter((c) => c.alive);
+  pieces = pieces.filter((p) => p.alive);
+}
+
+function updateGuest(dt) {
+  elapsed += dt;
+  const me = humans[0];
+  updateHumans(dt);
+  for (const o of holes) {
+    if (o === me) continue;
+    const k = Math.min(1, dt * 10);
+    if (o.netX !== undefined) { o.x = lerp(o.x, o.netX, k); o.z = lerp(o.z, o.netZ, k); }
+    const dx = me.x - o.x, dz = me.z - o.z, d = Math.hypot(dx, dz), min = (me.r + o.r) * 0.95;
+    if (d < min && d > 1e-4) { me.x += (dx / d) * (min - d); me.z += (dz / d) * (min - d); }
+  }
+  me.x = clamp(me.x, BOUNDS.minX, BOUNDS.maxX);
+  me.z = clamp(me.z, BOUNDS.minZ, BOUNDS.maxZ);
+  for (const c of cars) {
+    if (c.netX === undefined) continue;
+    const k = Math.min(1, dt * 10);
+    c.x = lerp(c.x, c.netX, k); c.z = lerp(c.z, c.netZ, k);
+    c.obj.position.set(c.x, 0.03, c.z);
+  }
+  // the host says which building each hole is chewing: wobble it here too
+  for (const h of holes) {
+    const p = h.chewId >= 0 ? pieceById.get(h.chewId) : null;
+    if (h.chewing && h.chewing !== p) releaseChew(h);
+    if (p && p.alive && p.obj) {
+      h.chewing = p; p.chew = (p.chew || 0) + dt;
+      const w = 0.02 + 0.05 * Math.min(1, p.chew / chewTime(p));
+      p.obj.rotation.x = Math.sin(p.chew * 38) * w;
+      p.obj.rotation.z = Math.cos(p.chew * 31) * w;
+    }
+  }
+  net.sendT -= dt;
+  if (net.sendT <= 0 && net.host && net.host.open) {
+    net.sendT = 0.05;
+    net.host.send({ t: 'pos', x: r2(me.x), z: r2(me.z) });
+  }
+}
+
+// ---------- leaving ----------
+function leaveOnline(msg) {
+  const wasPlaying = state !== 'menu';
+  clearTimeout(net.joinTimer);
+  if (net.role === 'guest' && net.host && net.host.open) { try { net.host.send({ t: 'leave' }); } catch (e) {} }
+  if (net.role === 'host') for (const p of net.players) if (p.conn) { try { p.conn.close(); } catch (e) {} }
+  const peer = net.peer;
+  Object.assign(net, { role: null, peer: null, host: null, code: '', players: [], events: [], lobby: [] });
+  if (peer) setTimeout(() => { try { peer.destroy(); } catch (e) {} }, 300);
+  netAtmo = null;
+  for (const id of ['againBtn', 'nextBtn']) $(id).hidden = false;
+  if (wasPlaying) toMenu();
+  else applyAtmosphere();
+  if (msg) { openOnline(); netStatus(msg, true); }
+  else if (panels.online.classList.contains('show')) { renderLobby(); netStatus(''); }
+}
+
+function netErrorText(err) {
+  if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error')
+    return 'Could not reach the matchmaking server. Check your internet connection.';
+  if (err.type === 'browser-incompatible') return 'This browser does not support online play.';
+  return 'Connection problem: ' + (err.type || err.message || 'unknown');
+}
+
+onClick('hostBtn', hostGame);
+onClick('joinBtn', joinGame);
+onClick('netBack', () => { if (net.role) leaveOnline(); else closeOnline(); });
+onClick('netStartBtn', () => netStartGame());
+onClick('copyBtn', () => {
+  const link = location.href.split('#')[0] + '#join=' + net.code;
+  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject())
+    .then(() => netStatus('Invite link copied.'), () => netStatus(link));
+});
+$('netMap').addEventListener('change', () => { previewMap(Number($('netMap').value)); broadcastLobby(); });
+$('joinCode').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+window.addEventListener('pagehide', () => { if (net.role) leaveOnline(); });
+
+// ============================================================
 // Boot
 // ============================================================
+if (new URLSearchParams(location.search).has('debug')) {   // read-only peek for automated tests
+  window.__te = {
+    get state() { return state; }, get role() { return net.role; },
+    holes: () => holes.map((h) => ({ name: h.name, x: h.x, z: h.z, r: h.r, town: h.town, remote: !!h.remote })),
+    alive: () => pieces.filter((p) => p.alive && p.kind !== 'car').length,
+    cars: () => cars.length,
+    endRound: () => { groundLeft = 0; },
+    feed: (name, kind, n) => {     // host only: make a hole eat n pieces of a kind
+      const h = holes.find((o) => o.name === name);
+      pieces.filter((p) => p.alive && p.kind === kind).slice(0, n).forEach((p) => eat(h, p));
+    },
+    towns: () => holes.map((h) => Math.round(h.town * 10) / 10),
+    aliveIds: () => pieces.filter((p) => p.alive && p.kind !== 'car').map((p) => p.id).join(',')
+  };
+}
 const statusEl = document.getElementById('status');
 hudEl.style.visibility = 'hidden';
 setMap(0);
@@ -1928,6 +2412,8 @@ loadAssets().then(() => {
   buildTown();
   statusEl.textContent = `${map.name} · ${pieces.length} pieces to eat`;
   state = 'menu';
+  const m = location.hash.match(/join=([A-Za-z0-9]{5})/);
+  if (m) { openOnline(); document.getElementById('joinCode').value = m[1].toUpperCase(); }
 }).catch((err) => {
   console.error(err);
   statusEl.textContent = 'Could not load the town models (serve the folder over HTTP).';

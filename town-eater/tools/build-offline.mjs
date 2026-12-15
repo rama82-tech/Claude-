@@ -35,7 +35,7 @@ for (const f of fs.readdirSync(modelDir).filter((f) => f.endsWith('.glb')).sort(
   glb[f.replace(/\.glb$/, '')] = fs.readFileSync(path.join(modelDir, f)).toString('base64');
 }
 
-const banner = '<!-- Town Eater, offline single-file build. three.js (MIT, see THREE-LICENSE.txt), '
+const banner = '<!-- Town Eater, offline single-file build. three.js (MIT, see THREE-LICENSE.txt), PeerJS (MIT, see PEERJS-LICENSE.txt), '
   + 'meshoptimizer (MIT). 3D models from the Polyfork catalog, CC BY 4.0, re-encoded; see CREDITS.md. -->\n';
 // A function replacement, so `$&`-like sequences in the bundle stay literal.
 const out = html.replace(m[0], () =>
@@ -45,5 +45,5 @@ const out = html.replace(m[0], () =>
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, 'Town Eater.html'), out);
 fs.copyFileSync(path.join(game, 'CREDITS.md'), path.join(outDir, 'CREDITS.md'));
-fs.copyFileSync(path.join(game, 'vendor', 'THREE-LICENSE.txt'), path.join(outDir, 'THREE-LICENSE.txt'));
+for (const f of ['THREE-LICENSE.txt', 'PEERJS-LICENSE.txt']) fs.copyFileSync(path.join(game, 'vendor', f), path.join(outDir, f));
 console.log(`${path.join(outDir, 'Town Eater.html')}: ${(out.length / 1048576).toFixed(2)} MB`);

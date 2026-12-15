@@ -108,3 +108,5 @@ in the game they are placed, rotated, recoloured for fading and instanced at run
 - [three.js](https://threejs.org) r160 (MIT), in `vendor/three.module.min.js`; licence in `vendor/THREE-LICENSE.txt`.
 - `vendor/loaders.min.js` bundles three.js's GLTFLoader and BufferGeometryUtils (MIT) and
   meshoptimizer's MeshoptDecoder (MIT, by Arseny Kapoulkine), minified with esbuild.
+- [PeerJS](https://peerjs.com) 1.5.5 (MIT, by Michelle Bu, Eric Zhang and contributors), bundled
+  with esbuild into `vendor/peer.min.js` for online play; licence in `vendor/PEERJS-LICENSE.txt`.
