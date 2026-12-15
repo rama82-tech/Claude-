@@ -6,7 +6,7 @@ Small browser games.
 | --- | --- | --- |
 | Coin Dash | `coin-dash/` | 2D canvas: catch coins, dodge rocks. Opens straight from the file. |
 | Coin Dash 3D | `coin-dash-3d/` | three.js version played over a small 3D city. |
-| Town Eater | `town-eater/` | three.js: you are a hole that eats a Polyfork town (buildings, streets, props and cars) piece by piece against bot holes, or with a friend on the same keyboard (Player 1: WASD or mouse, Player 2: arrow keys), with or without bots. Whoever eats the most of the town wins. Five maps: Suburbia, Countryside, Business Park, Downtown and Metropolis, each with its own time of day and weather (clear, rain, storm, snow or fog; day, sunset or night), which you can change in the menu. Street lamps and car lights come on after dark. The whole folder is about 2.4 MB. |
+| Town Eater | `town-eater/` | three.js: you are a hole that eats a Polyfork town (buildings, streets, props and cars) piece by piece against bot holes, or with a friend on the same keyboard (Player 1: WASD or mouse, Player 2: arrow keys), with or without bots. On phones and tablets, drag anywhere to steer (two players split the screen left and right). Whoever eats the most of the town wins. Five maps: Suburbia, Countryside, Business Park, Downtown and Metropolis, each with its own time of day and weather (clear, rain, storm, snow or fog; day, sunset or night), which you can change in the menu. Street lamps and car lights come on after dark. The whole folder is about 2.4 MB. |
 
 ## Running
 

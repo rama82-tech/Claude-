@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Town Eater</title>
 <style>
   html, body {
@@ -134,6 +134,43 @@
   @media (max-width: 760px) {
     #side { width: 100%; background: #070b1ce6; }
   }
+
+  /* ---- on-screen buttons and touch joysticks ---- */
+  #hudBtns { position: absolute; left: 16px; top: 52px; display: flex; gap: 8px; pointer-events: auto; }
+  #hudBtns button {
+    width: 40px; height: 40px; border: 0; border-radius: 10px; cursor: pointer;
+    background: #0a0f24b8; color: #fff; font: inherit; font-size: 16px; font-weight: 800;
+    touch-action: manipulation;
+  }
+  #hud, .stick { touch-action: none; -webkit-touch-callout: none; }
+  .stick {
+    position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+    background: #0a0f2440; box-shadow: inset 0 0 0 3px var(--c, #4cc9f0); display: none;
+    pointer-events: none; z-index: 5;
+  }
+  .stick.on { display: block; }
+  .stick .knob {
+    position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+    border-radius: 50%; background: var(--c, #4cc9f0); opacity: 0.85; box-shadow: 0 2px 10px #0008;
+  }
+  #touchHint {
+    position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); display: none;
+    background: #0a0f24cc; border-radius: 12px; padding: 10px 16px; text-align: center;
+    font-size: 15px; font-weight: 700; pointer-events: none; transition: opacity 0.6s;
+  }
+  #touchHint.show { display: block; }
+  .touchOnly { display: none; }
+  body.touch .touchOnly { display: inline; }
+  body.touch .keysOnly, body.touch kbd { display: none; }
+  @media (max-width: 600px) {
+    #mapName { top: calc(10px + env(safe-area-inset-top)); left: 10px; font-size: 12px; padding: 5px 9px; }
+    #hudBtns { top: calc(44px + env(safe-area-inset-top)); left: 10px; }
+    #hudBtns button { width: 36px; height: 36px; font-size: 14px; }
+    #board { top: calc(10px + env(safe-area-inset-top)); right: 10px; min-width: 0; font-size: 12px; padding: 5px 9px; }
+    #board .row { gap: 8px; }
+    #you { left: 10px; bottom: auto; top: calc(88px + env(safe-area-inset-top)); font-size: 12px; padding: 5px 9px; }
+    #town { top: auto; bottom: calc(14px + env(safe-area-inset-bottom)); width: 64vw; font-size: 11px; }
+  }
 </style>
 </head>
 <body>
@@ -142,7 +179,14 @@
   <div id="town">TOWN LEFT 100%<div id="townBar"><div id="townFill"></div></div></div>
   <div id="board"></div>
   <div id="you"></div>
+  <div id="hudBtns">
+    <button id="pauseBtn" aria-label="Pause">❚❚</button>
+    <button id="muteBtn" aria-label="Mute">🔊</button>
+  </div>
 </div>
+<div class="stick" id="stick0"><div class="knob"></div></div>
+<div class="stick" id="stick1"><div class="knob"></div></div>
+<div id="touchHint"></div>
 <div id="labels"></div>
 <div id="toasts"></div>
 
@@ -165,9 +209,11 @@
     <div class="help">
       Eat bins and bollards, grow, then swallow cars, streets, houses and towers.
       When the whole town is gone, <b>whoever ate the most wins</b>.<br>
-      <b>Solo:</b> move with arrows / WASD / mouse / drag; the other holes are bots.<br>
+      <span class="touchOnly"><b>Touch:</b> put a finger down anywhere and drag to steer.
+      With 2 players, Player 1 uses the left half of the screen and Player 2 the right half.</span>
+      <span class="keysOnly"><b>Solo:</b> move with arrows / WASD / mouse / drag; the other holes are bots.<br>
       <b>2 players:</b> Player 1 uses WASD or the mouse, Player 2 the arrow keys.<br>
-      <b>1–5</b> map · <b>W</b>eather · <b>T</b>ime · <b>Space</b> play · <b>P</b> pause · <b>M</b> mute
+      <b>1–5</b> map · <b>W</b>eather · <b>T</b>ime · <b>Space</b> play · <b>P</b> pause · <b>M</b> mute</span>
     </div>
     <div class="credit">3D models by Polyfork (polyfork.dev), CC BY 4.0 · see CREDITS.md</div>
   </div>
@@ -1365,7 +1411,7 @@ window.addEventListener('keydown', (e) => {
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
   if (e.repeat) return;
   keys[k] = true;
-  if (k === 'm') { muted = !muted; updateAmbience(); }
+  if (k === 'm') toggleMute();
   if (state === 'menu') {
     if (k >= '1' && k <= String(MAPS.length)) previewMap(Number(k) - 1);
     else if (k === 'arrowdown' || k === 'arrowright') previewMap((mapIndex + 1) % MAPS.length);
@@ -1395,13 +1441,83 @@ function pointerToTarget(e) {
   ray.setFromCamera(ndc, camera);
   if (ray.ray.intersectPlane(groundPlane, hitPt)) pointerTarget = { x: hitPt.x, z: hitPt.z };
 }
-window.addEventListener('pointermove', (e) => { if (state === 'playing') pointerToTarget(e); });
+// ---- touch: a floating joystick appears wherever a finger goes down. With two
+// players, the left half of the screen steers Player 1 and the right half Player 2.
+const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+document.body.classList.toggle('touch', isTouch);
+const STICK_R = 60;
+const sticks = [0, 1].map((i) => ({ el: document.getElementById('stick' + i), id: null, ox: 0, oy: 0, vx: 0, vz: 0, mag: 0 }));
+function releaseSticks() {
+  for (const s of sticks) { s.id = null; s.mag = 0; s.el.classList.remove('on'); }
+}
+function moveStick(s, e) {
+  let dx = e.clientX - s.ox, dy = e.clientY - s.oy;
+  const d = Math.hypot(dx, dy);
+  if (d > STICK_R) {           // drag past the rim: the stick follows the finger
+    s.ox += dx * (1 - STICK_R / d); s.oy += dy * (1 - STICK_R / d);
+    dx *= STICK_R / d; dy *= STICK_R / d;
+    s.el.style.left = s.ox + 'px'; s.el.style.top = s.oy + 'px';
+  }
+  s.mag = Math.min(1, d / STICK_R);
+  s.vx = d ? dx / Math.hypot(dx, dy) : 0; s.vz = d ? dy / Math.hypot(dx, dy) : 0;
+  s.el.firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+const touchHint = document.getElementById('touchHint');
+function showTouchHint() {
+  if (!isTouch) return;
+  touchHint.textContent = humans.length > 1
+    ? '◀ Player 1: drag on the left · Player 2: drag on the right ▶'
+    : 'Drag anywhere to steer your hole';
+  touchHint.style.opacity = 1;
+  touchHint.classList.add('show');
+}
+function hideTouchHint() {
+  touchHint.style.opacity = 0;
+  setTimeout(() => { if (touchHint.style.opacity === '0') touchHint.classList.remove('show'); }, 600);
+}
+
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') {
+    const s = sticks.find((st) => st.id === e.pointerId);
+    if (s) moveStick(s, e);
+    return;
+  }
+  if (state === 'playing') pointerToTarget(e);
+});
 window.addEventListener('pointerdown', (e) => {
   if (e.target.closest && e.target.closest('button, #side')) return;   // menus handle themselves
-  if (state === 'playing') pointerToTarget(e);
+  if (state === 'playing' && e.pointerType === 'touch') {
+    const s = sticks[humans.length > 1 && e.clientX > window.innerWidth / 2 ? 1 : 0];
+    if (s.id !== null) return;
+    s.id = e.pointerId; s.ox = e.clientX; s.oy = e.clientY; s.mag = 0;
+    s.el.style.left = s.ox + 'px'; s.el.style.top = s.oy + 'px';
+    s.el.style.setProperty('--c', humans[sticks.indexOf(s)] ? humans[sticks.indexOf(s)].css : '#4cc9f0');
+    s.el.firstElementChild.style.transform = '';
+    s.el.classList.add('on');
+    pointerTarget = null;
+    hideTouchHint();
+    e.preventDefault();
+  } else if (state === 'playing') pointerToTarget(e);
   else if (state === 'paused') togglePause();
 });
+const endTouch = (e) => {
+  const s = sticks.find((st) => st.id === e.pointerId);
+  if (s) { s.id = null; s.mag = 0; s.el.classList.remove('on'); }
+};
+window.addEventListener('pointerup', endTouch);
+window.addEventListener('pointercancel', endTouch);
+// phones: stop the page from scrolling or zooming under the game
+document.addEventListener('touchmove', (e) => { if (state === 'playing' && e.cancelable) e.preventDefault(); }, { passive: false });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') togglePause(); });
+
+function toggleMute() {
+  muted = !muted;
+  document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊';
+  updateAmbience();
+}
 const onClick = (id, fn) => document.getElementById(id).addEventListener('click', fn);
+onClick('pauseBtn', () => togglePause());
+onClick('muteBtn', () => toggleMute());
 onClick('playBtn', () => { if (state === 'menu') startMap(mapIndex); });
 onClick('resumeBtn', () => togglePause());
 onClick('quitBtn', () => toMenu());
@@ -1419,7 +1535,12 @@ function updateHumans(dt) {
     const dx = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
     const dz = (held('down') ? 1 : 0) - (held('up') ? 1 : 0);
     const speed = holeSpeed(h);
-    if (dx || dz) {
+    const st = sticks[solo ? 0 : i];
+    if (st && st.id !== null && st.mag > 0.15) {
+      const f = Math.min(1, st.mag / 0.7);        // full speed at 70% deflection
+      h.x += st.vx * speed * f * dt;
+      h.z += st.vz * speed * f * dt;
+    } else if (dx || dz) {
       const len = Math.hypot(dx, dz);
       h.x += (dx / len) * speed * dt;
       h.z += (dz / len) * speed * dt;
@@ -1564,7 +1685,7 @@ function updateHUD() {
     } else {
       youEl.innerHTML = humans.map((h, i) =>
         `<span style="color:${h.css}">${h.name}</span> <b style="color:${h.css}">${(h.r * 2).toFixed(1)} m</b>` +
-        ` <small style="color:#8fa0d8">${i ? 'arrow keys' : 'WASD / mouse'}</small>`).join('<br>');
+        ` <small style="color:#8fa0d8">${isTouch ? (i ? 'right side' : 'left side') : (i ? 'arrow keys' : 'WASD / mouse')}</small>`).join('<br>');
     }
   }
 }
@@ -1575,7 +1696,7 @@ function updateHUD() {
 let state = 'loading';       // loading | menu | playing | paused | over
 const panels = { menu: document.getElementById('menu'), paused: document.getElementById('paused'),
                  over: document.getElementById('over') };
-const showPanel = (name) => { for (const k in panels) panels[k].classList.toggle('show', k === name); };
+const showPanel = (name) => { releaseSticks(); for (const k in panels) panels[k].classList.toggle('show', k === name); };
 const hudEl = document.getElementById('hud');
 
 function clearRound() {
@@ -1631,6 +1752,8 @@ function startMap(i) {
   state = 'playing';
   showPanel(null);
   updateHUD();
+  showTouchHint();
+  setTimeout(hideTouchHint, 5000);
   beep(520, 0.12, 'triangle');
   updateAmbience();
 }
@@ -1725,7 +1848,8 @@ function updateVisuals(dt) {
       x0 = Math.min(x0, h.x); x1 = Math.max(x1, h.x); z0 = Math.min(z0, h.z); z1 = Math.max(z1, h.z);
       r = Math.max(r, h.shown);
     }
-    const spread = Math.max((x1 - x0) * 0.62, z1 - z0);
+    // a tall phone screen shows less width, so a sideways gap needs more zoom-out
+    const spread = Math.max((x1 - x0) * 0.62 * Math.max(1, 1.25 / camera.aspect), z1 - z0);
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     desired.set(cx, 16 + r * 3.2 + spread * 1.05, cz + 9 + r * 1.8 + spread * 0.55);
     look.set(cx, 0, cz);
