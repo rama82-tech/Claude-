@@ -480,6 +480,8 @@ const R_START = 0.75;
 const R_MAX = 22;
 const EAT_RATIO = 0.9;
 const GROW = 0.3;
+// small holes get an extra boost per bite (fading out by 4 m) so the first bins and bollards count
+const EARLY_BOOST = 0.9, EARLY_R = 4;
 const CAR_SPEED = 7;
 const LANE = 2;
 const holeSpeed = (h) => (h.isPlayer ? 6 : 5) + h.r * (h.isPlayer ? 0.35 : 0.3);
@@ -1384,7 +1386,7 @@ function eat(h, p) {
   if (!p.alive) return;
   p.alive = false;
   if (p.kind !== 'car' || p.parked) h.town += p.area;
-  h.r = Math.min(R_MAX, Math.sqrt(h.r * h.r + GROW * p.size * p.size));
+  h.r = Math.min(R_MAX, Math.sqrt(h.r * h.r + GROW * p.size * p.size + EARLY_BOOST * Math.max(0, 1 - h.r / EARLY_R)));
   if (p.inst) p.inst.hide(p.instIdx);
   if (p.paintInst) p.paintInst.hide(p.paintIdx);
   if (p.glow) p.glow();
@@ -2396,6 +2398,16 @@ if (new URLSearchParams(location.search).has('debug')) {   // read-only peek for
     feed: (name, kind, n) => {     // host only: make a hole eat n pieces of a kind
       const h = holes.find((o) => o.name === name);
       pieces.filter((p) => p.alive && p.kind === kind).slice(0, n).forEach((p) => eat(h, p));
+    },
+    edible: () => {               // the nearest piece the first local hole can eat now
+      const h = humans[0];
+      let best = null, bd = 1e9;
+      for (const p of pieces) {
+        if (!p.alive || !canEat(h, p)) continue;
+        const d = Math.hypot(p.x - h.x, p.z - h.z);
+        if (d < bd) { bd = d; best = p; }
+      }
+      return best && { x: best.x, z: best.z, size: best.size, kind: best.kind, key: best.key, d: bd, r: h.r };
     },
     towns: () => holes.map((h) => Math.round(h.town * 10) / 10),
     aliveIds: () => pieces.filter((p) => p.alive && p.kind !== 'car').map((p) => p.id).join(',')
