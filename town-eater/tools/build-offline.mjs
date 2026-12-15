@@ -5,7 +5,7 @@
 //   npm i esbuild            (once)
 //   node town-eater/tools/build-offline.mjs [outDir]
 //
-// Output: <outDir>/Town Eater.html plus CREDITS.md (default outDir: dist/town-eater).
+// Output: <outDir>/index.html plus CREDITS.md (default outDir: dist/town-eater).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +43,7 @@ const out = html.replace(m[0], () =>
   .replace(/<html[^>]*>/, (t) => t + '\n' + banner);
 
 fs.mkdirSync(outDir, { recursive: true });
-fs.writeFileSync(path.join(outDir, 'Town Eater.html'), out);
+fs.writeFileSync(path.join(outDir, 'index.html'), out);
 fs.copyFileSync(path.join(game, 'CREDITS.md'), path.join(outDir, 'CREDITS.md'));
 for (const f of ['THREE-LICENSE.txt', 'PEERJS-LICENSE.txt']) fs.copyFileSync(path.join(game, 'vendor', f), path.join(outDir, f));
-console.log(`${path.join(outDir, 'Town Eater.html')}: ${(out.length / 1048576).toFixed(2)} MB`);
+console.log(`${path.join(outDir, 'index.html')}: ${(out.length / 1048576).toFixed(2)} MB`);

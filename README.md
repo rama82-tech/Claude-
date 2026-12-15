@@ -31,7 +31,7 @@ To use your own PeerJS server instead, open the page with `?peer=yourserver.exam
 
 ### Town Eater without a server
 
-`town-eater.zip` (about 1.1 MB) holds a single-file build, `Town Eater.html`, that
+`town-eater.zip` (about 1.1 MB) holds a single-file build, `index.html`, that
 runs by double-clicking it: three.js is bundled in and every model is embedded.
 Rebuild it after changing the game with:
 
