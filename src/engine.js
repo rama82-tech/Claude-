@@ -112,7 +112,7 @@ export async function openEngine(rawScene, { baseDir = process.cwd() } = {}) {
       file = resolve(SRC_DIR, ...parts.slice(1));
       if (!file.startsWith(SRC_DIR + sep)) file = null;
     } else if (parts[0] === 'asset') file = files[parts[1]];
-    else if (parts[0] === 'video' && files[`video:${parts[1]}`]) file = join(files[`video:${parts[1]}`], `${Number(parts[2])}.png`);
+    else if (parts[0] === 'video' && files[`video:${parts[1]}`]) file = join(files[`video:${parts[1]}`], `${parseInt(parts[2], 10)}.png`);
     if (!file || !existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
     return route.fulfill({ status: 200, body: await readFile(file), contentType: MIME[extname(file).toLowerCase()] ?? 'application/octet-stream' });
   });

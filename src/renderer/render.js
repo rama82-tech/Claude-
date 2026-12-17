@@ -10,6 +10,8 @@ import { applyMasks, applyMatte } from './masks.js';
 let scene = null;
 let manifest = null;
 const images = new Map();
+const videoCache = new Map(); // url -> ImageBitmap, LRU by insertion order
+const VIDEO_CACHE_SIZE = 64;
 
 async function loadBitmap(url) {
   const res = await fetch(url);
@@ -20,6 +22,26 @@ async function loadBitmap(url) {
 const env = {
   get comps() { return scene.compositions; },
   get manifest() { return manifest; },
+  renderComp: (...a) => renderComp(...a),
+  /** Bitmap of the video frame shown at layer time lt, or null before the clip starts. */
+  async videoFrame(L, lt) {
+    const m = manifest.assets[L.asset];
+    const comp = this.comp;
+    let n = Math.floor((lt / comp.fps) * m.fps + 1e-6);
+    if (n < 0) return null;
+    n = L.loop ? n % m.count : Math.min(n, m.count - 1);
+    const url = `${m.url}${n}.png`;
+    let bmp = videoCache.get(url);
+    if (bmp) videoCache.delete(url);
+    else bmp = await loadBitmap(url);
+    videoCache.set(url, bmp);
+    if (videoCache.size > VIDEO_CACHE_SIZE) {
+      const [oldUrl, old] = videoCache.entries().next().value;
+      videoCache.delete(oldUrl);
+      old.close();
+    }
+    return bmp;
+  },
   image(id) {
     const b = images.get(id);
     if (!b) throw new Error(`image asset "${id}" is not loaded`);
@@ -31,6 +53,7 @@ export async function init(s, m) {
   scene = s;
   manifest = m;
   images.clear();
+  videoCache.clear();
   for (const [id, a] of Object.entries(m.assets)) {
     if (a.type === 'image') images.set(id, await loadBitmap(a.url));
     if (a.type === 'font') {

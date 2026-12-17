@@ -112,6 +112,18 @@ export async function drawContent(L, lt, x, env) {
     case 'image':
       x.drawImage(env.image(L.asset), 0, 0);
       break;
+    case 'video': {
+      const bmp = await env.videoFrame(L, lt);
+      if (bmp) x.drawImage(bmp, 0, 0);
+      break;
+    }
+    case 'precomp': {
+      const inner = env.comps[L.composition];
+      const innerFrame = (lt * inner.fps) / env.comp.fps;
+      if (innerFrame < 0 || innerFrame >= inner.duration) break;
+      x.drawImage(await env.renderComp(L.composition, innerFrame, env.scale), 0, 0, inner.width, inner.height);
+      break;
+    }
   }
 }
 
