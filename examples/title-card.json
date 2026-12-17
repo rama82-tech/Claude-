@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "main": "main",
+  "compositions": {
+    "main": {
+      "width": 1920, "height": 1080, "fps": 30, "duration": 90,
+      "background": "#0b0d17",
+      "layers": [
+        {
+          "id": "subtitle", "type": "text", "text": "a motion compositor for agents",
+          "fontSize": 44, "fontWeight": 300, "color": "#9aa3c7", "tracking": 2,
+          "reveal": { "keyframes": [{ "t": 30, "v": 0 }, { "t": 60, "v": 100 }] },
+          "transform": { "position": [960, 640] }
+        },
+        {
+          "id": "rule", "type": "shape",
+          "shape": { "kind": "path", "d": "M-300,0H300" },
+          "stroke": { "color": "#ff5e7e", "width": 4, "cap": "round",
+            "trimStart": { "keyframes": [{ "t": 10, "v": 50, "ease": "easeOut" }, { "t": 35, "v": 0 }] },
+            "trimEnd": { "keyframes": [{ "t": 10, "v": 50, "ease": "easeOut" }, { "t": 35, "v": 100 }] } },
+          "transform": { "position": [960, 585] }
+        },
+        {
+          "id": "title", "type": "text", "text": "STRATA",
+          "fontSize": 220, "fontWeight": 800, "color": "#ffffff",
+          "tracking": { "keyframes": [{ "t": 0, "v": 60, "ease": "easeOut" }, { "t": 40, "v": 14 }] },
+          "transform": {
+            "position": [960, 460],
+            "scale": { "keyframes": [{ "t": 0, "v": [85, 85], "ease": "easeOut" }, { "t": 40, "v": [100, 100] }] },
+            "opacity": { "keyframes": [{ "t": 0, "v": 0 }, { "t": 20, "v": 100 }] }
+          },
+          "effects": [
+            { "type": "blur", "radius": { "keyframes": [{ "t": 0, "v": 30, "ease": "easeOut" }, { "t": 30, "v": 0 }] } },
+            { "type": "glow", "radius": 24, "color": "#ff5e7e", "intensity": 0.6 }
+          ]
+        },
+        {
+          "id": "halo", "type": "shape",
+          "shape": { "kind": "ellipse", "size": [1400, 900] }, "fill": "#2a2f6b",
+          "transform": {
+            "position": [960, 540],
+            "opacity": { "keyframes": [{ "t": 0, "v": 0 }, { "t": 45, "v": 70 }] }
+          },
+          "effects": [{ "type": "blur", "radius": 160 }]
+        }
+      ]
+    }
+  }
+}

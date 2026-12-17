@@ -1,1 +1,73 @@
-# Claude-
+# Strata
+
+A motion-graphics compositor built for AI agents. An agent writes a JSON scene with
+compositions, layers, keyframes, effects, masks and track mattes. Strata validates it,
+renders preview stills the agent can look at, and renders the final video.
+
+![](docs/images/logo-reveal.png)
+
+## Features
+- Layers: solid, shape (rect, ellipse, SVG path, stroke trim), text (custom fonts, tracking, typewriter reveal),
+  image, video, precomp (nested compositions), null (parent).
+- Keyframes on any property, with `linear`, `hold`, `easeIn`, `easeOut`, `easeInOut` or cubic-bezier easing.
+- Parenting, in/out points and time offsets.
+- Effects: blur, drop shadow, glow, brightness/contrast/saturation/hue, and color fill.
+- 17 blend modes, masks (add, subtract, intersect, feather, invert) and alpha/luma track mattes.
+- Output: MP4 (H.264), WebM (VP9 with alpha), MOV (ProRes 4444 with alpha), GIF, or PNG frames.
+- Error messages that point to the exact place in the JSON, for example
+  `compositions.main.layers[2].transform.position.keyframes[1].t: expected number`.
+- An MCP server, so Claude and other agents can call it as tools.
+
+## Install
+Requires Node 20+, ffmpeg/ffprobe on `PATH`, and Chromium for Playwright.
+```sh
+npm install
+npx playwright install chromium   # skip if a matching Chromium is already installed
+```
+`STRATA_CHROMIUM_PATH` points at a Chromium binary. `STRATA_FFMPEG` and `STRATA_FFPROBE` override the ffmpeg tools.
+
+## CLI
+```sh
+npx strata validate examples/title-card.json
+npx strata preview  examples/title-card.json --frames 0,20,45,89   # PNGs + labelled sheet.png
+npx strata render   examples/title-card.json -o out/title.mp4
+npx strata schema            # the scene-format guide (--json for JSON Schema)
+```
+
+## Use from an agent (MCP)
+```json
+{
+  "mcpServers": {
+    "strata": { "command": "node", "args": ["/path/to/strata/src/mcp.js"] }
+  }
+}
+```
+For Claude Code, run `claude mcp add strata -- node /path/to/strata/src/mcp.js`.
+
+The server has four tools:
+
+| tool | what it does |
+|---|---|
+| `scene_format` | returns [docs/scene-format.md](docs/scene-format.md), the guide to writing scenes |
+| `validate_scene` | `scene` or `scenePath` → `ok` summary, or every error with its path |
+| `preview_frames` | renders frames and returns a labelled contact-sheet **image** for the agent to look at |
+| `render_video` | renders to `output` (`.mp4`, `.webm`, `.mov`, `.gif`, or `dir/`) |
+
+Some MCP clients start servers with a minimal environment. If you set `PLAYWRIGHT_BROWSERS_PATH` or
+`STRATA_CHROMIUM_PATH`, add it to the server's `env` block.
+
+## Examples
+`examples/` has a title card, a lower third (a null parent, a mask wipe, an alpha matte, and a precomp background)
+and a logo reveal (overshoot easing, stroke trim, a precomp, a luma matte, and glow).
+
+## How it works
+Each frame is drawn with Canvas 2D in headless Chromium. Node drives the frames and pipes
+PNGs into ffmpeg. Rendering depends only on the scene and the frame number: there is no randomness and no clock.
+Code layout: `src/validate.js` (schema and checks), `src/interpolate.js` (keyframes),
+`src/renderer/` (in-browser compositor), `src/engine.js` (browser driver), `src/render.js` and `src/preview.js`,
+`src/cli.js`, and `src/mcp.js`.
+
+## Tests
+```sh
+npm test
+```

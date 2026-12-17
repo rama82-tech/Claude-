@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "main": "main",
+  "compositions": {
+    "main": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "duration": 120,
+      "background": "#3b4a5c",
+      "layers": [
+        {
+          "id": "name",
+          "type": "text",
+          "parent": "group",
+          "text": "Ada Example",
+          "fontSize": 64,
+          "fontWeight": 700,
+          "color": "#1b2330",
+          "align": "left",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 8,
+                  "v": [
+                    40,
+                    90
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 24,
+                  "v": [
+                    40,
+                    -5
+                  ]
+                }
+              ]
+            }
+          },
+          "matte": {
+            "layer": "nameBox",
+            "mode": "alpha"
+          }
+        },
+        {
+          "id": "nameBox",
+          "type": "shape",
+          "parent": "group",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              760,
+              90
+            ]
+          },
+          "fill": "#ffffff",
+          "transform": {
+            "position": [
+              380,
+              -5
+            ]
+          }
+        },
+        {
+          "id": "role",
+          "type": "text",
+          "parent": "group",
+          "text": "Motion designer, Example Studio",
+          "fontSize": 34,
+          "color": "#1b2330",
+          "align": "left",
+          "reveal": {
+            "keyframes": [
+              {
+                "t": 22,
+                "v": 0
+              },
+              {
+                "t": 50,
+                "v": 100
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              40,
+              88
+            ]
+          }
+        },
+        {
+          "id": "accent",
+          "type": "solid",
+          "parent": "group",
+          "color": "#ffb020",
+          "size": [
+            12,
+            150
+          ],
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              0,
+              -45
+            ]
+          }
+        },
+        {
+          "id": "bar",
+          "type": "shape",
+          "parent": "group",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              760,
+              150
+            ],
+            "radius": 6
+          },
+          "fill": "#f4f1ea",
+          "transform": {
+            "position": [
+              380,
+              30
+            ]
+          },
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  760,
+                  150
+                ],
+                "position": {
+                  "keyframes": [
+                    {
+                      "t": 0,
+                      "v": [
+                        -380,
+                        0
+                      ],
+                      "ease": "easeInOut"
+                    },
+                    {
+                      "t": 18,
+                      "v": [
+                        0,
+                        0
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "dropShadow",
+              "offset": [
+                0,
+                10
+              ],
+              "blur": 30,
+              "color": "#00000066"
+            }
+          ]
+        },
+        {
+          "id": "group",
+          "type": "null",
+          "transform": {
+            "position": [
+              140,
+              860
+            ]
+          }
+        },
+        {
+          "id": "backdrop",
+          "type": "precomp",
+          "composition": "backdrop"
+        }
+      ]
+    },
+    "backdrop": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "duration": 120,
+      "layers": [
+        {
+          "id": "hill",
+          "type": "shape",
+          "shape": {
+            "kind": "path",
+            "d": "M0,700 C400,560 800,640 1200,600 S1800,520 1920,560 V1080 H0 Z"
+          },
+          "fill": "#1f2a38",
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "sun",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              500,
+              500
+            ]
+          },
+          "fill": "#e8875a",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    1400,
+                    520
+                  ]
+                },
+                {
+                  "t": 119,
+                  "v": [
+                    1360,
+                    480
+                  ]
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "type": "glow",
+              "radius": 60,
+              "intensity": 0.8
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
