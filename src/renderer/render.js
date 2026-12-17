@@ -4,6 +4,7 @@ import { valueAt, cssColor } from '../interpolate.js';
 import { layerMatrix, multiply } from '../transform.js';
 import { drawContent, contentSize } from './layers.js';
 import { newCanvas } from './canvas.js';
+import { beginAccum } from './accum.js';
 import { applyEffects } from './effects.js';
 import { applyMasks, applyMatte } from './masks.js';
 
@@ -53,7 +54,7 @@ const env = {
   },
   async render3d(L, lt) {
     const m = await get3d();
-    return m.render3d(`${this.compId}\u0000${L.id}`, L, lt, this.scale, this);
+    return m.render3d(`${this.compId}\u0000${L.id}`, L, lt, this.scale, this, this.times3d);
   },
   image(id) {
     const b = images.get(id);
@@ -99,14 +100,23 @@ function worldMatrix(L, f, byId) {
 }
 
 /** Draws one layer (content + masks + effects) into a fresh comp-sized canvas. */
-async function renderLayer(comp, L, f, scale, byId, compId, sampled = false) {
+let drawCounts = {};
+/** Draw counts per layer id since the last reset (for tests and profiling). */
+export function stats(reset = false) {
+  const r = drawCounts;
+  if (reset) drawCounts = {};
+  return r;
+}
+
+async function renderLayer(comp, L, f, scale, byId, compId, sampled = false, inheritBlur = null, times3d = null) {
+  drawCounts[L.id] = (drawCounts[L.id] ?? 0) + 1;
   const lt = f - L.startOffset;
   const W = comp.width * scale, H = comp.height * scale;
   const c = newCanvas(W, H);
   const x = c.getContext('2d');
   const m = multiply([scale, 0, 0, scale, 0, 0], worldMatrix(L, f, byId));
   x.setTransform(...m);
-  const layerEnv = { ...env, comp, compId, scale, f, sampled };
+  const layerEnv = { ...env, comp, compId, scale, f, sampled, inheritBlur, times3d };
   await drawContent(L, lt, x, layerEnv);
   if (L.masks.length) applyMasks(c, L, lt, m, layerEnv);
   const out = applyEffects(c, L.effects, lt, scale);
@@ -116,8 +126,8 @@ async function renderLayer(comp, L, f, scale, byId, compId, sampled = false) {
 const active = (L, f) => f >= L.in && f < L.out;
 
 /** A layer with its track matte applied, at comp frame f. */
-async function layerWithMatte(comp, L, f, scale, byId, compId, sampled) {
-  const r = await renderLayer(comp, L, f, scale, byId, compId, sampled);
+async function layerWithMatte(comp, L, f, scale, byId, compId, sampled, inheritBlur = null, times3d = null) {
+  const r = await renderLayer(comp, L, f, scale, byId, compId, sampled, inheritBlur, times3d);
   if (L.matte) {
     const ML = byId.get(L.matte.layer);
     const matte = ML.type !== 'null' && active(ML, f) ? await renderLayer(comp, ML, f, scale, byId, compId, sampled) : null;
@@ -127,23 +137,50 @@ async function layerWithMatte(comp, L, f, scale, byId, compId, sampled) {
 }
 
 // ---- motion blur -----------------------------------------------------------
-// A blurred layer is rendered at several moments inside the shutter and the
-// results are averaged in floating point (premultiplied), so still pixels stay
-// exact. Layers that cannot change over time are rendered once.
-const keyed = new WeakMap();
-function hasKeys(node) {
-  if (!node || typeof node !== 'object') return false;
-  if (keyed.has(node)) return keyed.get(node);
-  const r = Array.isArray(node.keyframes) || Object.values(node).some(hasKeys);
-  keyed.set(node, r);
-  return r;
-}
-const TIME_BASED = new Set(['precomp', 'video', 'scene3d']);
-function moves(L, byId) {
-  for (let cur = L; cur; cur = byId.get(cur.parent)) {
-    if (TIME_BASED.has(cur.type) || hasKeys(cur)) return true;
+// A layer is sampled at several moments inside the shutter only when something
+// about it changes during that window; otherwise it is drawn once. A precomp
+// whose own layer doesn't change passes the blur settings inside, so only its
+// moving layers are sampled.
+
+const SCENE3D_KEYS = ['camera', 'environment', 'background', 'exposure', 'fog', 'lights', 'objects'];
+/** The layer without its 3D content, to ask whether its 2D side (transform, effects, masks) changes. */
+const flat2d = (L) => Object.fromEntries(Object.entries(L).filter(([k]) => !SCENE3D_KEYS.includes(k)));
+
+/** Does an animated value change anywhere in layer time [a, b]? */
+function propChanges(p, a, b) {
+  const k = p.keyframes;
+  for (let i = 0; i < k.length - 1; i++) {
+    const s = k[i], e = k[i + 1];
+    if (JSON.stringify(s.v) === JSON.stringify(e.v)) continue;
+    if (s.ease === 'hold' ? a < e.t && b >= e.t : a < e.t && b > s.t) return true;
   }
-  return !!L.matte && moves(byId.get(L.matte.layer), byId);
+  return false;
+}
+function anyChanges(node, a, b) {
+  if (!node || typeof node !== 'object') return false;
+  if (Array.isArray(node.keyframes)) return propChanges(node, a, b);
+  for (const v of Object.values(node)) if (anyChanges(v, a, b)) return true;
+  return false;
+}
+/** Does the layer itself (not a precomp's contents) change during comp frames [a, b]? fps is its comp's. */
+function ownChanges(L, a, b, byId, fps) {
+  for (let cur = L; cur; cur = byId.get(cur.parent)) {
+    if (cur.type === 'video') return true;
+    if (anyChanges(cur, a - cur.startOffset, b - cur.startOffset)) return true;
+  }
+  if (!L.matte) return false;
+  const ML = byId.get(L.matte.layer);
+  return ownChanges(ML, a, b, byId, fps)
+    || (ML.type === 'precomp' && compChanges(ML.composition, a - ML.startOffset, b - ML.startOffset, fps));
+}
+/** Does anything visible inside composition `id` change between outer layer times a and b (at outerFps)? */
+function compChanges(id, a, b, outerFps) {
+  const comp = scene.compositions[id];
+  const r = comp.fps / outerFps;
+  const ia = a * r, ib = b * r;
+  const byId = new Map(comp.layers.map((l) => [l.id, l]));
+  return comp.layers.some((L) => L.visible && L.type !== 'null' && ib >= L.in && ia < L.out
+    && (ownChanges(L, ia, ib, byId, comp.fps) || (L.type === 'precomp' && compChanges(L.composition, ia - L.startOffset, ib - L.startOffset, comp.fps))));
 }
 
 /** Moments sampled for frame f: evenly spread over the shutter, centred on f, kept inside the layer's life. */
@@ -153,6 +190,23 @@ function shutterTimes(mb, L, f) {
 }
 
 async function blurredLayer(comp, L, times, scale, byId, compId) {
+  let acc = null;
+  try {
+    const W = Math.round(comp.width * scale), H = Math.round(comp.height * scale);
+    for (const t of times) {
+      const { canvas, opacity } = await layerWithMatte(comp, L, t, scale, byId, compId, true);
+      acc ??= beginAccum(canvas.width || W, canvas.height || H);
+      acc.add(canvas, opacity / times.length);
+    }
+    return { canvas: acc.finish(), opacity: 1 };
+  } catch (e) {
+    if (acc || !/WebGL2/.test(e.message)) throw e;
+  }
+  return cpuBlurredLayer(comp, L, times, scale, byId, compId);
+}
+
+/** Fallback when WebGL2 is missing: the same average, done in JavaScript. */
+async function cpuBlurredLayer(comp, L, times, scale, byId, compId) {
   const probe = newCanvas(comp.width * scale, comp.height * scale);
   const W = probe.width, H = probe.height;
   const acc = new Float32Array(W * H * 4);
@@ -200,16 +254,24 @@ export async function renderComp(compId, f, scale = 1, opts = {}) {
   }
   const byId = new Map(comp.layers.map((l) => [l.id, l]));
   const matteSources = new Set(comp.layers.filter((l) => l.matte).map((l) => l.matte.layer));
-  const mb = opts.motionBlur !== false && comp.motionBlur && comp.motionBlur.shutter > 0 ? comp.motionBlur : null;
+  const own = opts.motionBlur === false ? null : comp.motionBlur ?? opts.inheritBlur ?? null;
+  const mb = own && own.shutter > 0 ? own : null;
   for (let i = comp.layers.length - 1; i >= 0; i--) {
     const L = comp.layers[i];
     if (!L.visible || L.type === 'null' || matteSources.has(L.id) || !active(L, f)) continue;
-    const { canvas, opacity } = mb && L.motionBlur && moves(L, byId)
-      ? await blurredLayer(comp, L, shutterTimes(mb, L, f), scale, byId, compId)
-      : await layerWithMatte(comp, L, f, scale, byId, compId, opts.sampled ?? false);
-    ctx.globalAlpha = opacity;
+    let res;
+    if (mb && L.motionBlur) {
+      const times = shutterTimes(mb, L, f);
+      const [a, b] = [times[0], times[times.length - 1]];
+      if (L.type === 'scene3d' && ownChanges(L, a, b, byId, comp.fps) && !ownChanges(flat2d(L), a, b, byId, comp.fps)) {
+        // Only the 3D content moves: the 3D renderer averages the moments itself (much cheaper with depth of field).
+        res = await layerWithMatte(comp, L, f, scale, byId, compId, false, null, times.map((t) => t - L.startOffset));
+      } else if (ownChanges(L, a, b, byId, comp.fps)) res = await blurredLayer(comp, L, times, scale, byId, compId);
+      else res = await layerWithMatte(comp, L, f, scale, byId, compId, false, mb);
+    } else res = await layerWithMatte(comp, L, f, scale, byId, compId, opts.sampled ?? false);
+    ctx.globalAlpha = res.opacity;
     ctx.globalCompositeOperation = blendOp(L.blendMode);
-    ctx.drawImage(canvas, 0, 0);
+    ctx.drawImage(res.canvas, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }

@@ -156,7 +156,8 @@ def obj3d(id, geometry, material, pos, delay, spin=(0, 0, 0), size=1.0, bob=0.25
     x, y, z = pos
     return {
         'id': id, 'geometry': geometry, 'material': material,
-        'position': K((delay, [x, y - 0.6, z], SNAP), (delay + 30, [x, y, z], 'easeInOut'), (S1, [x, y + bob, z])),
+        # one continuous move: a quick rise that settles into a slow drift (no stop mid-way)
+        'position': K((delay, [x, y - 0.6, z], SNAP), (S1, [x, y + bob, z])),
         'rotation': K((0, [spin[0] * -0.5, spin[1] * -0.5, spin[2] * -0.5]), (S1, list(spin))),
         'scale': K((delay, [0, 0, 0], OVERSHOOT), (delay + 22, [size, size, size])),
     }
@@ -423,7 +424,7 @@ comps['s6'] = comp(S6, [
      'lights': [{'type': 'directional', 'position': [3, 5, 6], 'intensity': 2},
                 {'type': 'point', 'position': [-3, -1, 3], 'color': VIOLET, 'intensity': 25}],
      'objects': [
-         {'id': 'mark', 'rotation': K((0, [0, -200, 0], SNAP), (26, [0, -18, 0], 'easeInOut'), (S6, [0, 12, 0]))},
+         {'id': 'mark', 'rotation': K((0, [0, -200, 0], SNAP), (S6, [0, 12, 0]))},
          *[{'id': f'bar{i}', 'parent': 'mark', 'geometry': {'type': 'box', 'size': [2.0, 0.5, 0.5], 'radius': 0.25},
             'material': {'color': c, 'roughness': 0.28, 'clearcoat': 0.9},
             'position': [0, y, 0], 'rotation': K((0, [0, 0, rz], 'easeOut'), (24, [0, 0, 0]))}
@@ -468,7 +469,7 @@ def swoosh(id, t0, color, color2, direction=1):
 
 
 main_layers = [
-    {'id': 'grain', 'type': 'image', 'asset': 'grain', 'blendMode': 'overlay',
+    {'id': 'grain', 'type': 'image', 'asset': 'grain', 'blendMode': 'overlay', 'motionBlur': False,  # keep grain crisp
      **tf(anchor=[0, 0], position={'keyframes': [{'t': t, 'v': v, 'ease': e} for t, v, e in grain_keys]},
           scale=[200, 200], opacity=22)},
     # Letterbox for the "editor" shot.
@@ -503,7 +504,7 @@ scene_json = {
         'display500': {'type': 'font', 'src': 'fonts/InterDisplay-Medium.otf', 'family': DISPLAY, 'weight': 500},
         'mono': {'type': 'font', 'src': 'fonts/JetBrainsMono-Medium.ttf', 'family': MONO, 'weight': 500},
     },
-    'compositions': {'main': comp(TOTAL, main_layers, background='#000000'), **comps},
+    'compositions': {'main': {**comp(TOTAL, main_layers, background='#000000'), 'motionBlur': {'samples': 8, 'shutter': 180}}, **comps},
 }
 
 with open('promo.json', 'w') as f:

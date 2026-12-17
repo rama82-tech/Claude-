@@ -348,6 +348,7 @@ void main() {
   float wsum = w0;
   const int N = 96;
   for (int i = 0; i < N; i++) {
+    if (R < 0.5) break; // no blur: a plain tone-mapped copy
     float r = sqrt((float(i) + 0.5) / float(N)) * R;
     float a = float(i) * 2.39996323;
     vec2 uv = vUv + vec2(cos(a), sin(a)) * r / resolution;
@@ -394,11 +395,38 @@ function getTarget(w, h) {
   return target;
 }
 
+// Motion-blur accumulation: each moment is drawn into the sample target, then
+// added into a float target with weight 1/n, all on the GPU.
+let accum = null, addQuad = null;
+function getAccum(w, h) {
+  if (accum && accum.width === w && accum.height === h) return accum;
+  accum?.dispose();
+  accum = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
+  return accum;
+}
+function getAddQuad() {
+  if (addQuad) return addQuad;
+  const material = new THREE.ShaderMaterial({
+    uniforms: { tColor: { value: null }, weight: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D tColor; uniform float weight; varying vec2 vUv; void main() { gl_FragColor = texture2D(tColor, vUv) * weight; }',
+    depthTest: false, depthWrite: false, toneMapped: false,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  const scene = new THREE.Scene();
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+  addQuad = { scene, material, camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
+  return addQuad;
+}
+
 /**
  * Renders a scene3d layer at layer time lt. Returns the shared WebGL canvas,
- * which the caller must draw before the next call.
+ * which the caller must draw before the next call. With `times` (layer times
+ * inside the shutter) the moments are averaged for motion blur, and depth of
+ * field is applied once, using the depth of the middle moment.
  */
-export async function render3d(key, L, lt, scale, env) {
+export async function render3d(key, L, lt, scale, env, times = null) {
   const r = getRenderer();
   let st = states.get(key);
   if (!st || st.sig !== signature(L)) {
@@ -406,36 +434,61 @@ export async function render3d(key, L, lt, scale, env) {
     st = await build(L, env);
     states.set(key, st);
   }
-  await update(st, L, lt, env);
   const w = Math.max(1, Math.round(L.size[0] * scale)), h = Math.max(1, Math.round(L.size[1] * scale));
   r.setSize(w, h, false);
   r.toneMapping = { aces: THREE.ACESFilmicToneMapping, neutral: THREE.NeutralToneMapping, none: THREE.NoToneMapping }[L.toneMapping];
   r.toneMappingExposure = valueAt(L.exposure, lt);
   const dof = L.camera.dof;
-  if (!dof) {
+  const blurTimes = times && times.length > 1 ? times : null;
+  if (!dof && !blurTimes) {
+    await update(st, L, lt, env);
     r.setRenderTarget(null);
     r.clear();
     r.render(st.scene, st.camera);
     return r.domElement;
   }
-  // The background is laid under the blurred result as an exact color, so tone
-  // mapping in the pass leaves it alone (as in the direct path).
+  // Off-screen path. The background is laid under the result as an exact color,
+  // so tone mapping in the final pass leaves it alone (as in the direct path).
+  const rt = getTarget(w, h);
+  let color = rt.texture;
+  const draw = async (t) => {
+    await update(st, L, t, env);
+    const bg = st.scene.background;
+    st.scene.background = null;
+    r.setRenderTarget(rt);
+    r.clear();
+    r.render(st.scene, st.camera);
+    st.scene.background = bg;
+  };
+  if (blurTimes) {
+    const mid = blurTimes[Math.floor(blurTimes.length / 2)];
+    const order = [...blurTimes.filter((t, i) => i !== Math.floor(blurTimes.length / 2)), mid]; // middle last: its depth drives DOF
+    const acc = getAccum(w, h);
+    r.setRenderTarget(acc);
+    r.clear();
+    const add = getAddQuad();
+    add.material.uniforms.weight.value = 1 / order.length;
+    add.material.uniforms.tColor.value = rt.texture;
+    for (const t of order) {
+      await draw(t);
+      r.setRenderTarget(acc);
+      r.autoClear = false;
+      r.render(add.scene, add.camera);
+      r.autoClear = true;
+    }
+    color = acc.texture;
+  } else await draw(lt);
+
   const bg = st.scene.background;
   const bgAlpha = bg ? colorAlpha(valueAt(L.background, lt)) : 0;
-  st.scene.background = null;
-  const rt = getTarget(w, h);
-  r.setRenderTarget(rt);
-  r.clear();
-  r.render(st.scene, st.camera);
-  st.scene.background = bg;
   const q = getQuad();
   const u = q.material.uniforms;
-  u.tColor.value = rt.texture;
+  u.tColor.value = color;
   u.tDepth.value = rt.depthTexture;
   u.cameraNear.value = st.camera.near;
   u.cameraFar.value = st.camera.far;
-  u.focus.value = valueAt(dof.focus, lt);
-  u.blur.value = Math.max(0, valueAt(dof.blur, lt)) * scale;
+  u.focus.value = dof ? valueAt(dof.focus, lt) : 1;
+  u.blur.value = dof ? Math.max(0, valueAt(dof.blur, lt)) * scale : 0;
   u.resolution.value.set(w, h);
   if (bg) {
     const c = bg.clone().convertLinearToSRGB();

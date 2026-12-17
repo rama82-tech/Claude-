@@ -143,3 +143,20 @@ test('scene3d: the depth-of-field path matches the direct render when nothing is
   const a = await frame(mk(false)), b = await frame(mk(true));
   for (const [x, y] of [[3, 3], [32, 32], [26, 38]]) assert.ok(near(pixel(b, x, y), pixel(a, x, y), 4), `(${x},${y}) direct ${pixel(a, x, y)} dof ${pixel(b, x, y)}`);
 });
+
+test('scene3d motion blur: a fast object streaks, and the layer is composited once (blur done in 3D)', async () => {
+  const L = s3d([{ id: 'c', geometry: { type: 'box', size: [0.3, 2, 0.3] }, material: { type: 'basic', color: '#ffffff' },
+    position: { keyframes: [{ t: 0, v: [-3, 0, 0] }, { t: 4, v: [3, 0, 0] }] } }], { camera: { position: [0, 0, 5], fov: 40, dof: { focus: 5, blur: 0 } } });
+  const s = scene([L]);
+  s.compositions.main.motionBlur = { samples: 8, shutter: 180 };
+  const e = await openEngine(s);
+  try {
+    await e.page.evaluate(() => window.strata.stats(true));
+    const png = decode(await e.renderPng(2));
+    assert.deepEqual(await e.page.evaluate(() => window.strata.stats()), { three: 1 });
+    const row = [...Array(64).keys()].map((x) => pixel(png, x, 32)[0]);
+    const lit = row.filter((v) => v > 10).length;
+    assert.ok(lit > 12, `streak width ${lit} (${row.join(',')})`);
+    assert.ok(Math.max(...row) < 200, `peak ${Math.max(...row)}`);
+  } finally { await e.close(); }
+});

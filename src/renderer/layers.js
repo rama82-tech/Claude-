@@ -142,8 +142,8 @@ export async function drawContent(L, lt, x, env) {
       const inner = env.comps[L.composition];
       const innerFrame = (lt * inner.fps) / env.comp.fps;
       if (innerFrame < 0 || innerFrame >= inner.duration) break;
-      // A layer that is already being sampled for motion blur turns the precomp's own blur off.
-      const opts = env.sampled ? { motionBlur: false, sampled: true } : {};
+            // A layer already being sampled turns blur off inside; otherwise the precomp inherits it.
+      const opts = env.sampled ? { motionBlur: false, sampled: true } : { inheritBlur: env.inheritBlur };
       x.drawImage(await env.renderComp(L.composition, innerFrame, env.scale, opts), 0, 0, inner.width, inner.height);
       break;
     }

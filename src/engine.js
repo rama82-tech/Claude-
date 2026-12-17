@@ -98,6 +98,7 @@ export async function openEngine(rawScene, { baseDir = process.cwd() } = {}) {
   return {
     scene,
     comp: main,
+    page, // the renderer page (tests inspect window.strata through it)
     /** PNG of one frame of the main composition. */
     async renderPng(frame, { scale = 1 } = {}) {
       try {
