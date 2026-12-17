@@ -8,7 +8,7 @@
     "strata-mcp": "src/mcp.js"
   },
   "scripts": {
-    "test": "node --test --test-concurrency=1 test/"
+    "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "engines": {
     "node": ">=20"
