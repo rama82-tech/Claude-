@@ -17,7 +17,13 @@ export function anim(inner) {
   // One shared instance per value type, so the JSON Schema can reference it.
   if (!animCache.has(inner)) {
     const keyframe = z.strictObject({ t: num, v: inner, ease: ease.optional() });
-    animCache.set(inner, z.union([inner, z.strictObject({ keyframes: z.array(keyframe).min(1) })]));
+    const keyframes = z.array(keyframe).min(1);
+    const expression = z.strictObject({
+      expr: z.string().min(1).describe('formula for the value; sees value, time, frame, wiggle(), loopOut(), layer("id")... (see the Expressions guide)'),
+      value: inner.optional().describe('the value the formula starts from (when there are no keyframes)'),
+      keyframes: keyframes.optional(),
+    });
+    animCache.set(inner, z.union([inner, z.strictObject({ keyframes }), expression]));
   }
   return animCache.get(inner);
 }
@@ -72,6 +78,36 @@ const stroke = z.strictObject({
   trimEnd: anim(num).optional().describe('0-100 percent of path length'),
   cap: z.enum(['butt', 'round', 'square']).optional(),
   join: z.enum(['miter', 'round', 'bevel']).optional(),
+});
+
+const textAnimator = z.strictObject({
+  name: z.string().optional(),
+  based: z.enum(['chars', 'words', 'lines']).optional().describe('unit the selector steps through (chars skips spaces); default chars'),
+  stagger: z.strictObject({
+    from: num.optional().describe('layer frame the first unit starts (default 0)'),
+    duration: num.positive().describe('frames each unit takes'),
+    delay: num.optional().describe('frames between one unit starting and the next (default 2)'),
+    order: z.enum(['forward', 'reverse', 'center', 'edges', 'random']).optional(),
+    seed: z.int().optional().describe('for order "random"'),
+    ease: ease.optional().describe('per unit (default easeOut)'),
+    direction: z.enum(['in', 'out']).optional().describe('in (default): units start with the properties applied and ease to normal; out: the reverse'),
+  }).optional().describe('time-based selector: units animate one after another'),
+  range: z.strictObject({
+    start: anim(num).optional().describe('percent of units (default 0)'),
+    end: anim(num).optional().describe('percent of units (default 100)'),
+    offset: anim(num).optional().describe('percent added to start and end (default 0); animate it to sweep'),
+    shape: z.enum(['square', 'rampUp', 'rampDown', 'triangle', 'round', 'smooth']).optional(),
+    order: z.enum(['forward', 'reverse', 'random']).optional(),
+    seed: z.int().optional(),
+  }).optional().describe('range selector: units between start and end are affected'),
+  amount: anim(num).optional().describe('percent strength of the whole animator (default 100)'),
+  position: anim(vec2).optional().describe('offset in px at full selection'),
+  scale: anim(vec2).optional().describe('percent at full selection'),
+  rotation: anim(num).optional().describe('degrees at full selection'),
+  opacity: anim(num).optional().describe('0-100 at full selection'),
+  color: anim(color).optional().describe('fill color at full selection'),
+  tracking: anim(num).optional().describe('extra px after each selected unit'),
+  blur: anim(num).optional().describe('px at full selection'),
 });
 
 const common = {
@@ -194,6 +230,7 @@ export const layerSchema = z.discriminatedUnion('type', [
     lineHeight: num.optional().describe('multiple of fontSize'),
     reveal: anim(num).optional().describe('0-100 percent of characters shown (typewriter)'),
     stroke: z.strictObject({ color: anim(color), width: anim(num).optional() }).optional(),
+    animators: z.array(textAnimator).optional().describe('per-character/word/line animation, applied in order'),
   }),
   z.strictObject({ ...common, type: z.literal('image'), asset: z.string() }),
   z.strictObject({ ...common, type: z.literal('video'), asset: z.string(), loop: z.boolean().optional() }),

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "main": "main",
+  "compositions": {
+    "main": {
+      "width": 1920, "height": 1080, "fps": 30, "duration": 150, "background": "#0f0b1e",
+      "motionBlur": { "samples": 8, "shutter": 180 },
+      "layers": [
+        {
+          "id": "headline", "type": "text", "text": "Type that moves", "fontSize": 150, "fontWeight": 800, "color": "#ffffff", "tracking": 2,
+          "transform": { "position": [960, 430] },
+          "animators": [
+            { "name": "Rise in", "stagger": { "from": 6, "duration": 18, "delay": 2, "ease": [0.16, 1, 0.3, 1] }, "position": [0, 90], "rotation": 12, "opacity": 0 },
+            { "name": "Sweep", "range": { "start": 0, "end": 25, "shape": "smooth", "offset": { "keyframes": [{ "t": 60, "v": -25 }, { "t": 105, "v": 100 }] } }, "color": "#ff4f8b", "position": [0, -18] }
+          ]
+        },
+        {
+          "id": "subtitle", "type": "text", "text": "letter by letter, word by word, with formulas", "fontSize": 46, "fontWeight": 400, "color": "#b9b2d9",
+          "transform": { "position": [960, 560] },
+          "animators": [
+            { "name": "Blur in", "based": "words", "stagger": { "from": 30, "duration": 16, "delay": 4 }, "blur": 14, "opacity": 0, "tracking": 8 }
+          ]
+        },
+        {
+          "id": "counter", "type": "text", "fontSize": 64, "fontWeight": 700, "color": "#7dd3fc",
+          "text": { "expr": "fixed(easeOut(time, 1.5, 4, 0, 12840), 0) + \" frames rendered\"" },
+          "transform": { "position": [960, 720], "opacity": { "expr": "linear(time, 1.2, 1.6, 0, 100)" } }
+        },
+        {
+          "id": "dot", "type": "shape", "shape": { "kind": "ellipse", "size": [34, 34] }, "fill": { "expr": "hsl(330 + 30 * sin(time * 3), 90, 65)" },
+          "transform": {
+            "position": { "expr": "wiggle(1.5, 18)", "value": [960, 860] },
+            "scale": { "expr": "loopOut('pingpong')", "keyframes": [{ "t": 0, "v": [80, 80], "ease": "easeInOut" }, { "t": 20, "v": [130, 130] }] }
+          }
+        },
+        {
+          "id": "orbit", "type": "shape", "shape": { "kind": "ellipse", "size": [14, 14] }, "fill": "#ffffff",
+          "transform": { "position": { "expr": "let c = layer('dot').position\nc + [cos(time * 4) * 60, sin(time * 4) * 60]" } }
+        }
+      ]
+    }
+  }
+}

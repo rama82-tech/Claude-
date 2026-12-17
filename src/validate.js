@@ -2,7 +2,8 @@
 // then default filling. Every error is "<json.path>: <message>".
 import { z } from 'zod';
 import { sceneSchema } from './schema.js';
-import { isAnimated, isHexColor } from './interpolate.js';
+import { isAnimated, isExpr, isHexColor } from './interpolate.js';
+import { checkExpr } from './expr.js';
 import { fillDefaults } from './defaults.js';
 
 export function formatPath(path) {
@@ -35,6 +36,9 @@ function shapeOf(v) {
 function checkKeyframes(node, path, errors) {
   if (Array.isArray(node)) return node.forEach((x, i) => checkKeyframes(x, [...path, i], errors));
   if (!node || typeof node !== 'object') return;
+  if (isExpr(node)) {
+    try { checkExpr(node.expr); } catch (e) { errors.push(`${formatPath([...path, 'expr'])}: ${e.message}`); }
+  }
   if (isAnimated(node)) {
     const k = node.keyframes;
     for (let i = 1; i < k.length; i++) {
@@ -80,6 +84,9 @@ function checkReferences(scene, errors) {
         if (!a) errors.push(`${p(i, 'asset')}: unknown asset "${l.asset}"`);
         else if (a.type !== l.type) errors.push(`${p(i, 'asset')}: asset "${l.asset}" is a ${a.type}, layer needs a ${l.type}`);
       }
+      (l.animators ?? []).forEach((A, j) => {
+        if (A.range && A.stagger) errors.push(`${p(i, 'animators', j)}: use either range or stagger, not both`);
+      });
       if (l.type === 'scene3d') check3d(l, (...rest) => p(i, ...rest), assets, errors);
       if (l.type === 'precomp' && !comps[l.composition]) errors.push(`${p(i, 'composition')}: unknown composition "${l.composition}"`);
       if (l.in !== undefined && l.out !== undefined && l.out <= l.in) errors.push(`${p(i, 'out')}: out (${l.out}) must be greater than in (${l.in})`);

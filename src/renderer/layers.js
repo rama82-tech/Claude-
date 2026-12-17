@@ -1,6 +1,7 @@
 // Draws one layer's content in layer space (the context already carries the
 // layer's world matrix).
-import { valueAt, cssColor } from '../interpolate.js';
+import { valueAt, cssColor, lerp } from '../interpolate.js';
+import { unitStyles } from '../textanim.js';
 import { newCanvas } from './canvas.js';
 
 const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
@@ -68,6 +69,7 @@ function drawShape(L, lt, x) {
 // Draw it at a whole-pixel offset, then place that image at the exact
 // fractional position (image drawing interpolates smoothly).
 function drawText(L, lt, x) {
+  if (L.animators?.length) return drawTextAt(L, lt, x); // glyphs are placed sub-pixel already
   const m = x.getTransform();
   const fx = m.e - Math.round(m.e), fy = m.f - Math.round(m.f);
   if (Math.abs(fx) < 1e-3 && Math.abs(fy) < 1e-3) return drawTextAt(L, lt, x);
@@ -82,7 +84,9 @@ function drawText(L, lt, x) {
 }
 
 function drawTextAt(L, lt, x) {
-  const text = String(valueAt(L.text, lt));
+  // The words themselves change on whole frames: motion blur samples between
+  // frames must not blend two different strings.
+  const text = String(valueAt(L.text, Math.round(lt)));
   const size = valueAt(L.fontSize, lt);
   x.font = fontString(L, lt);
   x.letterSpacing = `${valueAt(L.tracking, lt)}px`;
@@ -93,6 +97,7 @@ function drawTextAt(L, lt, x) {
   let budget = Math.round((text.length * Math.max(0, Math.min(100, valueAt(L.reveal, lt)))) / 100);
   const fill = cssColor(valueAt(L.color, lt));
   const stroke = L.stroke && { color: cssColor(valueAt(L.stroke.color, lt)), width: valueAt(L.stroke.width ?? 2, lt) };
+  if (L.animators?.length) return drawAnimatedText(L, lt, x, { text, lines, lh, shownChars: budget, stroke });
   lines.forEach((line, i) => {
     // Lay out from the full line so a typewriter reveal never shifts the text.
     const w = x.measureText(line).width;
@@ -109,6 +114,88 @@ function drawTextAt(L, lt, x) {
     }
     x.fillStyle = fill;
     x.fillText(shown, x0, y);
+  });
+}
+
+// ---- text animators ------------------------------------------------------------
+
+let sprite = null;
+/**
+ * Draws one glyph centred on the origin of the current transform. It is
+ * rasterised at a whole-pixel origin into a scratch canvas at the device
+ * resolution, then drawn as an image, so it moves and rotates smoothly.
+ */
+function drawGlyph(x, ch, fill, stroke, blurPx) {
+  const m = x.getTransform();
+  const k = Math.max(0.05, Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)));
+  const met = x.measureText(ch);
+  const pad = (stroke ? stroke.width : 0) + 2 + blurPx * 3;
+  const gx = -met.width / 2; // the glyph is drawn centred on its advance
+  const left = met.actualBoundingBoxLeft - gx + pad, right = met.actualBoundingBoxRight + gx + pad;
+  const up = met.actualBoundingBoxAscent + pad, down = met.actualBoundingBoxDescent + pad;
+  const w = Math.ceil((left + right) * k), h = Math.ceil((up + down) * k);
+  if (w <= 0 || h <= 0 || w * h > 16e6) return;
+  sprite ??= document.createElement('canvas');
+  if (sprite.width < w || sprite.height < h) {
+    sprite.width = Math.max(sprite.width, w);
+    sprite.height = Math.max(sprite.height, h);
+  }
+  const s = sprite.getContext('2d');
+  s.setTransform(1, 0, 0, 1, 0, 0);
+  s.clearRect(0, 0, Math.min(sprite.width, w + 2), Math.min(sprite.height, h + 2)); // smoothing reads one pixel past the edge
+  const ox = Math.round(left * k), oy = Math.round(up * k);
+  s.setTransform(k, 0, 0, k, ox, oy);
+  s.font = x.font;
+  s.letterSpacing = '0px';
+  s.textAlign = 'left';
+  s.textBaseline = 'middle';
+  if (stroke) {
+    s.strokeStyle = stroke.color;
+    s.lineWidth = stroke.width;
+    s.lineJoin = 'round';
+    s.strokeText(ch, gx, 0);
+  }
+  s.fillStyle = fill;
+  s.fillText(ch, gx, 0);
+  x.save();
+  x.scale(1 / k, 1 / k);
+  if (blurPx > 0) x.filter = `blur(${blurPx * k}px)`;
+  x.drawImage(sprite, 0, 0, w, h, -ox, -oy, w, h);
+  x.restore();
+}
+
+function drawAnimatedText(L, lt, x, { text, lines, lh, shownChars, stroke }) {
+  const styles = unitStyles(L.animators, text, lt);
+  const base = valueAt(L.color, lt);
+  let gi = 0;
+  lines.forEach((line, li) => {
+    // Advances from prefix widths keep the font's kerning; animator tracking adds to them.
+    const adv = [];
+    let prev = 0;
+    for (let k = 0; k < line.length; k++) {
+      const wk = x.measureText(line.slice(0, k + 1)).width;
+      adv.push(wk - prev);
+      prev = wk;
+    }
+    const total = adv.reduce((a, b, k) => a + b + styles[gi + k].track, 0);
+    let cx = L.align === 'center' ? -total / 2 : L.align === 'right' ? -total : 0;
+    const y = (li - (lines.length - 1) / 2) * lh;
+    for (let k = 0; k < line.length; k++) {
+      const idx = gi + k, st = styles[idx], ch = line[k];
+      const mid = cx + adv[k] / 2;
+      cx += adv[k] + st.track;
+      if (idx >= shownChars || /\s/.test(ch) || st.alpha <= 0) continue;
+      let color = base;
+      for (const [c, amt] of st.colors) color = lerp(color, c, amt);
+      x.save();
+      x.translate(mid + st.dx, y + st.dy);
+      if (st.rot) x.rotate((st.rot * Math.PI) / 180);
+      if (st.sx !== 1 || st.sy !== 1) x.scale(st.sx, st.sy);
+      x.globalAlpha *= st.alpha;
+      if (Math.abs(st.sx) > 1e-4 && Math.abs(st.sy) > 1e-4) drawGlyph(x, ch, cssColor(color), stroke, Math.max(0, st.blur));
+      x.restore();
+    }
+    gi += line.length + 1;
   });
 }
 

@@ -134,3 +134,20 @@ test('graph editor: shows the curves, eases keys and drags a handle; motion blur
   await waitFor(() => JSON.stringify(onDisk().compositions.main.motionBlur) === '{"samples":8,"shutter":180}');
   assert.deepEqual(errors, []);
 });
+
+test('expressions and text animators from the properties panel', async () => {
+  await page.locator('.row.layer .lname:text-is("title")').click();
+  // ƒ on Rotation adds an expression; editing the formula saves it.
+  await page.locator('.prow:has(label:text-is("Rotation°")) button.fx-toggle').click();
+  await waitFor(() => onDisk().compositions.main.layers.find((l) => l.id === 'title').transform.rotation.expr === 'wiggle(2, 20)');
+  await page.locator('textarea.expr').fill('time * 90');
+  await page.locator('textarea.expr').dispatchEvent('change');
+  await waitFor(() => onDisk().compositions.main.layers.find((l) => l.id === 'title').transform.rotation.expr === 'time * 90');
+  // Add an animator preset, then switch its selector to a range.
+  await page.locator('select:has(option:text-is("+ Add animator…"))').selectOption('Fade up by letter');
+  await waitFor(() => onDisk().compositions.main.layers.find((l) => l.id === 'title').animators?.[0]?.stagger?.duration === 14);
+  await page.locator('.prow:has(label:text-is("Selector")) select').selectOption('range');
+  await waitFor(() => onDisk().compositions.main.layers.find((l) => l.id === 'title').animators[0].range?.end === 50);
+  assert.equal(await page.locator('.prow:has(label:text-is("Shape"))').count(), 1);
+  assert.deepEqual(errors, []);
+});

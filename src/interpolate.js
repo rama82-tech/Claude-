@@ -60,7 +60,7 @@ export function formatColor([r, g, b, a]) {
   return `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${+a.toFixed(4)})`;
 }
 
-function toHex([r, g, b, a]) {
+export function toHex([r, g, b, a]) {
   const p = (x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0');
   return '#' + p(r) + p(g) + p(b) + (a < 1 ? p(a * 255) : '');
 }
@@ -70,13 +70,13 @@ export function cssColor(c) {
   return isHexColor(c) ? formatColor(parseColor(c)) : c;
 }
 
-function easeFn(ease) {
+export function easeFn(ease) {
   if (Array.isArray(ease)) return cubicBezier(...ease);
   const p = EASE_PRESETS[ease ?? 'linear'];
   return p === EASE_PRESETS.linear ? (x) => x : cubicBezier(...p);
 }
 
-function lerp(a, b, u) {
+export function lerp(a, b, u) {
   if (typeof a === 'number' && typeof b === 'number') return a + (b - a) * u;
   if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) return a.map((x, i) => lerp(x, b[i], u));
   if (isHexColor(a) && isHexColor(b)) {
@@ -86,8 +86,38 @@ function lerp(a, b, u) {
   return u < 1 ? a : b;
 }
 
-/** Evaluates a constant or {keyframes:[{t,v,ease}]} at `frame`. Keyframes must be sorted by t. */
+/** An expression-driven value: {expr, value?, keyframes?}. */
+export function isExpr(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v) && typeof v.expr === 'string';
+}
+
+// Compiled expressions, attached by expr.js compileScene(). Kept outside the
+// scene objects so scenes stay plain JSON.
+const compiled = new WeakMap();
+export function attachExpr(node, fn) {
+  compiled.set(node, fn);
+}
+
+/** The value before any expression: keyframes at `frame`, else the plain value. */
+export function baseValue(prop, frame) {
+  return isExpr(prop) && !isAnimated(prop) ? prop.value : keyValueAt(prop, frame);
+}
+
+/**
+ * Evaluates a constant, {keyframes:[{t,v,ease}]} or {expr, ...} at layer frame
+ * `frame`. Keyframes must be sorted by t. An expression that was never compiled
+ * (e.g. in the editor's own model code) yields its base value.
+ */
 export function valueAt(prop, frame) {
+  if (isExpr(prop)) {
+    const fn = compiled.get(prop);
+    return fn ? fn(frame) : baseValue(prop, frame);
+  }
+  return keyValueAt(prop, frame);
+}
+
+/** Keyframe interpolation only (no expression). */
+export function keyValueAt(prop, frame) {
   if (!isAnimated(prop)) return prop;
   const k = prop.keyframes;
   if (k.length === 0) return undefined;

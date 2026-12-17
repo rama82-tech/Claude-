@@ -1,7 +1,7 @@
 // Properties panel: everything about the selected layer (or the composition
 // when nothing is selected). Animatable fields have a stopwatch and
 // previous / add-remove / next keyframe buttons.
-import { isAnimated } from '../interpolate.js';
+import { isAnimated, isExpr } from '../interpolate.js';
 import { BLEND_MODES as BLEND_MODES_LIST, EFFECT_DEFAULTS, EASE_CHOICES } from '../catalog.js';
 import * as M from './model.js';
 import { h, scrubNumber, colorInput, select } from './ui.js';
@@ -68,11 +68,18 @@ export function createProperties(ctx, root) {
           const i = M.keyIndexAt(l, path, store.frame);
           if (i >= 0) M.removeKey(l, path, i); else M.setValue(l, path, store.frame, value);
         }) } }, '◆'),
-      animated && h('button.knav', { disabled: !next, title: 'Next keyframe', on: { click: () => ctx.setFrame(L.startOffset + next.t) } }, '▶'));
+      animated && h('button.knav', { disabled: !next, title: 'Next keyframe', on: { click: () => ctx.setFrame(L.startOffset + next.t) } }, '▶'),
+      h('button.fx-toggle', { class: isExpr(prop) ? 'on' : '', title: isExpr(prop) ? 'Remove expression' : 'Add an expression (a formula for this value)',
+        on: { click: () => ctx.commit((r) => M.setExpression(ctx.rawLayer(r, L.id), path, isExpr(prop) ? null : defaultExpr(kind), value)) } }, 'ƒ'));
     const r = row(label, controls, editorFor(kind, value, set, opts));
     if (atKey) r.classList.add('atkey');
-    return r;
+    if (!isExpr(prop)) return r;
+    const t = h('textarea.expr', { rows: Math.min(6, prop.expr.split('\n').length + 1), value: prop.expr, spellcheck: false });
+    t.addEventListener('keydown', (e) => e.stopPropagation());
+    t.addEventListener('change', () => ctx.commit((rw) => M.setExpression(ctx.rawLayer(rw, L.id), path, t.value.trim() || null, value)));
+    return [r, h('div.prow.exprrow', {}, h('label', { title: 'value, time, frame, wiggle(freq, amp), loopOut(), linear(), random(), layer("id").position … see the scene format guide' }, 'ƒ ='), h('div.ed', {}, t))];
   }
+  const defaultExpr = (kind) => (kind === 'vec2' || kind === 'vec3' || kind === 'num' ? 'wiggle(2, 20)' : 'value');
 
   /** A plain (not animatable) field. */
   function plain(L, path, label, kind, value, opts = {}) {
@@ -105,7 +112,6 @@ export function createProperties(ctx, root) {
   function typeSection(L) {
     const comps = Object.keys(store.raw.compositions).filter((c) => c !== store.compId);
     const assets = (type) => Object.entries(store.raw.assets ?? {}).filter(([, a]) => a.type === type).map(([id]) => id);
-    const fonts = [...new Set(['sans-serif', 'serif', 'monospace', ...Object.values(store.raw.assets ?? {}).filter((a) => a.type === 'font').map((a) => a.family)])];
     switch (L.type) {
       case 'solid': return section('Solid', anim(L, ['color'], 'Color', 'color'), plain(L, ['size'], 'Size', 'vec2', L.size));
       case 'shape': return section('Shape',
@@ -119,21 +125,8 @@ export function createProperties(ctx, root) {
           anim(L, ['stroke', 'trimStart'], 'Trim start %', 'num', { min: 0, max: 100 }), anim(L, ['stroke', 'trimEnd'], 'Trim end %', 'num', { min: 0, max: 100 }),
           choice(L, ['stroke', 'cap'], 'Cap', ['butt', 'round', 'square'], L.stroke.cap ?? 'butt')]
           : [row('Stroke', h('button', { on: { click: () => ctx.commit((r) => { ctx.rawLayer(r, L.id).stroke = { color: '#ffffff', width: 4 }; }) } }, '+ Add stroke'))]));
-      case 'text': return section('Text',
-        anim(L, ['text'], 'Text', 'text'),
-        row('Font', (() => {
-          const i = h('input', { type: 'text', value: L.fontFamily, list: 'fontlist' });
-          i.addEventListener('change', () => ctx.commit((r) => { ctx.rawLayer(r, L.id).fontFamily = i.value; }));
-          i.addEventListener('keydown', (e) => e.stopPropagation());
-          return h('span', {}, i, h('datalist#fontlist', {}, ...fonts.map((f) => h('option', { value: f }))));
-        })()),
-        choice(L, ['fontWeight'], 'Weight', [100, 200, 300, 400, 500, 600, 700, 800, 900], L.fontWeight),
-        anim(L, ['fontSize'], 'Size', 'num', { min: 1 }),
-        anim(L, ['color'], 'Color', 'color'),
-        choice(L, ['align'], 'Align', ['left', 'center', 'right'], L.align),
-        anim(L, ['tracking'], 'Tracking', 'num'),
-        plain(L, ['lineHeight'], 'Line height', 'num', L.lineHeight, { step: 0.05 }),
-        anim(L, ['reveal'], 'Reveal %', 'num', { min: 0, max: 100 }));
+      case 'text': return [textSection(L), animatorsSection(L)];
+
       case 'image': return section('Image', choice(L, ['asset'], 'Asset', assets('image'), L.asset));
       case 'video': return section('Video', choice(L, ['asset'], 'Asset', assets('video'), L.asset));
       case 'precomp': return section('Precomp', choice(L, ['composition'], 'Composition', comps, L.composition),
@@ -141,6 +134,72 @@ export function createProperties(ctx, root) {
       case 'scene3d': return scene3dSections(L);
       default: return null;
     }
+  }
+
+  function textSection(L) {
+    const fonts = [...new Set(['sans-serif', 'serif', 'monospace', ...Object.values(store.raw.assets ?? {}).filter((a) => a.type === 'font').map((a) => a.family)])];
+    return section('Text',
+      anim(L, ['text'], 'Text', 'text'),
+      row('Font', (() => {
+        const i = h('input', { type: 'text', value: L.fontFamily, list: 'fontlist' });
+        i.addEventListener('change', () => ctx.commit((r) => { ctx.rawLayer(r, L.id).fontFamily = i.value; }));
+        i.addEventListener('keydown', (e) => e.stopPropagation());
+        return h('span', {}, i, h('datalist#fontlist', {}, ...fonts.map((f) => h('option', { value: f }))));
+      })()),
+      choice(L, ['fontWeight'], 'Weight', [100, 200, 300, 400, 500, 600, 700, 800, 900], L.fontWeight),
+      anim(L, ['fontSize'], 'Size', 'num', { min: 1 }),
+      anim(L, ['color'], 'Color', 'color'),
+      choice(L, ['align'], 'Align', ['left', 'center', 'right'], L.align),
+      anim(L, ['tracking'], 'Tracking', 'num'),
+      plain(L, ['lineHeight'], 'Line height', 'num', L.lineHeight, { step: 0.05 }),
+      anim(L, ['reveal'], 'Reveal %', 'num', { min: 0, max: 100 }));
+  }
+
+  const ANIM_PROPS = { position: ['vec2', [0, 40]], scale: ['vec2', [0, 0]], rotation: ['num', 90], opacity: ['num', 0], color: ['color', '#ff4f8b'], tracking: ['num', 10], blur: ['num', 10] };
+  function animatorsSection(L) {
+    const edit = (fn) => ctx.commit((r) => fn(ctx.rawLayer(r, L.id)));
+    const list = L.animators.map((A, i) => {
+      const base = ['animators', i];
+      const sel = A.stagger ? 'stagger' : A.range ? 'range' : 'all';
+      const setSel = (v) => edit((l) => {
+        const a = l.animators[i];
+        delete a.stagger; delete a.range;
+        if (v === 'stagger') a.stagger = { from: 0, duration: 12, delay: 2 };
+        if (v === 'range') a.range = { start: 0, end: 50 };
+      });
+      const present = Object.keys(ANIM_PROPS).filter((k) => A[k] !== undefined);
+      const missing = Object.keys(ANIM_PROPS).filter((k) => A[k] === undefined);
+      const st = A.stagger, rg = A.range;
+      return fxBlock(A.name ?? `Animator ${i + 1}`, () => edit((l) => M.removeAnimator(l, i)),
+        choice(L, [...base, 'based'], 'By', ['chars', 'words', 'lines'], A.based),
+        row('Selector', select([['stagger', 'stagger (one after another)'], ['range', 'range (start / end %)'], ['all', 'all at once']], sel, setSel)),
+        ...(st ? [
+          plain(L, [...base, 'stagger', 'from'], 'Starts at frame', 'num', st.from),
+          plain(L, [...base, 'stagger', 'duration'], 'Frames each', 'num', st.duration, { min: 0.1 }),
+          plain(L, [...base, 'stagger', 'delay'], 'Delay between', 'num', st.delay),
+          choice(L, [...base, 'stagger', 'order'], 'Order', ['forward', 'reverse', 'center', 'edges', 'random'], st.order),
+          row('Ease', select(EASE_CHOICES.map(([name], j) => [j, name]),
+            Math.max(0, EASE_CHOICES.findIndex(([, v]) => JSON.stringify(v) === JSON.stringify(st.ease))),
+            (j) => edit((l) => { l.animators[i].stagger.ease = EASE_CHOICES[Number(j)][1]; }))),
+          choice(L, [...base, 'stagger', 'direction'], 'Direction', [['in', 'in (animate to normal)'], ['out', 'out (animate away)']], st.direction),
+        ] : []),
+        ...(rg ? [
+          anim(L, [...base, 'range', 'start'], 'Start %', 'num'),
+          anim(L, [...base, 'range', 'end'], 'End %', 'num'),
+          anim(L, [...base, 'range', 'offset'], 'Offset %', 'num'),
+          choice(L, [...base, 'range', 'shape'], 'Shape', ['square', 'rampUp', 'rampDown', 'triangle', 'round', 'smooth'], rg.shape),
+          choice(L, [...base, 'range', 'order'], 'Order', ['forward', 'reverse', 'random'], rg.order),
+        ] : []),
+        anim(L, [...base, 'amount'], 'Amount %', 'num'),
+        ...present.map((k) => h('div.animprop', {}, anim(L, [...base, k], k[0].toUpperCase() + k.slice(1), ANIM_PROPS[k][0]),
+          h('button.mini', { title: `Remove ${k}`, on: { click: () => edit((l) => { delete l.animators[i][k]; }) } }, '×'))),
+        missing.length ? select([['', '+ Add property…'], ...missing], '', (k) => {
+          if (k) edit((l) => { l.animators[i][k] = structuredClone(ANIM_PROPS[k][1]); });
+        }) : '');
+    });
+    return section('Text animators', ...list,
+      select([['', '+ Add animator…'], ...Object.keys(M.ANIMATOR_PRESETS)], '', (p) => { if (p) edit((l) => M.addAnimator(l, p)); }),
+      h('p.hint', {}, 'Each animator offsets letters (or words, lines) by its properties, as strongly as its selector picks them. Stagger is the quick way to animate text in.'));
   }
 
   // ---- 3D -------------------------------------------------------------------

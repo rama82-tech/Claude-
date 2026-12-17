@@ -51,6 +51,75 @@ Any property marked *(anim)* takes either a constant or keyframes:
   `easeInOut`, or a cubic-bezier array `[x1, y1, x2, y2]` (`[0.34, 1.56, 0.64, 1]` overshoots).
 - Numbers, number arrays and hex colors (`#rgb`, `#rrggbb`, `#rrggbbaa`) interpolate; strings hold.
 - Before the first key the first value applies; after the last key the last value applies.
+- Or a formula: `{ "expr": "...", "value": ... }` or `{ "expr": "...", "keyframes": [...] }`. See Expressions.
+
+## Expressions
+Any *(anim)* property can be computed by a short formula instead of (or on top of) keyframes:
+
+```json
+"position": { "expr": "wiggle(2, 25)", "value": [960, 540] }
+"rotation": { "expr": "loopOut('pingpong')", "keyframes": [ { "t": 0, "v": -10 }, { "t": 15, "v": 10 } ] }
+"text":     { "expr": "fixed(easeOut(time, 0, 2, 0, 12840), 0) + ' renders'" }
+"opacity":  { "expr": "layer('title').opacity * 0.5" }
+```
+The formula's last line is the result. `let x = ...` (or `x = ...`) lines define names; `//` comments are allowed.
+Operators: `+ - * / %`, comparisons, `&& || !`, `a ? b : c`, `[x, y]` arrays and `v[0]` indexing. Arithmetic works on
+vectors (`[1, 2] * 3`, `value + [0, 10]`), and `+` with a string joins text. It is not JavaScript: only the names
+below exist, and the same frame always gives the same result.
+
+| name | meaning |
+|---|---|
+| `value` | the property's keyframed (or `value`) result at this time |
+| `time`, `frame` | composition time in seconds / frames (fractional while motion blur samples) |
+| `layerTime`, `inPoint`, `outPoint`, `index`, `fps` | this layer's time (s), in/out points (s), position in the stack (0 = top), frame rate |
+| `comp.width`, `.height`, `.fps`, `.duration` (s), `.frames` | the composition |
+| `layer("id")` or `layer(2)` | another layer in this composition: `.position .scale .rotation .opacity .anchor .parent .index .inPoint .outPoint` and `.prop("path")` for anything, e.g. `.prop("effects.0.radius")`, `.prop("fontSize")`; `thisLayer` is this one |
+| `wiggle(freq, amp, octaves=1, ampMult=0.5)` | `value` plus smooth random motion, `freq` times a second, up to ±`amp`, per component |
+| `loopOut(type='cycle', numKeys=0)`, `loopIn(...)` | repeat the keyframes after the last (before the first) key; types `cycle`, `pingpong`, `offset`, `continue` |
+| `valueAtTime(seconds)` | the keyframed value at another time (e.g. `valueAtTime(time - 0.2)` for a delay) |
+| `linear(t, tMin, tMax, a, b)`, `ease(...)`, `easeIn(...)`, `easeOut(...)` | map `t` from `tMin..tMax` to `a..b` (numbers, vectors, hex colors), clamped; also `(t, a, b)` with t in 0..1 |
+| `random()`, `random(max)`, `random(min, max)` | seeded; a new value every frame; vectors allowed (`random([1920, 1080])`) |
+| `noise(x)` | smooth noise in −1..1 |
+| `sin cos tan asin acos atan atan2 sqrt abs floor ceil round(x, digits) min max pow exp log sign hypot PI E`, `clamp(x, lo, hi)`, `mix(a, b, t)` | math (also as `Math.sin` etc.); `floor`, `round`, `abs`, `clamp` work per component |
+| `length(v)`, `length(a, b)`, `normalize(v)`, `dot(a, b)` | vectors |
+| `hsl(h, s, l, a=1)`, `rgb(r, g, b, a=1)` | colors as hex (`h` in degrees, `s`, `l` in %) |
+| `fixed(x, digits)`, `pad(x, width, char='0')`, `String(x)`, `Number(s)`, `.toFixed() .padStart() .toUpperCase() .slice() .length` | text |
+
+Errors name the property, e.g. `compositions.main.layers[1].transform.position.expr: unknown name "positon" at 6`.
+Syntax and names are checked by `strata validate`; a wrong type (adding a number to a color) fails at render time.
+Text from an expression changes on whole frames (motion blur never mixes two strings).
+
+## Text animators
+A `text` layer's `animators` animate each character, word or line on its own. An animator has **properties** (how
+far the selected units move, turn, fade...) and a **selector** (how strongly each unit is selected, 0–1):
+
+```json
+"animators": [
+  { "stagger": { "from": 0, "duration": 16, "delay": 2 }, "position": [0, 60], "opacity": 0 }
+]
+```
+That is a classic "letters rise in one by one": each letter starts 60 px lower and invisible, then eases to normal
+over 16 frames, each 2 frames after the previous one.
+
+| field | default | notes |
+|---|---|---|
+| `based` | `chars` | `chars` (spaces skipped), `words` or `lines` |
+| `stagger` | — | time-based selector: `from` (layer frame, 0), `duration` (frames, required), `delay` (frames between units, 2), `order` (`forward` `reverse` `center` `edges` `random`), `seed`, `ease` (per unit, `easeOut`), `direction` (`in`: start applied, end normal; `out`: the reverse, for exits) |
+| `range` | — | range selector: `start`, `end`, `offset` *(anim, % of the units)*, `shape` (`square` `rampUp` `rampDown` `triangle` `round` `smooth`), `order` (`forward` `reverse` `random`), `seed`. Animate `offset` to sweep across the text |
+| (neither) | | every unit fully selected; use `amount` to fade the whole animator in or out |
+| `amount` *(anim)* | `100` | percent strength of this animator |
+| `position` *(anim)* | — | px offset at full selection |
+| `scale` *(anim)* | — | percent at full selection (`[0, 0]` = shrunk away), around each letter's center |
+| `rotation` *(anim)* | — | degrees at full selection |
+| `opacity` *(anim)* | — | 0–100 at full selection |
+| `color` *(anim)* | — | fill color at full selection (blended) |
+| `tracking` *(anim)* | — | extra px after each selected unit (later letters move along) |
+| `blur` *(anim)* | — | px of blur at full selection |
+
+Several animators combine: offsets and rotations add, scales and opacities multiply, colors blend in order.
+Recipes: pop in (`scale: [0,0]`, `opacity: 0`, ease `[0.34, 1.56, 0.64, 1]`); blur in by word (`based: "words"`,
+`blur: 14`, `opacity: 0`); exit (`direction: "out"`, `position: [0, -40]`, `opacity: 0`, `from` near the end);
+highlight sweep (`range` with `start: 0, end: 25, shape: "smooth"` and `offset` animated −25 → 100, plus `color`).
 
 ## Layers (common fields)
 | field | default | notes |
@@ -79,7 +148,8 @@ Any property marked *(anim)* takes either a constant or keyframes:
 - **`text`** — `text` (`\n` for new lines), `fontFamily` (default `sans-serif`; use a `font` asset's family for custom fonts),
   `fontSize` *(anim, 64)*, `fontWeight` (400), `fontStyle`, `color` *(anim, white)*, `align` (`center` | `left` | `right`),
   `tracking` *(anim, px between letters)*, `lineHeight` (1.2 × size), `reveal` *(anim, 0–100 % of characters: typewriter)*,
-  `stroke` `{ color, width }`. The text block is vertically centered on the origin; `align` sets which edge sits at x = 0.
+  `stroke` `{ color, width }`, `animators` (per-letter/word/line animation, see [Text animators](#text-animators)).
+  The text block is vertically centered on the origin; `align` sets which edge sits at x = 0.
 - **`image`** — `asset`. Content box is the image's pixel size.
 - **`video`** — `asset`, `loop` (default false; otherwise holds the last frame). No audio.
 - **`precomp`** — `composition`: id of another composition, rendered as one layer (nesting, reuse, grouping).
@@ -172,3 +242,5 @@ own animation, effects and parent. Typical use: text sliding up from behind an i
 - Stagger entrances by 3–6 frames, and hold the finished state for at least 1 s.
 - Keep text inside a 5 % safe margin. Check the last frame of the preview.
 - Use `null` parents to animate groups, and `precomp` to reuse a piece several times.
+- Reach for a text animator with `stagger` before splitting a word into one layer per letter, and for an expression
+  (`wiggle`, `loopOut`, `layer("id")...`) before writing dozens of keyframes by hand.

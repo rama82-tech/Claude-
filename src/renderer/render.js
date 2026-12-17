@@ -1,6 +1,8 @@
 // Browser-side compositor. Exposed as window.strata by index.html.
 // Renders a composition at a frame as a pure function of (scene, frame).
-import { valueAt, cssColor } from '../interpolate.js';
+import { valueAt, cssColor, isExpr } from '../interpolate.js';
+import { compileScene } from '../expr.js';
+import { unitsOf, staggerWindow } from '../textanim.js';
 import { layerMatrix, multiply } from '../transform.js';
 import { drawContent, contentSize } from './layers.js';
 import { newCanvas } from './canvas.js';
@@ -65,11 +67,11 @@ const env = {
 
 /** Swaps in an edited scene that uses the same assets (Studio live editing). */
 export function setScene(s) {
-  scene = s;
+  scene = compileScene(s);
 }
 
 export async function init(s, m) {
-  scene = s;
+  scene = compileScene(s);
   manifest = m;
   images.clear();
   videoCache.clear();
@@ -146,6 +148,17 @@ const SCENE3D_KEYS = ['camera', 'environment', 'background', 'exposure', 'fog', 
 /** The layer without its 3D content, to ask whether its 2D side (transform, effects, masks) changes. */
 const flat2d = (L) => Object.fromEntries(Object.entries(L).filter(([k]) => !SCENE3D_KEYS.includes(k)));
 
+/** Does a stagger animator on text layer L move during layer frames [a, b]? */
+function textStaggers(L, a, b) {
+  if (!L.animators.some((A) => A.stagger)) return false;
+  const text = String(valueAt(L.text, a));
+  return L.animators.some((A) => {
+    if (!A.stagger) return false;
+    const [s, e] = staggerWindow(A.stagger, unitsOf(text, A.based).count);
+    return a < e && b > s;
+  });
+}
+
 /** Does an animated value change anywhere in layer time [a, b]? */
 function propChanges(p, a, b) {
   const k = p.keyframes;
@@ -158,6 +171,7 @@ function propChanges(p, a, b) {
 }
 function anyChanges(node, a, b) {
   if (!node || typeof node !== 'object') return false;
+  if (isExpr(node)) return true; // a formula may change at any time
   if (Array.isArray(node.keyframes)) return propChanges(node, a, b);
   for (const v of Object.values(node)) if (anyChanges(v, a, b)) return true;
   return false;
@@ -167,6 +181,7 @@ function ownChanges(L, a, b, byId, fps) {
   for (let cur = L; cur; cur = byId.get(cur.parent)) {
     if (cur.type === 'video') return true;
     if (anyChanges(cur, a - cur.startOffset, b - cur.startOffset)) return true;
+    if (cur === L && L.type === 'text' && textStaggers(L, a - L.startOffset, b - L.startOffset)) return true;
   }
   if (!L.matte) return false;
   const ML = byId.get(L.matte.layer);

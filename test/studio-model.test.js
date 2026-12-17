@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../src/studio/model.js';
+import { validateScene } from '../src/validate.js';
 
 const mk = () => ({
   version: 1, main: 'main',
@@ -155,4 +156,31 @@ test('setHandle edits one bezier handle of a segment; x stays in 0..1, y may ove
   assert.deepEqual(L.transform.opacity.keyframes[0].ease, [0, 0.2, 1, 1]);
   M.setHandle(L, P, 0, 2, [0.6, 1.4]);
   assert.deepEqual(L.transform.opacity.keyframes[0].ease, [0, 0.2, 0.6, 1.4]);
+});
+
+test('expressions: add, edit value, keyframe and remove keep each other', () => {
+  const L = { id: 'a', type: 'null', transform: { rotation: 10 } };
+  const path = ['transform', 'rotation'];
+  M.setExpression(L, path, 'value * 2', 0);
+  assert.deepEqual(L.transform.rotation, { expr: 'value * 2', value: 10 });
+  M.setValue(L, path, 0, 20);
+  assert.deepEqual(L.transform.rotation, { expr: 'value * 2', value: 20 });
+  M.toggleAnimated(L, path, 5, 20);
+  assert.deepEqual(L.transform.rotation, { expr: 'value * 2', keyframes: [{ t: 5, v: 20 }] });
+  M.removeKey(L, path, 0);
+  assert.deepEqual(L.transform.rotation, { expr: 'value * 2', value: 20 });
+  M.setExpression(L, path, null);
+  assert.equal(L.transform.rotation, 20);
+  M.setExpression(L, ['transform', 'position'], 'wiggle(1, 5)', [3, 4]);
+  assert.deepEqual(L.transform.position, { expr: 'wiggle(1, 5)', value: [3, 4] });
+});
+
+test('text animators: presets add valid animators; timeline labels them', () => {
+  const L = { id: 't', type: 'text', text: 'Hello' };
+  for (const p of Object.keys(M.ANIMATOR_PRESETS)) M.addAnimator(L, p);
+  const r = validateScene({ version: 1, main: 'm', compositions: { m: { width: 100, height: 100, fps: 30, duration: 60, layers: [L] } } });
+  assert.deepEqual(r.errors, []);
+  assert.ok(M.animatedPaths(L).some((p) => p.label === 'Sweep › Range › Offset'), JSON.stringify(M.animatedPaths(L).map((p) => p.label)));
+  M.removeAnimator(L, 0);
+  assert.equal(L.animators.length, Object.keys(M.ANIMATOR_PRESETS).length - 1);
 });

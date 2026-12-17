@@ -1,7 +1,7 @@
 // Pure edit operations on a raw scene (the JSON as written, no defaults).
 // They mutate in place; the app snapshots for undo before calling them.
 // Shared with Node tests, so no DOM here.
-import { valueAt, isAnimated } from '../interpolate.js';
+import { valueAt, isAnimated, isExpr, baseValue } from '../interpolate.js';
 
 export function getPath(obj, path) {
   return path.reduce((o, k) => (o == null ? undefined : o[k]), obj);
@@ -30,13 +30,37 @@ export function keyIndexAt(layer, path, frame) {
 /** Stopwatch: constant -> one key at the current frame; keyframes -> constant (value now). */
 export function toggleAnimated(layer, path, frame, currentValue) {
   const p = getPath(layer, path);
-  if (isAnimated(p)) setPath(layer, path, structuredClone(valueAt(p, lt(layer, frame))));
-  else setPath(layer, path, { keyframes: [{ t: lt(layer, frame), v: structuredClone(currentValue ?? p) }] });
+  const expr = isExpr(p) ? { expr: p.expr } : {};
+  if (isAnimated(p)) {
+    const v = structuredClone(baseValue(p, lt(layer, frame)));
+    setPath(layer, path, isExpr(p) ? { ...expr, value: v } : v);
+  } else {
+    const v = isExpr(p) ? p.value ?? currentValue : currentValue ?? p;
+    setPath(layer, path, { ...expr, keyframes: [{ t: lt(layer, frame), v: structuredClone(v) }] });
+  }
+}
+
+/** Adds, changes or (with '' / null) removes the expression on a property; keyframes and value are kept. */
+export function setExpression(layer, path, expr, fallback) {
+  const p = getPath(layer, path);
+  if (!expr) {
+    if (!isExpr(p)) return;
+    if (isAnimated(p)) delete p.expr;
+    else setPath(layer, path, p.value ?? fallback);
+    return;
+  }
+  if (isExpr(p)) p.expr = expr;
+  else if (isAnimated(p)) p.expr = expr;
+  else {
+    const value = p ?? fallback;
+    setPath(layer, path, value === undefined ? { expr } : { expr, value });
+  }
 }
 
 /** Edits a value the way a compositor does: constants change, animated props get a key at `frame`. */
 export function setValue(layer, path, frame, value) {
   const p = getPath(layer, path);
+  if (isExpr(p) && !isAnimated(p)) { p.value = value; return; }
   if (!isAnimated(p)) return setPath(layer, path, value);
   const t = lt(layer, frame);
   const i = p.keyframes.findIndex((k) => same(k.t, t));
@@ -62,7 +86,29 @@ export function moveKey(layer, path, index, t) {
 export function removeKey(layer, path, index) {
   const p = getPath(layer, path);
   const [k] = p.keyframes.splice(index, 1);
-  if (p.keyframes.length === 0) setPath(layer, path, k.v);
+  if (p.keyframes.length === 0) setPath(layer, path, isExpr(p) ? { expr: p.expr, value: k.v } : k.v);
+}
+
+// ---- text animators -----------------------------------------------------------
+/** Starting points for a new text animator (all editable afterwards). */
+export const ANIMATOR_PRESETS = {
+  'Fade up by letter': () => ({ name: 'Fade up', stagger: { from: 0, duration: 14, delay: 2 }, position: [0, 40], opacity: 0 }),
+  'Pop in by letter': () => ({ name: 'Pop in', stagger: { from: 0, duration: 12, delay: 2, ease: [0.34, 1.56, 0.64, 1] }, scale: [0, 0], opacity: 0 }),
+  'Blur in by word': () => ({ name: 'Blur in', based: 'words', stagger: { from: 0, duration: 16, delay: 5 }, blur: 12, opacity: 0, tracking: 6 }),
+  'Drop and spin by letter': () => ({ name: 'Drop', stagger: { from: 0, duration: 18, delay: 2, order: 'random', seed: 1 }, position: [0, -60], rotation: -45, opacity: 0 }),
+  'Color sweep (range)': () => ({
+    name: 'Sweep', range: { start: 0, end: 30, shape: 'smooth', offset: { keyframes: [{ t: 0, v: -30 }, { t: 45, v: 100 }] } }, color: '#ff4f8b', position: [0, -12],
+  }),
+  'Empty animator': () => ({ name: 'Animator' }),
+};
+
+export function addAnimator(layer, preset) {
+  (layer.animators ??= []).push(ANIMATOR_PRESETS[preset]());
+}
+
+export function removeAnimator(layer, index) {
+  layer.animators.splice(index, 1);
+  if (!layer.animators.length) delete layer.animators;
 }
 
 // ---- easing as bezier handles ----------------------------------------------
@@ -140,12 +186,14 @@ export function animatedPaths(layer) {
     if (!node || typeof node !== 'object') return;
     for (const [k, v] of Object.entries(node)) {
       if (k === 'type' || k === 'id') continue;
-      if (Array.isArray(node) && !['effects', 'masks', 'objects', 'lights'].includes(path[0])) { walk(v, [...path, Number(k)], label); continue; }
+      if (Array.isArray(node) && !['effects', 'masks', 'objects', 'lights', 'animators'].includes(path[0])) { walk(v, [...path, Number(k)], label); continue; }
       let l;
+      if (path[0] === 'animators' && path.length === 1) l = v?.name ?? `Animator ${Number(k) + 1}`;
+      else
       if ((path[0] === 'objects' || path[0] === 'lights') && path.length === 1) l = v?.id ?? `${nice(v?.type ?? 'light')} light ${Number(k) + 1}`;
       else if (path[0] === 'effects' && path.length === 1) l = nice(v?.type ?? k);
       else if (path[0] === 'masks' && path.length === 1) l = `Mask ${Number(k) + 1}`;
-      else if (path.length === 0 && ['transform', 'effects', 'masks', 'objects', 'lights'].includes(k)) l = '';
+      else if (path.length === 0 && ['transform', 'effects', 'masks', 'objects', 'lights', 'animators'].includes(k)) l = '';
       else l = label ? `${label} › ${nice(k)}` : nice(k);
       walk(v, [...path, Array.isArray(node) ? Number(k) : k], l);
     }

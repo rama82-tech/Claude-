@@ -1,3 +1,5 @@
+import { fillAnimator } from './textanim.js';
+
 // Default filling for a structurally valid scene. No zod here: the Studio
 // runs this in the browser.
 
@@ -39,6 +41,8 @@ export function fillDefaults(scene) {
         l.tracking ??= 0;
         l.lineHeight ??= 1.2;
         l.reveal ??= 100;
+        l.animators ??= [];
+        l.animators.forEach(fillAnimator);
       }
       if (l.type === 'solid') l.size ??= [comp.width, comp.height];
       if (l.type === 'scene3d') fill3d(l, comp);

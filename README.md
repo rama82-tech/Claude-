@@ -18,6 +18,10 @@ renders preview stills the agent can look at, and renders the final video.
   speed curves (with one-click ease), properties panel and a JSON tab. It saves as you edit and reloads when an agent changes the file.
 - Keyframes on any property, with `linear`, `hold`, `easeIn`, `easeOut`, `easeInOut` or cubic-bezier easing.
 - Motion blur (shutter angle and samples per composition), so fast moves stay smooth.
+- Expressions: a safe formula on any property, e.g. `wiggle(2, 25)`, `loopOut('pingpong')`,
+  `layer("title").position + [0, 80]`, or a counting number in a text layer.
+- Text animators: move, scale, turn, fade, recolor, blur or space out letters, words or lines one after another
+  (`stagger`) or across a sweeping range.
 - Parenting, in/out points and time offsets.
 - Effects: blur, drop shadow, glow, brightness/contrast/saturation/hue, and color fill.
 - 17 blend modes, masks (add, subtract, intersect, feather, invert) and alpha/luma track mattes.
@@ -70,13 +74,15 @@ Some MCP clients start servers with a minimal environment. If you set `PLAYWRIGH
 ## Examples
 `examples/` has a title card, a lower third (a null parent, a mask wipe, an alpha matte, and a precomp background)
 a logo reveal (overshoot easing, stroke trim, a precomp, a luma matte, and glow), and `product-3d.json`
-(a 3D product shot: camera move, glass, chrome, extruded text, soft shadows, a focus pull).
+(a 3D product shot: camera move, glass, chrome, extruded text, soft shadows, a focus pull), and `kinetic-type.json`
+(text animators and expressions: letters rising in, a color sweep, words blurring in, a counter, a wiggling dot).
 
 ## How it works
 Each frame is drawn with Canvas 2D in headless Chromium. 3D layers are rendered with three.js (WebGL) in the
 same page and drawn into the 2D pipeline. Node drives the frames and pipes
 PNGs into ffmpeg. Rendering depends only on the scene and the frame number: there is no randomness and no clock.
-Code layout: `src/validate.js` (schema and checks), `src/interpolate.js` (keyframes),
+Code layout: `src/validate.js` (schema and checks), `src/interpolate.js` (keyframes), `src/expr.js` (expressions),
+`src/textanim.js` (text animator selectors),
 `src/renderer/` (in-browser compositor), `src/engine.js` (browser driver), `src/render.js` and `src/preview.js`,
 `src/renderer/three3d.js` (3D), `src/studio/` (the editor), `src/cli.js`, and `src/mcp.js`.
 

@@ -82,8 +82,15 @@ input.num { width: 64px; }
 .swatch { width: 28px; height: 24px; padding: 0; border-radius: 4px; }
 .hex { width: 92px; font-family: ui-monospace, monospace; font-size: 12px; }
 .kctl { display: inline-flex; gap: 1px; }
-.stopwatch, .knav { padding: 0 4px; font-size: 11px; border-color: transparent; background: transparent; color: var(--dim); }
+.stopwatch, .knav, .fx-toggle { padding: 0 4px; font-size: 11px; border-color: transparent; background: transparent; color: var(--dim); }
 .stopwatch.on { color: var(--pink); }
+.fx-toggle { font-style: italic; font-family: Georgia, serif; }
+.fx-toggle.on { color: #7dd3fc; }
+.exprrow label { color: #7dd3fc; font-style: italic; }
+textarea.expr { width: 100%; font: 12px/1.4 ui-monospace, monospace; color: #bae6fd; background: #10151c; border: 1px solid #23394a; border-radius: 6px; resize: vertical; }
+.animprop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.animprop > .exprrow { flex-basis: 100%; }
+.animprop > .prow { flex: 1; min-width: 0; }
 .knav.on { color: var(--amber); }
 .fx { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 6px 0; background: #1a1823; }
 .fxhead { display: flex; align-items: center; margin-bottom: 4px; }
@@ -152,3 +159,8 @@ progress { width: 100%; accent-color: var(--pink); }
 button.mini.on { background: var(--violet); color: #fff; border-color: var(--violet); }
 .row.prop.gsel .plabel { color: var(--amber); }
 .plabel { cursor: pointer; }
+/* Animated vectors: keep the keyframe buttons and the fields on one line. */
+.ed:has(> .vec) { flex-wrap: nowrap; }
+.ed > .vec { flex: 1 1 0; min-width: 0; display: flex; gap: 2px; }
+.ed > .vec .numwrap { flex: 1 1 0; min-width: 0; }
+.ed > .vec input.num { width: 100%; min-width: 0; }
