@@ -75,6 +75,9 @@ section h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; 
 .numwrap { display: inline-flex; align-items: center; gap: 2px; }
 .scrub { cursor: ew-resize; color: var(--violet); font-size: 11px; padding: 0 2px; user-select: none; }
 input.num { width: 64px; }
+.vec.v3 { gap: 2px; flex: 1 1 100%; min-width: 0; }
+.vec.v3 .numwrap { flex: 1 1 0; min-width: 0; }
+.vec.v3 input.num { width: 100%; min-width: 0; }
 .color { display: inline-flex; gap: 4px; align-items: center; }
 .swatch { width: 28px; height: 24px; padding: 0; border-radius: 4px; }
 .hex { width: 92px; font-family: ui-monospace, monospace; font-size: 12px; }

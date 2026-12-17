@@ -210,10 +210,10 @@ function renderProject() {
     ctx.openComp(id);
   };
   const addAsset = () => {
-    const src = prompt('Asset file path, relative to the scene file (png/jpg/webp, mp4/mov/webm, ttf/otf/woff2)');
+    const src = prompt('Asset file path, relative to the scene file (png/jpg/webp/svg, mp4/mov/webm, ttf/otf/woff2, glb)');
     if (!src) return;
     const ext = src.split('.').pop().toLowerCase();
-    const type = ['mp4', 'mov', 'webm', 'mkv'].includes(ext) ? 'video' : ['ttf', 'otf', 'woff', 'woff2'].includes(ext) ? 'font' : 'image';
+    const type = ['mp4', 'mov', 'webm', 'mkv'].includes(ext) ? 'video' : ['ttf', 'otf', 'woff', 'woff2'].includes(ext) ? 'font' : ext === 'glb' ? 'model' : 'image';
     const id = prompt('Asset id', src.split('/').pop().replace(/\.[^.]+$/, '').replace(/[^\w-]/g, '_'));
     if (!id) return;
     const asset = { type, src };
@@ -224,7 +224,12 @@ function renderProject() {
   const useAsset = (id) => {
     const a = store.raw.assets[id];
     if (a.type === 'font') return;
-    ctx.commit((r) => { const l = M.addLayer(r.compositions[store.compId], a.type, { asset: id }); store.sel = { layer: l.id, key: null }; });
+    ctx.commit((r) => {
+      const comp = r.compositions[store.compId];
+      const l = a.type === 'model' ? M.addLayer(comp, 'scene3d') : M.addLayer(comp, a.type, { asset: id });
+      if (a.type === 'model') l.objects[1] = { id: id.replace(/[^\w-]/g, '_'), geometry: { type: 'model', asset: id } };
+      store.sel = { layer: l.id, key: null };
+    });
     renderAll();
   };
   assets.forEach((li, i) => li.addEventListener('dblclick', () => useAsset(Object.keys(store.raw.assets)[i])));

@@ -6,7 +6,7 @@ import { h } from './ui.js';
 
 const TRANSFORM = ['anchor', 'position', 'scale', 'rotation', 'opacity'];
 const NAME_W = 280;
-const TYPE_COLORS = { solid: '#8b5cf6', shape: '#ff4f8b', text: '#ffb020', image: '#3fb7ff', video: '#2dd4a7', precomp: '#c084fc', null: '#9aa0b4' };
+const TYPE_COLORS = { solid: '#8b5cf6', shape: '#ff4f8b', text: '#ffb020', image: '#3fb7ff', video: '#2dd4a7', precomp: '#c084fc', scene3d: '#f472b6', null: '#9aa0b4' };
 
 export function createTimeline(ctx, root) {
   const { store } = ctx;

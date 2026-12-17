@@ -10,7 +10,8 @@ Read this once, write a scene, then **validate → preview → fix → render**.
   "assets": {                                   // paths are relative to the scene file
     "logo":  { "type": "image", "src": "logo.png" },
     "clip":  { "type": "video", "src": "clip.mp4" },
-    "inter": { "type": "font",  "src": "Inter-Bold.ttf", "family": "Inter", "weight": 700 }
+    "inter": { "type": "font",  "src": "Inter-Bold.ttf", "family": "Inter", "weight": 700 },
+    "robot": { "type": "model", "src": "robot.glb" }               // for 3D layers
   },
   "compositions": {
     "main": {
@@ -74,6 +75,53 @@ Any property marked *(anim)* takes either a constant or keyframes:
 - **`precomp`** — `composition`: id of another composition, rendered as one layer (nesting, reuse, grouping).
   Its time runs from the layer's `startOffset`; it is converted when fps differs.
 - **`null`** — invisible; use as a `parent` to move a group of layers together.
+- **`scene3d`** — a real 3D scene (see [3D layers](#3d-layers)), rendered to a `size` box (default comp size, anchor
+  auto-centered) and then treated like any other layer: transform, opacity, effects, masks, mattes and blend modes all apply.
+
+## 3D layers
+World units are arbitrary, with y up. Rotations are degrees (XYZ order). Every number, vector and colour below is
+*(anim)*, keyed in the layer's time like everything else.
+
+```json
+{ "id": "stage", "type": "scene3d",
+  "camera": { "position": [0, 1.5, 7], "target": [0, 0.5, 0], "fov": 35, "dof": { "focus": 7, "blur": 10 } },
+  "environment": { "preset": "studio", "intensity": 0.8 },
+  "background": "#1a0f2e",
+  "lights": [ { "type": "directional", "position": [4, 8, 5], "intensity": 2.5, "castShadow": true },
+              { "type": "point", "position": [-3, 2, 2], "color": "#ff4f8b", "intensity": 25 } ],
+  "objects": [
+    { "id": "floor", "geometry": { "type": "plane", "size": [40, 40] }, "material": { "type": "shadow", "opacity": 0.4 }, "rotation": [-90, 0, 0] },
+    { "id": "rig", "rotation": { "keyframes": [ { "t": 0, "v": [0, -20, 0], "ease": "easeInOut" }, { "t": 90, "v": [0, 20, 0] } ] } },
+    { "id": "cube", "parent": "rig", "position": [0, 0.75, 0],
+      "geometry": { "type": "box", "size": [1.5, 1.5, 1.5], "radius": 0.2 },
+      "material": { "color": "#ff4f8b", "roughness": 0.35, "clearcoat": 0.6 } },
+    { "id": "word", "position": [0, 2.2, 0], "geometry": { "type": "text", "text": "hello", "size": 0.6, "depth": 0.2 },
+      "material": { "color": "#ffffff" } } ] }
+```
+
+- **`camera`** — `position` ([0,0,10]), `target` (look-at point, [0,0,0]), `fov` (vertical degrees, 35), `roll` (degrees),
+  `near`/`far` (not animatable). `dof: { focus, blur }` adds depth of field: `focus` is the sharp distance from the camera,
+  `blur` the blur radius in px far behind it (default 8). Animate `focus` for a focus pull.
+- **`environment`** — `preset`: `studio` (default: soft studio lighting and reflections, no HDR file needed) or `none`; `intensity`.
+- **`background`** — colour behind the 3D scene. Omit it for a transparent background over the layers below.
+  Glass only refracts what is inside the 3D scene, so give glass a background (or objects behind it).
+- **`exposure`** (1), **`toneMapping`** (`aces` default, `neutral`, `none`), **`fog`** `{ color, near, far }`.
+- **`lights`** — `type`: `ambient`, `hemisphere` (`color` sky, `groundColor`), `directional`, `point`, `spot`
+  (`angle` degrees, `penumbra` 0–1). Also `color`, `intensity`, `position`, `target`, `distance`, and `castShadow` (soft shadows).
+  Point and spot light falls off with distance, so they need intensities like 10–50.
+- **`objects`** — each has `id`, `position`, `rotation`, `scale` ([1,1,1]), `parent` (another object's id; omit
+  `geometry` for an empty group to parent to), `visible`, `castShadow`/`receiveShadow` (both default true).
+  - `geometry.type`: `box` (`size` [x,y,z], `radius` rounded edges), `sphere` (`radius`), `plane` (`size` [w,h]),
+    `torus` (`radius`, `tube`, `arc` degrees), `cylinder` (`radiusTop`, `radiusBottom`, `height`; a cone when radiusTop is 0),
+    `capsule` (`radius`, `length`), `text` (`text`, `size`, `depth`, `bevel`, `align`, `font`: a font asset id, else a built-in bold sans),
+    `svg` (`asset`: an image asset with an .svg file, extruded; `width` in world units, `depth`, `bevel`),
+    `model` (`asset`: a `model` asset, a .glb file; keeps its own materials unless you give `material`).
+  - `material`: `type` `standard` (default), `physical`, `basic` (unlit flat colour, exact), `shadow` (invisible floor that only
+    shows shadows). Fields: `color`, `roughness` (0.5), `metalness` (0), `emissive`, `emissiveIntensity`, `opacity` (0–1),
+    glass: `transmission` (0–1), `ior`, `thickness`; `clearcoat`; `map` (an image asset as texture); `wireframe`, `flatShading`.
+    Setting a glass or clearcoat field switches to `physical` automatically.
+- Recipes: a shadow-catcher floor plus a transparent background drops 3D objects onto 2D layers. A `rig` group that
+  rotates slowly gives a turntable. Animate `scale` from [0,0,0] with an overshoot bezier for a pop-in.
 
 ## Effects
 Sizes are comp pixels.
@@ -100,6 +148,8 @@ Luma modes use the matte's brightness. The matte source layer is **hidden automa
 own animation, effects and parent. Typical use: text sliding up from behind an invisible edge.
 
 ## Workflow
+0. Optional: `strata studio scene.json` opens a browser editor on the same file. You and the user can both edit,
+   and each sees the other's changes.
 1. `strata validate scene.json`: errors look like `compositions.main.layers[2].transform.position.keyframes[1].t: expected number`.
 2. `strata preview scene.json --frames 0,15,30,60`: writes PNGs and a labelled `sheet.png`. Look at it.
 3. `strata render scene.json -o out.mp4` (`.webm` and `.mov` keep alpha; `.gif`; `dir/` for PNG frames).

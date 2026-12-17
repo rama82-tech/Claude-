@@ -6,9 +6,16 @@ renders preview stills the agent can look at, and renders the final video.
 
 ![](docs/images/logo-reveal.png)
 
+![Strata Studio editing a 3D scene](docs/images/studio-3d.png)
+
 ## Features
 - Layers: solid, shape (rect, ellipse, SVG path, stroke trim), text (custom fonts, tracking, typewriter reveal),
-  image, video, precomp (nested compositions), null (parent).
+  image, video, precomp (nested compositions), null (parent), and **3D scenes**.
+- Real 3D (three.js): boxes with rounded edges, spheres, tori, cylinders, capsules, extruded 3D text and SVG logos,
+  .glb models; PBR, glass and clearcoat materials; lights with soft shadows; studio environment lighting; a keyframed
+  camera with depth of field. A 3D scene is a layer, so 2D effects, masks and mattes apply to it.
+- **Strata Studio**, a browser editor on the same JSON file: viewer, timeline with keyframes, properties panel and a
+  JSON tab. It saves as you edit and reloads when an agent changes the file.
 - Keyframes on any property, with `linear`, `hold`, `easeIn`, `easeOut`, `easeInOut` or cubic-bezier easing.
 - Parenting, in/out points and time offsets.
 - Effects: blur, drop shadow, glow, brightness/contrast/saturation/hue, and color fill.
@@ -32,7 +39,10 @@ npx strata validate examples/title-card.json
 npx strata preview  examples/title-card.json --frames 0,20,45,89   # PNGs + labelled sheet.png
 npx strata render   examples/title-card.json -o out/title.mp4
 npx strata schema            # the scene-format guide (--json for JSON Schema)
+npx strata studio   examples/product-3d.json              # editor at http://127.0.0.1:4173 (--port N)
 ```
+Studio and an agent can work on the same file at the same time. Studio autosaves valid edits. When the file changes
+on disk it reloads, or, if you have unsaved edits, asks which version to keep.
 
 ## Use from an agent (MCP)
 ```json
@@ -58,14 +68,16 @@ Some MCP clients start servers with a minimal environment. If you set `PLAYWRIGH
 
 ## Examples
 `examples/` has a title card, a lower third (a null parent, a mask wipe, an alpha matte, and a precomp background)
-and a logo reveal (overshoot easing, stroke trim, a precomp, a luma matte, and glow).
+a logo reveal (overshoot easing, stroke trim, a precomp, a luma matte, and glow), and `product-3d.json`
+(a 3D product shot: camera move, glass, chrome, extruded text, soft shadows, a focus pull).
 
 ## How it works
-Each frame is drawn with Canvas 2D in headless Chromium. Node drives the frames and pipes
+Each frame is drawn with Canvas 2D in headless Chromium. 3D layers are rendered with three.js (WebGL) in the
+same page and drawn into the 2D pipeline. Node drives the frames and pipes
 PNGs into ffmpeg. Rendering depends only on the scene and the frame number: there is no randomness and no clock.
 Code layout: `src/validate.js` (schema and checks), `src/interpolate.js` (keyframes),
 `src/renderer/` (in-browser compositor), `src/engine.js` (browser driver), `src/render.js` and `src/preview.js`,
-`src/cli.js`, and `src/mcp.js`.
+`src/renderer/three3d.js` (3D), `src/studio/` (the editor), `src/cli.js`, and `src/mcp.js`.
 
 ## Tests
 ```sh

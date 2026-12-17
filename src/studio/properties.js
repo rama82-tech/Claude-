@@ -23,6 +23,11 @@ export function createProperties(ctx, root) {
         scrubNumber('x', v[0], (x, o) => onChange([x, v[1]], o), opts),
         scrubNumber('y', v[1], (y, o) => onChange([v[0], y], o), opts));
     }
+    if (kind === 'vec3') {
+      const v = Array.isArray(value) ? value : [0, 0, 0];
+      return h('span.vec.v3', {}, ...['x', 'y', 'z'].map((n, i) =>
+        scrubNumber(n, v[i], (x, o) => onChange(v.map((c, j) => (j === i ? x : c)), o), { step: 0.05, ...opts })));
+    }
     if (kind === 'color') return colorInput(value, onChange);
     if (kind === 'text') {
       const t = h('textarea', { rows: 2, value: value ?? '' });
@@ -131,8 +136,70 @@ export function createProperties(ctx, root) {
       case 'video': return section('Video', choice(L, ['asset'], 'Asset', assets('video'), L.asset));
       case 'precomp': return section('Precomp', choice(L, ['composition'], 'Composition', comps, L.composition),
         row('', h('button', { on: { click: () => ctx.openComp(L.composition) } }, 'Open composition')));
+      case 'scene3d': return scene3dSections(L);
       default: return null;
     }
+  }
+
+  // ---- 3D -------------------------------------------------------------------
+  const fxBlock = (title, onRemove, ...body) => h('div.fx', {}, h('div.fxhead', {}, h('b', {}, title), h('span.grow'),
+    onRemove && h('button.mini', { title: 'Remove', on: { click: onRemove } }, '×')), ...body);
+  const toggle = (L, path, label, value, onValue) => row(label, (() => {
+    const c = h('input', { type: 'checkbox', checked: !!value });
+    c.addEventListener('change', () => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), path, c.checked ? onValue : undefined)));
+    return c;
+  })());
+
+  function scene3dSections(L) {
+    const raw = ctx.rawLayer(store.raw, L.id);
+    const edit = (fn) => ctx.commit((r) => fn(ctx.rawLayer(r, L.id)));
+    const cam = L.camera;
+    const camera = section('Camera',
+      anim(L, ['camera', 'position'], 'Position', 'vec3'),
+      anim(L, ['camera', 'target'], 'Look at', 'vec3'),
+      anim(L, ['camera', 'fov'], 'Field of view°', 'num', { min: 1, max: 170 }),
+      anim(L, ['camera', 'roll'], 'Roll°', 'num'),
+      cam.dof
+        ? [anim(L, ['camera', 'dof', 'focus'], 'Focus distance', 'num', { min: 0, step: 0.05 }), anim(L, ['camera', 'dof', 'blur'], 'Blur px', 'num', { min: 0 }),
+          row('', h('button', { on: { click: () => edit((l) => { delete l.camera.dof; }) } }, 'Remove depth of field'))]
+        : row('Depth of field', h('button', { on: { click: () => edit((l) => {
+          const d = Math.hypot(...cam.position.map((p, i) => p - cam.target[i]));
+          (l.camera ??= {}).dof = { focus: +d.toFixed(2), blur: 8 };
+        }) } }, '+ Add')));
+    const look = section('Scene',
+      choice(L, ['environment', 'preset'], 'Environment', ['studio', 'none'], L.environment.preset),
+      anim(L, ['environment', 'intensity'], 'Env. intensity', 'num', { min: 0, step: 0.05 }),
+      anim(L, ['exposure'], 'Exposure', 'num', { min: 0, step: 0.05 }),
+      choice(L, ['toneMapping'], 'Tone mapping', ['aces', 'neutral', 'none'], L.toneMapping),
+      L.background !== undefined
+        ? [anim(L, ['background'], 'Background', 'color'), row('', h('button', { on: { click: () => edit((l) => { delete l.background; }) } }, 'Make transparent'))]
+        : row('Background', h('button', { on: { click: () => edit((l) => { l.background = '#101018'; }) } }, '+ Add background')),
+      plain(L, ['size'], 'Render size', 'vec2', L.size));
+    const lights = section('Lights', ...L.lights.map((lt, i) => fxBlock(`${lt.type} light`, () => edit((l) => { l.lights.splice(i, 1); }),
+      anim(L, ['lights', i, 'color'], 'Color', 'color', { fallback: '#ffffff' }),
+      anim(L, ['lights', i, 'intensity'], 'Intensity', 'num', { min: 0, step: 0.1, fallback: 1 }),
+      lt.type !== 'ambient' && lt.type !== 'hemisphere' && anim(L, ['lights', i, 'position'], 'Position', 'vec3', { fallback: [5, 10, 7] }),
+      (lt.type === 'directional' || lt.type === 'spot') && toggle(L, ['lights', i, 'castShadow'], 'Shadows', raw.lights[i].castShadow, true))),
+    select([['', '+ Add light…'], 'directional', 'point', 'spot', 'ambient', 'hemisphere'], '', (t) => {
+      if (t) edit((l) => (l.lights ??= []).push({ type: t, ...(t === 'directional' || t === 'spot' ? { position: [4, 8, 5] } : t === 'point' ? { position: [0, 3, 3] } : {}) }));
+    }));
+    const objects = section('Objects', ...L.objects.map((o, i) => {
+      const g = o.geometry, m = raw.objects[i].material ?? {};
+      const lit = m.type !== 'basic' && m.type !== 'shadow';
+      return fxBlock(`${o.id} · ${g?.type ?? 'group'}`, () => edit((l) => M.removeObject(l, o.id)),
+        anim(L, ['objects', i, 'position'], 'Position', 'vec3'),
+        anim(L, ['objects', i, 'rotation'], 'Rotation°', 'vec3', { step: 1 }),
+        anim(L, ['objects', i, 'scale'], 'Scale', 'vec3'),
+        choice(L, ['objects', i, 'parent'], 'Parent', L.objects.filter((x) => x.id !== o.id).map((x) => x.id), o.parent, { allowNone: true }),
+        g?.type === 'text' && anim(L, ['objects', i, 'geometry', 'text'], 'Text', 'text'),
+        g && g.type !== 'model' && m.type !== 'shadow' && anim(L, ['objects', i, 'material', 'color'], 'Color', 'color', { fallback: '#ffffff' }),
+        g && lit && anim(L, ['objects', i, 'material', 'roughness'], 'Roughness', 'num', { min: 0, max: 1, step: 0.01, fallback: 0.5 }),
+        g && lit && anim(L, ['objects', i, 'material', 'metalness'], 'Metalness', 'num', { min: 0, max: 1, step: 0.01, fallback: 0 }),
+        g && lit && anim(L, ['objects', i, 'material', 'emissiveIntensity'], 'Glow', 'num', { min: 0, step: 0.05, fallback: 1 }),
+        g && m.type !== 'shadow' && anim(L, ['objects', i, 'material', 'opacity'], 'Opacity', 'num', { min: 0, max: 1, step: 0.01, fallback: 1 }));
+    }), select([['', '+ Add object…'], ...M.OBJECT_KINDS], '', (k) => { if (k) edit((l) => M.addObject(l, k)); }),
+    h('p.hint', {}, 'Geometry details, materials (glass, textures), fog and models are all in the JSON tab.'));
+    return [camera, look, lights, objects];
   }
 
   function effectsSection(L) {
@@ -245,7 +312,7 @@ export function createProperties(ctx, root) {
         anim(L, ['transform', 'scale'], 'Scale %', 'vec2'),
         anim(L, ['transform', 'rotation'], 'Rotation°', 'num'),
         anim(L, ['transform', 'opacity'], 'Opacity %', 'num', { min: 0, max: 100 })),
-      typeSection(L) ?? '',
+      ...[typeSection(L) ?? ''].flat(),
       L.type !== 'null' ? effectsSection(L) : '',
       L.type !== 'null' ? masksSection(L) : '',
       layerSection(L),

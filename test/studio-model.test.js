@@ -103,3 +103,29 @@ test('renameLayer updates references', () => {
   assert.equal(comp.layers[0].parent, 'ctrl');
   assert.equal(M.renameLayer(comp, 'a', 'ctrl'), false); // taken
 });
+
+test('3D: addLayer scene3d template validates; animatedPaths names objects and the camera', async () => {
+  const { validateScene } = await import('../src/validate.js');
+  const s = mk();
+  const L = M.addLayer(s.compositions.main, 'scene3d');
+  assert.equal(L.id, 'scene3d1');
+  assert.deepEqual(validateScene(s).errors, []);
+  assert.ok(L.objects.length >= 1 && L.lights.length >= 1);
+  M.toggleAnimated(L, ['objects', 0, 'rotation'], 0, [0, 0, 0]);
+  M.toggleAnimated(L, ['camera', 'position'], 0, [0, 0, 8]);
+  assert.deepEqual(M.animatedPaths(L).map((p) => p.label), ['Camera › Position', `${L.objects[0].id} › Rotation`]);
+});
+
+test('3D: addObject / removeObject keep ids unique and clear parents', () => {
+  const s = mk();
+  const L = M.addLayer(s.compositions.main, 'scene3d');
+  const a = M.addObject(L, 'sphere');
+  const b = M.addObject(L, 'sphere');
+  assert.notEqual(a.id, b.id);
+  b.parent = a.id;
+  M.removeObject(L, a.id);
+  assert.equal(L.objects.some((o) => o.id === a.id), false);
+  assert.equal(b.parent, undefined);
+  assert.equal(M.addObject(L, 'text').geometry.text, 'Text');
+  assert.equal(M.addObject(L, 'group').geometry, undefined);
+});

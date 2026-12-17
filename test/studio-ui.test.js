@@ -92,3 +92,19 @@ test('the viewer shows the rendered frame', async () => {
   assert.ok(lit > 0.95, `opaque share=${lit}`);
   assert.deepEqual(errors, []);
 });
+
+test('adding a 3D scene renders it in the viewer and shows the 3D panels', async () => {
+  await page.selectOption('#addlayer', 'scene3d');
+  await waitFor(() => onDisk().compositions.main.layers[0].type === 'scene3d');
+  const titles = await page.$$eval('#props h3', (els) => els.map((e) => e.textContent));
+  for (const t of ['Camera', 'Scene', 'Lights', 'Objects']) assert.ok(titles.includes(t), `missing ${t} in ${titles}`);
+  await page.selectOption('#props select:has(option[value="torus"])', 'torus');
+  await waitFor(() => onDisk().compositions.main.layers[0].objects.some((o) => o.id === 'torus1'));
+  await page.waitForFunction(() => {
+    const c = document.querySelector('canvas.view');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i + 1] < 140 && d[i + 2] > 90 && d[i + 2] < 200) return true; // the pink box
+    return false;
+  }, null, { timeout: 10000 });
+  assert.deepEqual(errors, []);
+});

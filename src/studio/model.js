@@ -96,11 +96,12 @@ export function animatedPaths(layer) {
     if (!node || typeof node !== 'object') return;
     for (const [k, v] of Object.entries(node)) {
       if (k === 'type' || k === 'id') continue;
-      if (Array.isArray(node) && path[0] !== 'effects' && path[0] !== 'masks') { walk(v, [...path, Number(k)], label); continue; }
+      if (Array.isArray(node) && !['effects', 'masks', 'objects', 'lights'].includes(path[0])) { walk(v, [...path, Number(k)], label); continue; }
       let l;
-      if (path[0] === 'effects' && path.length === 1) l = nice(v?.type ?? k);
+      if ((path[0] === 'objects' || path[0] === 'lights') && path.length === 1) l = v?.id ?? `${nice(v?.type ?? 'light')} light ${Number(k) + 1}`;
+      else if (path[0] === 'effects' && path.length === 1) l = nice(v?.type ?? k);
       else if (path[0] === 'masks' && path.length === 1) l = `Mask ${Number(k) + 1}`;
-      else if (path.length === 0 && (k === 'transform' || k === 'effects' || k === 'masks')) l = '';
+      else if (path.length === 0 && ['transform', 'effects', 'masks', 'objects', 'lights'].includes(k)) l = '';
       else l = label ? `${label} › ${nice(k)}` : nice(k);
       walk(v, [...path, Array.isArray(node) ? Number(k) : k], l);
     }
@@ -120,7 +121,44 @@ const TEMPLATES = {
   ellipse: () => ({ type: 'shape', shape: { kind: 'ellipse', size: [240, 240] }, fill: '#ffb020' }),
   text: () => ({ type: 'text', text: 'Text', fontSize: 96, color: '#ffffff' }),
   null: () => ({ type: 'null' }),
+  scene3d: () => ({
+    type: 'scene3d',
+    camera: { position: [0, 1.5, 7], target: [0, 0, 0], fov: 35 },
+    lights: [{ type: 'directional', position: [4, 8, 5], intensity: 2.5, castShadow: true }],
+    objects: [
+      { id: 'floor', geometry: { type: 'plane', size: [40, 40] }, material: { type: 'shadow', opacity: 0.4 }, rotation: [-90, 0, 0], position: [0, -1, 0] },
+      OBJECT_TEMPLATES.box('box1'),
+    ],
+  }),
 };
+
+const OBJECT_TEMPLATES = {
+  box: (id) => ({ id, geometry: { type: 'box', size: [1.5, 1.5, 1.5], radius: 0.15 }, material: { color: '#ff4f8b', roughness: 0.35 }, rotation: [0, 30, 0] }),
+  sphere: (id) => ({ id, geometry: { type: 'sphere', radius: 0.8 }, material: { color: '#dcdcff', metalness: 1, roughness: 0.15 } }),
+  torus: (id) => ({ id, geometry: { type: 'torus', radius: 0.8, tube: 0.25 }, material: { color: '#ffffff', transmission: 1, roughness: 0.05, thickness: 0.6 } }),
+  cylinder: (id) => ({ id, geometry: { type: 'cylinder', radiusTop: 0.6, radiusBottom: 0.6, height: 1.2 }, material: { color: '#8b5cf6' } }),
+  capsule: (id) => ({ id, geometry: { type: 'capsule', radius: 0.3, length: 0.8 }, material: { color: '#ffb38a' } }),
+  plane: (id) => ({ id, geometry: { type: 'plane', size: [3, 2] }, material: { color: '#ffffff' } }),
+  text: (id) => ({ id, geometry: { type: 'text', text: 'Text', size: 0.8, depth: 0.2 }, material: { color: '#ffffff', roughness: 0.3 } }),
+  group: (id) => ({ id }),
+};
+export const OBJECT_KINDS = Object.keys(OBJECT_TEMPLATES);
+
+/** Adds a 3D object to a scene3d layer. kind: box|sphere|torus|cylinder|capsule|plane|text|group. */
+export function addObject(layer, kind) {
+  const ids = new Set(layer.objects.map((o) => o.id));
+  let i = 1;
+  while (ids.has(`${kind}${i}`)) i++;
+  const o = OBJECT_TEMPLATES[kind](`${kind}${i}`);
+  layer.objects.push(o);
+  return o;
+}
+
+/** Removes a 3D object; its children move up to the scene root. */
+export function removeObject(layer, id) {
+  layer.objects = layer.objects.filter((o) => o.id !== id);
+  for (const o of layer.objects) if (o.parent === id) delete o.parent;
+}
 
 /** Adds a layer at the top of the stack. kind: solid|rect|ellipse|text|null|image|precomp. */
 export function addLayer(comp, kind, extra = {}) {
