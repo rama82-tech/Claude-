@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as M from '../src/studio/model.js';
+
+const mk = () => ({
+  version: 1, main: 'main',
+  compositions: { main: { width: 100, height: 100, fps: 30, duration: 60, layers: [
+    { id: 'a', type: 'solid', color: '#ff0000', transform: { opacity: 50 } },
+    { id: 'b', type: 'null', startOffset: 10 },
+  ] } },
+});
+
+test('getPath / setPath', () => {
+  const l = mk().compositions.main.layers[0];
+  assert.equal(M.getPath(l, ['transform', 'opacity']), 50);
+  M.setPath(l, ['transform', 'rotation'], 45);
+  assert.equal(l.transform.rotation, 45);
+  M.setPath(l, ['effects', 0, 'radius'], 3);
+  assert.deepEqual(l.effects, [{ radius: 3 }]);
+});
+
+test('toggleAnimated makes a key at layer time and back to a constant', () => {
+  const s = mk();
+  const b = s.compositions.main.layers[1];
+  M.toggleAnimated(b, ['transform', 'rotation'], 25, 0);
+  assert.deepEqual(b.transform.rotation, { keyframes: [{ t: 15, v: 0 }] });
+  M.setValue(b, ['transform', 'rotation'], 35, 90); // layer time 25
+  assert.deepEqual(b.transform.rotation.keyframes.map((k) => k.t), [15, 25]);
+  M.toggleAnimated(b, ['transform', 'rotation'], 20, null);
+  assert.equal(b.transform.rotation, 0); // layer time 10 is before the first key (15): holds its value
+});
+
+test('setValue on a constant sets it; on keyframes replaces or inserts at the frame', () => {
+  const a = mk().compositions.main.layers[0];
+  M.setValue(a, ['transform', 'opacity'], 5, 80);
+  assert.equal(a.transform.opacity, 80);
+  a.transform.opacity = { keyframes: [{ t: 0, v: 0 }, { t: 20, v: 100 }] };
+  M.setValue(a, ['transform', 'opacity'], 20, 70);
+  assert.deepEqual(a.transform.opacity.keyframes, [{ t: 0, v: 0 }, { t: 20, v: 70 }]);
+  M.setValue(a, ['transform', 'opacity'], 10, 30);
+  assert.deepEqual(a.transform.opacity.keyframes.map((k) => [k.t, k.v]), [[0, 0], [10, 30], [20, 70]]);
+});
+
+test('moveKey keeps order and refuses collisions; removeKey falls back to a constant', () => {
+  const a = mk().compositions.main.layers[0];
+  a.transform.opacity = { keyframes: [{ t: 0, v: 0 }, { t: 20, v: 100 }] };
+  assert.equal(M.moveKey(a, ['transform', 'opacity'], 0, 30), 1); // new index
+  assert.deepEqual(a.transform.opacity.keyframes.map((k) => k.t), [20, 30]);
+  assert.equal(M.moveKey(a, ['transform', 'opacity'], 0, 30), 0); // collision: stays
+  M.removeKey(a, ['transform', 'opacity'], 0);
+  M.removeKey(a, ['transform', 'opacity'], 0);
+  assert.equal(a.transform.opacity, 0);
+});
+
+test('setEase', () => {
+  const a = mk().compositions.main.layers[0];
+  a.transform.opacity = { keyframes: [{ t: 0, v: 0 }, { t: 20, v: 100 }] };
+  M.setEase(a, ['transform', 'opacity'], 0, 'easeOut');
+  assert.equal(a.transform.opacity.keyframes[0].ease, 'easeOut');
+  M.setEase(a, ['transform', 'opacity'], 0, 'linear');
+  assert.equal('ease' in a.transform.opacity.keyframes[0], false);
+});
+
+test('shiftLayer moves in/out/startOffset together; trimLayer clamps', () => {
+  const s = mk();
+  const b = s.compositions.main.layers[1];
+  M.shiftLayer(b, 5, 60);
+  assert.deepEqual([b.in, b.out, b.startOffset], [5, 65, 15]);
+  M.trimLayer(b, 'in', 70, 60);
+  assert.equal(b.in, 64);
+  M.trimLayer(b, 'out', 2, 60);
+  assert.equal(b.out, 65); // can't go below in + 1
+});
+
+test('animatedPaths lists keyframed properties with labels', () => {
+  const a = mk().compositions.main.layers[0];
+  a.transform.position = { keyframes: [{ t: 0, v: [0, 0] }, { t: 5, v: [1, 1] }] };
+  a.effects = [{ type: 'blur', radius: { keyframes: [{ t: 0, v: 1 }, { t: 3, v: 2 }] } }];
+  assert.deepEqual(M.animatedPaths(a).map((p) => p.label), ['Position', 'Blur › Radius']);
+});
+
+test('addLayer / deleteLayer / reorderLayer / uniqueId', () => {
+  const s = mk();
+  const comp = s.compositions.main;
+  const t = M.addLayer(comp, 'text');
+  assert.equal(comp.layers[0], t);
+  assert.equal(t.id, 'text1');
+  assert.equal(M.addLayer(comp, 'text').id, 'text2');
+  comp.layers.find((l) => l.id === 'a').parent = 'b';
+  comp.layers.find((l) => l.id === 'a').matte = { layer: 'b', mode: 'alpha' };
+  M.deleteLayer(comp, 'b');
+  const a = comp.layers.find((l) => l.id === 'a');
+  assert.equal(a.parent, undefined);
+  assert.equal(a.matte, undefined);
+  M.reorderLayer(comp, 'a', 0);
+  assert.equal(comp.layers[0].id, 'a');
+});
+
+test('renameLayer updates references', () => {
+  const comp = mk().compositions.main;
+  comp.layers[0].parent = 'b';
+  assert.equal(M.renameLayer(comp, 'b', 'ctrl'), true);
+  assert.equal(comp.layers[0].parent, 'ctrl');
+  assert.equal(M.renameLayer(comp, 'a', 'ctrl'), false); // taken
+});

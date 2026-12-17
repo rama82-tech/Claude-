@@ -1,0 +1,157 @@
+// Pure edit operations on a raw scene (the JSON as written, no defaults).
+// They mutate in place; the app snapshots for undo before calling them.
+// Shared with Node tests, so no DOM here.
+import { valueAt, isAnimated } from '../interpolate.js';
+
+export function getPath(obj, path) {
+  return path.reduce((o, k) => (o == null ? undefined : o[k]), obj);
+}
+
+export function setPath(obj, path, value) {
+  let o = obj;
+  for (let i = 0; i < path.length - 1; i++) {
+    o[path[i]] ??= typeof path[i + 1] === 'number' ? [] : {};
+    o = o[path[i]];
+  }
+  if (value === undefined) delete o[path[path.length - 1]];
+  else o[path[path.length - 1]] = value;
+}
+
+const lt = (layer, frame) => frame - (layer.startOffset ?? 0);
+const same = (a, b) => Math.abs(a - b) < 1e-6;
+
+/** Index of the keyframe at the layer time of `frame`, or -1. */
+export function keyIndexAt(layer, path, frame) {
+  const p = getPath(layer, path);
+  if (!isAnimated(p)) return -1;
+  return p.keyframes.findIndex((k) => same(k.t, lt(layer, frame)));
+}
+
+/** Stopwatch: constant -> one key at the current frame; keyframes -> constant (value now). */
+export function toggleAnimated(layer, path, frame, currentValue) {
+  const p = getPath(layer, path);
+  if (isAnimated(p)) setPath(layer, path, structuredClone(valueAt(p, lt(layer, frame))));
+  else setPath(layer, path, { keyframes: [{ t: lt(layer, frame), v: structuredClone(currentValue ?? p) }] });
+}
+
+/** Edits a value the way a compositor does: constants change, animated props get a key at `frame`. */
+export function setValue(layer, path, frame, value) {
+  const p = getPath(layer, path);
+  if (!isAnimated(p)) return setPath(layer, path, value);
+  const t = lt(layer, frame);
+  const i = p.keyframes.findIndex((k) => same(k.t, t));
+  if (i >= 0) p.keyframes[i].v = value;
+  else {
+    p.keyframes.push({ t, v: value });
+    p.keyframes.sort((a, b) => a.t - b.t);
+  }
+}
+
+/** Moves key `index` to layer time `t`. Returns its new index (unchanged on collision). */
+export function moveKey(layer, path, index, t) {
+  const ks = getPath(layer, path).keyframes;
+  t = Math.round(t);
+  if (ks.some((k, j) => j !== index && same(k.t, t))) return index;
+  const k = ks[index];
+  k.t = t;
+  ks.sort((a, b) => a.t - b.t);
+  return ks.indexOf(k);
+}
+
+/** Deletes a key; when none are left the property becomes the deleted key's value. */
+export function removeKey(layer, path, index) {
+  const p = getPath(layer, path);
+  const [k] = p.keyframes.splice(index, 1);
+  if (p.keyframes.length === 0) setPath(layer, path, k.v);
+}
+
+export function setEase(layer, path, index, ease) {
+  const k = getPath(layer, path).keyframes[index];
+  if (!ease || ease === 'linear') delete k.ease;
+  else k.ease = ease;
+}
+
+/** Slides the whole layer (in, out and its local time) by d frames. */
+export function shiftLayer(layer, d, compDuration) {
+  layer.in = (layer.in ?? 0) + d;
+  layer.out = (layer.out ?? compDuration) + d;
+  layer.startOffset = (layer.startOffset ?? 0) + d;
+}
+
+export function trimLayer(layer, edge, frame, compDuration) {
+  const inn = layer.in ?? 0, out = layer.out ?? compDuration;
+  frame = Math.round(frame);
+  if (edge === 'in') layer.in = Math.min(frame, out - 1);
+  else layer.out = Math.max(frame, inn + 1);
+}
+
+const LABELS = { anchor: 'Anchor', position: 'Position', scale: 'Scale', rotation: 'Rotation', opacity: 'Opacity' };
+const nice = (k) => LABELS[k] ?? String(k).replace(/^./, (c) => c.toUpperCase()).replace(/([A-Z])/g, ' $1').replace(/^ /, '');
+
+/** Every keyframed property of a layer: [{path, label}] in a stable order. */
+export function animatedPaths(layer) {
+  const out = [];
+  const walk = (node, path, label) => {
+    if (isAnimated(node)) return out.push({ path, label });
+    if (!node || typeof node !== 'object') return;
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'type' || k === 'id') continue;
+      if (Array.isArray(node) && path[0] !== 'effects' && path[0] !== 'masks') { walk(v, [...path, Number(k)], label); continue; }
+      let l;
+      if (path[0] === 'effects' && path.length === 1) l = nice(v?.type ?? k);
+      else if (path[0] === 'masks' && path.length === 1) l = `Mask ${Number(k) + 1}`;
+      else if (path.length === 0 && (k === 'transform' || k === 'effects' || k === 'masks')) l = '';
+      else l = label ? `${label} › ${nice(k)}` : nice(k);
+      walk(v, [...path, Array.isArray(node) ? Number(k) : k], l);
+    }
+  };
+  walk(layer, [], '');
+  return out;
+}
+
+export function uniqueId(comp, base) {
+  const ids = new Set(comp.layers.map((l) => l.id));
+  for (let i = 1; ; i++) if (!ids.has(`${base}${i}`)) return `${base}${i}`;
+}
+
+const TEMPLATES = {
+  solid: () => ({ type: 'solid', color: '#7c5cff' }),
+  rect: () => ({ type: 'shape', shape: { kind: 'rect', size: [300, 200], radius: 16 }, fill: '#ff4f8b' }),
+  ellipse: () => ({ type: 'shape', shape: { kind: 'ellipse', size: [240, 240] }, fill: '#ffb020' }),
+  text: () => ({ type: 'text', text: 'Text', fontSize: 96, color: '#ffffff' }),
+  null: () => ({ type: 'null' }),
+};
+
+/** Adds a layer at the top of the stack. kind: solid|rect|ellipse|text|null|image|precomp. */
+export function addLayer(comp, kind, extra = {}) {
+  const base = TEMPLATES[kind] ? TEMPLATES[kind]() : { type: kind };
+  const layer = { id: uniqueId(comp, kind === 'rect' || kind === 'ellipse' ? 'shape' : kind), ...base, ...extra };
+  comp.layers.unshift(layer);
+  return layer;
+}
+
+/** Removes a layer and any parent/matte references to it. */
+export function deleteLayer(comp, id) {
+  comp.layers = comp.layers.filter((l) => l.id !== id);
+  for (const l of comp.layers) {
+    if (l.parent === id) delete l.parent;
+    if (l.matte?.layer === id) delete l.matte;
+  }
+}
+
+export function reorderLayer(comp, id, index) {
+  const i = comp.layers.findIndex((l) => l.id === id);
+  const [l] = comp.layers.splice(i, 1);
+  comp.layers.splice(Math.max(0, Math.min(index, comp.layers.length)), 0, l);
+}
+
+/** Renames a layer and its references; false when the new id is taken or empty. */
+export function renameLayer(comp, id, newId) {
+  if (!newId || comp.layers.some((l) => l.id === newId)) return false;
+  for (const l of comp.layers) {
+    if (l.id === id) l.id = newId;
+    if (l.parent === id) l.parent = newId;
+    if (l.matte?.layer === id) l.matte.layer = newId;
+  }
+  return true;
+}
