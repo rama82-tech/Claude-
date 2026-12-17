@@ -14,9 +14,10 @@ renders preview stills the agent can look at, and renders the final video.
 - Real 3D (three.js): boxes with rounded edges, spheres, tori, cylinders, capsules, extruded 3D text and SVG logos,
   .glb models; PBR, glass and clearcoat materials; lights with soft shadows; studio environment lighting; a keyframed
   camera with depth of field. A 3D scene is a layer, so 2D effects, masks and mattes apply to it.
-- **Strata Studio**, a browser editor on the same JSON file: viewer, timeline with keyframes, properties panel and a
-  JSON tab. It saves as you edit and reloads when an agent changes the file.
+- **Strata Studio**, a browser editor on the same JSON file: viewer, timeline with keyframes, a graph editor for
+  speed curves (with one-click ease), properties panel and a JSON tab. It saves as you edit and reloads when an agent changes the file.
 - Keyframes on any property, with `linear`, `hold`, `easeIn`, `easeOut`, `easeInOut` or cubic-bezier easing.
+- Motion blur (shutter angle and samples per composition), so fast moves stay smooth.
 - Parenting, in/out points and time offsets.
 - Effects: blur, drop shadow, glow, brightness/contrast/saturation/hue, and color fill.
 - 17 blend modes, masks (add, subtract, intersect, feather, invert) and alpha/luma track mattes.

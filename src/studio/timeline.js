@@ -3,6 +3,7 @@
 import { isAnimated } from '../interpolate.js';
 import * as M from './model.js';
 import { h } from './ui.js';
+import { graphRow } from './graph.js';
 
 const TRANSFORM = ['anchor', 'position', 'scale', 'rotation', 'opacity'];
 const NAME_W = 280;
@@ -19,7 +20,8 @@ export function createTimeline(ctx, root) {
   const zoomInput = h('input', { type: 'range', min: 1, max: 12, step: 0.5, value: 1, title: 'Zoom' });
   zoomInput.addEventListener('input', () => { zoom = Number(zoomInput.value); render(); });
   const timecode = h('span.timecode');
-  head.append(timecode, h('span.grow'), h('span.dim', {}, 'zoom'), zoomInput);
+  const graphBtn = h('button.mini', { title: 'Graph editor: shape the speed of the selected property (G)', on: { click: () => { store.graph = !store.graph; render(); } } }, 'Graph');
+  head.append(timecode, h('span.grow'), graphBtn, h('span.dim', {}, 'zoom'), zoomInput);
 
   function computePpf() {
     const comp = store.ncomp;
@@ -170,7 +172,23 @@ export function createTimeline(ctx, root) {
         const l = ctx.rawLayer(r, L.id);
         M.toggleAnimated(l, path, store.frame, ctx.currentValue(L, path));
       }) } }, '⏱');
-    return h('div.row.prop', {}, h('div.name', {}, h('span.indent'), sw, h('span.plabel', {}, label)), track);
+    const isG = store.sel.prop && store.sel.layer === L.id && store.sel.prop.join('.') === path.join('.');
+    const plabel = h('span.plabel', { title: 'Click to show in the graph editor' }, label);
+    plabel.addEventListener('click', () => { ctx.select(L.id, null, { quiet: true }); store.sel.prop = path; if (animated) store.graph = true; render(); });
+    return h('div.row.prop', { class: isG ? 'gsel' : '' }, h('div.name', {}, h('span.indent'), sw, plabel), track);
+  }
+
+  // The property shown in the graph: the clicked property, else the selected
+  // key's, else the selected layer's first animated property.
+  function graphFor(comp) {
+    const L = ctx.selectedNorm();
+    const empty = (msg) => h('div.row.graph-row.empty-graph', {}, h('div.name', {}, h('span.dim', {}, 'Graph editor')), h('div.track', {}, h('div.graph-empty', {}, msg)));
+    if (!L) return empty('Select a layer, then click a property name to see its curve.');
+    const raw = ctx.rawLayer(store.raw, L.id);
+    const path = store.sel.prop ?? store.sel.key?.path ?? M.animatedPaths(raw)[0]?.path;
+    if (!path) return empty(`${L.id} has no keyframes yet.`);
+    const label = M.animatedPaths(raw).find((p) => p.path.join('.') === path.join('.'))?.label ?? path.filter((x) => x !== 'transform').join(' › ');
+    return graphRow(ctx, { L, path, label, comp, ppf });
   }
 
   function render() {
@@ -180,6 +198,8 @@ export function createTimeline(ctx, root) {
     computePpf();
     const content = h('div.tl-content', { style: { width: `${NAME_W + comp.duration * ppf + 24}px` } });
     content.append(ruler(comp));
+    graphBtn.classList.toggle('on', !!store.graph);
+    if (store.graph) content.append(graphFor(comp));
     comp.layers.forEach((L, i) => {
       const raw = rcomp.layers[i];
       content.append(layerRow(L, raw, i, comp));

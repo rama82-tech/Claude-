@@ -65,6 +65,50 @@ export function removeKey(layer, path, index) {
   if (p.keyframes.length === 0) setPath(layer, path, k.v);
 }
 
+// ---- easing as bezier handles ----------------------------------------------
+// A key's `ease` shapes the segment that leaves it: [x1, y1, x2, y2], where
+// (x1, y1) is the handle leaving this key and (x2, y2) the handle arriving at
+// the next one, both in the segment's 0..1 time and value.
+const LINEAR = [0, 0, 1, 1];
+const PRESET_BEZIER = { linear: LINEAR, easeIn: [0.42, 0, 1, 1], easeOut: [0, 0, 0.58, 1], easeInOut: [0.42, 0, 0.58, 1], hold: LINEAR };
+const bezierOf = (ease) => [...(Array.isArray(ease) ? ease : PRESET_BEZIER[ease ?? 'linear'])];
+const round2 = (v) => Math.round(v * 1000) / 1000;
+function storeBezier(k, b) {
+  const v = b.map(round2);
+  if (v.every((x, i) => x === LINEAR[i])) delete k.ease;
+  else k.ease = v;
+}
+
+/**
+ * One-click easing on key `index`. mode: 'both' (slow into and out of the key),
+ * 'in' (slow arriving), 'out' (slow leaving) or 'linear' (constant speed both sides).
+ */
+export function easeKey(layer, path, index, mode) {
+  const k = getPath(layer, path).keyframes;
+  const out = mode === 'both' || mode === 'out' || mode === 'linear';
+  const inn = mode === 'both' || mode === 'in' || mode === 'linear';
+  if (out && index < k.length - 1) {
+    const b = bezierOf(k[index].ease);
+    [b[0], b[1]] = mode === 'linear' ? [0, 0] : [0.33, 0];
+    storeBezier(k[index], b);
+  }
+  if (inn && index > 0) {
+    const b = bezierOf(k[index - 1].ease);
+    [b[2], b[3]] = mode === 'linear' ? [1, 1] : [0.67, 1];
+    storeBezier(k[index - 1], b);
+  }
+}
+
+/** Sets handle 1 (leaving key `seg`) or 2 (arriving at key seg+1) to [x, y]. */
+export function setHandle(layer, path, seg, which, [x, y]) {
+  const k = getPath(layer, path).keyframes[seg];
+  const b = bezierOf(k.ease);
+  const i = which === 1 ? 0 : 2;
+  b[i] = Math.max(0, Math.min(1, x));
+  b[i + 1] = y;
+  storeBezier(k, b);
+}
+
 export function setEase(layer, path, index, ease) {
   const k = getPath(layer, path).keyframes[index];
   if (!ease || ease === 'linear') delete k.ease;

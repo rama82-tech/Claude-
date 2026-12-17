@@ -24,6 +24,7 @@ let lastCoalesce = null, lastCommitAt = 0, assetsKey = '';
 
 const ctx = {
   store,
+  renderTimeline: () => timeline.render(),
   rawLayer: (raw, id) => raw.compositions[store.compId].layers.find((l) => l.id === id),
   selectedNorm: () => store.ncomp?.layers.find((l) => l.id === store.sel.layer) ?? null,
   currentValue(L, path) {
@@ -355,6 +356,11 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'Home') ctx.setFrame(0);
   else if (e.key === 'End' && comp) ctx.setFrame(comp.duration - 1);
   else if (e.key === 'Escape') ctx.select(null);
+  else if (e.key.toLowerCase() === 'e' && !mod && store.sel.key) {
+    const { layer, key } = store.sel;
+    ctx.commit((r) => M.easeKey(ctx.rawLayer(r, layer), key.path, key.index, 'both'));
+  }
+  else if (e.key.toLowerCase() === 'g' && !mod) { store.graph = !store.graph; timeline.render(); }
   else if (e.key === 'Delete' || e.key === 'Backspace') {
     const { layer, key } = store.sel;
     if (key) { ctx.commit((r) => M.removeKey(ctx.rawLayer(r, layer), key.path, key.index)); store.sel.key = null; properties.render(); }

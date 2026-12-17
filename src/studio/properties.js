@@ -96,6 +96,8 @@ export function createProperties(ctx, root) {
     return section(`Keyframe · ${sk.path.filter((x) => x !== 'transform').join(' › ')} @ t=${k.t}`,
       row('Ease out', select(EASE_CHOICES.map(([name], i) => [i, name]), current ? EASE_CHOICES.indexOf(current) : '',
         (i) => ctx.commit((r) => M.setEase(ctx.rawLayer(r, L.id), sk.path, sk.index, EASE_CHOICES[Number(i)][1])))),
+      row('Quick ease', h('div.btnrow', {}, ...[['Ease', 'both'], ['In', 'in'], ['Out', 'out'], ['Linear', 'linear']].map(([t, how]) =>
+        h('button.mini', { on: { click: () => ctx.commit((r) => M.easeKey(ctx.rawLayer(r, L.id), sk.path, sk.index, how)) } }, t)))),
       row('Value', h('code', {}, JSON.stringify(k.v))),
       row('', h('button', { on: { click: () => { ctx.commit((r) => M.removeKey(ctx.rawLayer(r, L.id), sk.path, sk.index)); store.sel.key = null; } } }, 'Delete keyframe')));
   }
@@ -262,7 +264,12 @@ export function createProperties(ctx, root) {
       L.matte && choice(L, ['matte', 'mode'], 'Matte mode', ['alpha', 'alphaInverted', 'luma', 'lumaInverted'], L.matte.mode),
       plain(L, ['in'], 'In frame', 'num', L.in),
       plain(L, ['out'], 'Out frame', 'num', L.out),
-      plain(L, ['startOffset'], 'Start offset', 'num', L.startOffset));
+      plain(L, ['startOffset'], 'Start offset', 'num', L.startOffset),
+      store.rawComp.motionBlur && row('Motion blur', (() => {
+        const c = h('input', { type: 'checkbox', checked: L.motionBlur !== false });
+        c.addEventListener('change', () => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), ['motionBlur'], c.checked ? undefined : false)));
+        return c;
+      })()));
   }
 
   function compSection() {
@@ -277,8 +284,18 @@ export function createProperties(ctx, root) {
         row('Background', c.background ? colorInput(c.background, set('background'))
           : h('button', { on: { click: () => set('background')('#000000') } }, '+ Add background')),
         c.background && row('', h('button', { on: { click: () => ctx.commit((r) => { delete r.compositions[store.compId].background; }) } }, 'Make transparent')),
+        row('Motion blur', (() => {
+          const cb = h('input', { type: 'checkbox', checked: !!c.motionBlur });
+          cb.addEventListener('change', () => ctx.commit((r) => {
+            const rc = r.compositions[store.compId];
+            if (cb.checked) rc.motionBlur = { samples: 8, shutter: 180 }; else delete rc.motionBlur;
+          }));
+          return cb;
+        })()),
+        c.motionBlur && row('Blur samples', scrubNumber('', c.motionBlur.samples ?? 8, (v) => ctx.commit((r) => { r.compositions[store.compId].motionBlur.samples = Math.max(2, Math.min(64, Math.round(v))); }, { coalesce: 'comp:mbs' }), { min: 2, max: 64 })),
+        c.motionBlur && row('Shutter angle°', scrubNumber('', c.motionBlur.shutter ?? 180, (v) => ctx.commit((r) => { r.compositions[store.compId].motionBlur.shutter = Math.max(0, Math.min(720, v)); }, { coalesce: 'comp:mbsh' }), { min: 0, max: 720 })),
         store.raw.main !== store.compId && row('', h('button', { on: { click: () => ctx.commit((r) => { r.main = store.compId; }) } }, 'Render this composition (set as main)'))),
-      h('p.hint', {}, 'Select a layer in the timeline to edit it. Drag in the viewer to move the selected layer. Space plays, ←/→ step a frame.'),
+      h('p.hint', {}, 'Select a layer in the timeline to edit it. Drag in the viewer to move the selected layer. Space plays, ←/→ step a frame. Click a property name in the timeline to open its graph (G); E eases the selected key. Playback previews without motion blur.'),
     ];
   }
 

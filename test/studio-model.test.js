@@ -129,3 +129,30 @@ test('3D: addObject / removeObject keep ids unique and clear parents', () => {
   assert.equal(M.addObject(L, 'text').geometry.text, 'Text');
   assert.equal(M.addObject(L, 'group').geometry, undefined);
 });
+
+test('easeKey: easy ease shapes both sides of a key; in/out/linear touch one side', () => {
+  const L = { id: 'x', type: 'null', transform: { position: { keyframes: [{ t: 0, v: [0, 0] }, { t: 10, v: [10, 0], ease: 'easeIn' }, { t: 20, v: [20, 0] }] } } };
+  const P = ['transform', 'position'];
+  M.easeKey(L, P, 1, 'both');
+  const k = L.transform.position.keyframes;
+  assert.deepEqual(k[0].ease, [0, 0, 0.67, 1]);      // arriving at key 1 slows down
+  assert.deepEqual(k[1].ease, [0.33, 0, 1, 1]);      // leaving key 1 speeds up (was easeIn: x2,y2 kept)
+  M.easeKey(L, P, 1, 'linear');
+  assert.equal(k[0].ease, undefined);
+  assert.equal(k[1].ease, undefined);
+  M.easeKey(L, P, 0, 'out');
+  assert.deepEqual(k[0].ease, [0.33, 0, 1, 1]);
+  M.easeKey(L, P, 2, 'in');
+  assert.deepEqual(k[1].ease, [0, 0, 0.67, 1]);
+  M.easeKey(L, P, 2, 'out');                          // the last key has no outgoing segment
+  assert.equal(k[2].ease, undefined);
+});
+
+test('setHandle edits one bezier handle of a segment; x stays in 0..1, y may overshoot', () => {
+  const L = { id: 'x', type: 'null', transform: { opacity: { keyframes: [{ t: 0, v: 0 }, { t: 10, v: 100 }] } } };
+  const P = ['transform', 'opacity'];
+  M.setHandle(L, P, 0, 1, [-0.5, 0.2]);
+  assert.deepEqual(L.transform.opacity.keyframes[0].ease, [0, 0.2, 1, 1]);
+  M.setHandle(L, P, 0, 2, [0.6, 1.4]);
+  assert.deepEqual(L.transform.opacity.keyframes[0].ease, [0, 0.2, 0.6, 1.4]);
+});

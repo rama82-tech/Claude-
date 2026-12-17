@@ -108,3 +108,29 @@ test('adding a 3D scene renders it in the viewer and shows the 3D panels', async
   }, null, { timeout: 10000 });
   assert.deepEqual(errors, []);
 });
+
+test('graph editor: shows the curves, eases keys and drags a handle; motion blur switch', async () => {
+  const s = onDisk();
+  s.compositions.main.layers.unshift({ id: 'mover', type: 'solid', color: '#ffffff', size: [10, 10],
+    transform: { position: { keyframes: [{ t: 0, v: [10, 10] }, { t: 20, v: [50, 30] }] } } });
+  writeFileSync(file, JSON.stringify(s, null, 2));
+  await page.waitForSelector('.row.layer .lname:text-is("mover")');
+  await page.evaluate(() => { const st = window.studio.store; st.sel = { layer: 'mover', key: null, prop: ['transform', 'position'] }; st.graph = false; });
+  await page.keyboard.press('g');
+  await page.waitForSelector('.graph-svg');
+  assert.equal(await page.locator('.graph-svg path.curve').count(), 2);
+  assert.equal(await page.locator('.graph-svg .handle').count(), 2);
+  await page.click('.graph-name button:text-is("Ease")');
+  await waitFor(() => JSON.stringify(onDisk().compositions.main.layers[0].transform.position.keyframes[0].ease) === '[0.33,0,0.67,1]');
+  const knob = page.locator('.graph-svg .handle[data-which="1"]');
+  const b = await knob.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 150, b.y - 20, { steps: 6 });
+  await page.mouse.up();
+  await waitFor(() => onDisk().compositions.main.layers[0].transform.position.keyframes[0].ease[0] > 0.4);
+  await page.keyboard.press('Escape');
+  await page.locator('.prow:has(label:text-is("Motion blur")) input[type=checkbox]').check();
+  await waitFor(() => JSON.stringify(onDisk().compositions.main.motionBlur) === '{"samples":8,"shutter":180}');
+  assert.deepEqual(errors, []);
+});

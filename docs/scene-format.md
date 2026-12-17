@@ -18,6 +18,7 @@ Read this once, write a scene, then **validate → preview → fix → render**.
       "width": 1920, "height": 1080, "fps": 30,
       "duration": 90,                           // frames
       "background": "#0b0d17",                  // optional; omitted = transparent
+      "motionBlur": { "samples": 8, "shutter": 180 }, // optional: blur moving layers
       "layers": [ /* index 0 is the TOP layer */ ]
     }
   }
@@ -29,6 +30,15 @@ Read this once, write a scene, then **validate → preview → fix → render**.
 - `in` / `out`: comp frames where the layer is visible; `out` is exclusive. Default: whole comp.
 - `startOffset`: comp frame where the layer's own time 0 is. **Keyframe `t` values are layer time**,
   so shifting `startOffset` slides a layer's whole animation. A precomp or video starts playing at `startOffset`.
+
+## Motion blur
+Without motion blur every frame is perfectly sharp, so fast moves look like they jump. Add
+`"motionBlur": { "samples": 8, "shutter": 180 }` to a composition and every moving layer is rendered at `samples`
+moments inside the shutter and blended. `shutter` is in degrees: 180 blurs over half a frame of motion (film look),
+360 over a whole frame. Use more samples (12–16) for very fast moves. Layers that don't change over time are drawn once,
+so blur costs time only where things move. A layer opts out with `"motionBlur": false`, for flickering textures like
+film grain or anything that should stay crisp. A precomp layer that moves blurs its contents too.
+Rendering takes up to `samples` times longer, so preview without it and turn it on for the final render.
 
 ## Animatable values
 Any property marked *(anim)* takes either a constant or keyframes:
@@ -156,6 +166,9 @@ own animation, effects and parent. Typical use: text sliding up from behind an i
 
 ## Tips
 - Ease almost everything (`easeOut` for entrances, `easeIn` for exits). Linear motion looks mechanical.
+- For smooth motion: turn on `motionBlur` for the final render, and avoid stopping and restarting mid-move (a middle
+  keyframe with easing on both sides makes the object halt there). Very sharp curves such as `[0.16, 1, 0.3, 1]` cover
+  most of the distance in 2–3 frames, which reads as a jump unless motion blur is on.
 - Stagger entrances by 3–6 frames, and hold the finished state for at least 1 s.
 - Keep text inside a 5 % safe margin. Check the last frame of the preview.
 - Use `null` parents to animate groups, and `precomp` to reuse a piece several times.

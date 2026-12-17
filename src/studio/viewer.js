@@ -79,7 +79,8 @@ export function createViewer(ctx, root) {
       const comp = store.ncomp;
       if (!comp) break;
       try {
-        const c = await R.renderComp(store.compId, store.frame, store.res);
+        // Motion blur multiplies render time, so playback previews without it.
+        const c = await R.renderComp(store.compId, store.frame, store.res, { motionBlur: !store.playing });
         if (canvas.width !== c.width || canvas.height !== c.height) {
           canvas.width = c.width;
           canvas.height = c.height;
