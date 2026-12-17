@@ -151,3 +151,27 @@ test('expressions and text animators from the properties panel', async () => {
   assert.equal(await page.locator('.prow:has(label:text-is("Shape"))').count(), 1);
   assert.deepEqual(errors, []);
 });
+
+test('puppet pins: click to stick pins in, drag one in the viewer', async () => {
+  await page.locator('.row.layer .lname:text-is("bg")').click();
+  const frameBox = await page.locator('canvas.overlay').boundingBox();
+  const at = (fx, fy) => [frameBox.x + frameBox.width * fx, frameBox.y + frameBox.height * fy];
+  for (const [fx, fy] of [[0.25, 0.5], [0.75, 0.5]]) {
+    await page.locator('button:text-is("+ Stick in a pin…")').first().click();
+    await page.mouse.click(...at(fx, fy));
+  }
+  const bg = () => onDisk().compositions.main.layers.find((l) => l.id === 'bg');
+  await waitFor(() => bg().puppet?.pins.length === 2);
+  const [p1, p2] = bg().puppet.pins;
+  assert.ok(p2.at[0] > p1.at[0] + 5, `pins placed left and right: ${JSON.stringify(bg().puppet)}`);
+  // drag the right pin down
+  const [x, y] = at(0.75, 0.5);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 40, { steps: 5 });
+  await page.mouse.up();
+  await waitFor(() => bg().puppet.pins[1].position?.[1] > p2.at[1] + 3);
+  assert.deepEqual(bg().transform?.position, undefined, 'the layer itself did not move');
+  assert.equal(await page.locator('.prow:has(label:text-is("pin2"))').count(), 1);
+  assert.deepEqual(errors, []);
+});

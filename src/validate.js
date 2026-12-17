@@ -84,6 +84,15 @@ function checkReferences(scene, errors) {
         if (!a) errors.push(`${p(i, 'asset')}: unknown asset "${l.asset}"`);
         else if (a.type !== l.type) errors.push(`${p(i, 'asset')}: asset "${l.asset}" is a ${a.type}, layer needs a ${l.type}`);
       }
+      if (l.puppet) {
+        if (l.type === 'null') errors.push(`${p(i, 'puppet')}: a null layer has no picture to bend`);
+        const pins = new Set();
+        l.puppet.pins.forEach((pin, j) => {
+          if (pin.id === undefined) return;
+          if (pins.has(pin.id)) errors.push(`${p(i, 'puppet', 'pins', j, 'id')}: duplicate pin id "${pin.id}"`);
+          pins.add(pin.id);
+        });
+      }
       (l.animators ?? []).forEach((A, j) => {
         if (A.range && A.stagger) errors.push(`${p(i, 'animators', j)}: use either range or stagger, not both`);
       });

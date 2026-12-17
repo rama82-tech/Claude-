@@ -10,6 +10,7 @@
 //
 // Shared by Node (validation) and the browser renderer: no Node or DOM APIs.
 import { isExpr, isAnimated, attachExpr, valueAt, keyValueAt, baseValue, easeFn, lerp, toHex, isHexColor } from './interpolate.js';
+import { layerMatrix, multiply, apply } from './transform.js';
 
 // ---- lexer -----------------------------------------------------------------
 
@@ -20,9 +21,11 @@ class ExprError extends Error {}
 
 function lex(src) {
   const out = [];
-  let i = 0;
+  let i = 0, nl = false;
+  const push = (t) => { t.nl = nl; nl = false; out.push(t); };
   while (i < src.length) {
     const c = src[i];
+    if (c === '\n') { nl = true; i++; continue; }
     if (/\s/.test(c)) { i++; continue; }
     if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
     if (c === '/' && src[i + 1] === '*') {
@@ -32,7 +35,7 @@ function lex(src) {
       continue;
     }
     const num = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(src.slice(i));
-    if (num) { out.push({ k: 'num', v: Number(num[0]), at: i }); i += num[0].length; continue; }
+    if (num) { push({ k: 'num', v: Number(num[0]), at: i }); i += num[0].length; continue; }
     if (c === '"' || c === "'") {
       let s = '', j = i + 1;
       for (; j < src.length && src[j] !== c; j++) {
@@ -42,18 +45,18 @@ function lex(src) {
         } else s += src[j];
       }
       if (j >= src.length) throw new ExprError(`unclosed string at ${i}`);
-      out.push({ k: 'str', v: s, at: i });
+      push({ k: 'str', v: s, at: i });
       i = j + 1;
       continue;
     }
     const id = /^[A-Za-z_$][\w$]*/.exec(src.slice(i));
-    if (id) { out.push({ k: KEYWORDS.has(id[0]) ? id[0] : 'id', v: id[0], at: i }); i += id[0].length; continue; }
+    if (id) { push({ k: KEYWORDS.has(id[0]) ? id[0] : 'id', v: id[0], at: i }); i += id[0].length; continue; }
     const p = PUNCT.find((q) => src.startsWith(q, i));
     if (!p) throw new ExprError(`unexpected "${c}" at ${i}`);
-    out.push({ k: p, at: i });
+    push({ k: p, at: i });
     i += p.length;
   }
-  out.push({ k: 'end', at: src.length });
+  push({ k: 'end', at: src.length });
   return out;
 }
 
@@ -97,6 +100,8 @@ export function parseExpr(src) {
     for (;;) {
       const t = peek();
       if (t.k === '.') { next(); const n = expect('id'); e = { k: 'mem', obj: e, name: n.v, at: n.at }; }
+      // A "[" or "(" that starts a new line starts a new statement, not an index or call.
+      else if ((t.k === '[' || t.k === '(') && t.nl) return e;
       else if (t.k === '[') { next(); const i = expr(); expect(']'); e = { k: 'idx', obj: e, index: i }; }
       else if (t.k === '(') {
         next();
@@ -333,7 +338,7 @@ let depth = 0;
  * property node, so valueAt() evaluates it. A bad expression throws (with its
  * JSON path) when it is evaluated.
  */
-export function compileScene(scene) {
+export function compileScene(scene, { contentSize = () => [0, 0] } = {}) {
   for (const [cid, comp] of Object.entries(scene.compositions)) {
     const byId = new Map(comp.layers.map((l) => [l.id, l]));
     const compRec = Object.freeze({ width: comp.width, height: comp.height, fps: comp.fps, duration: comp.duration / comp.fps, frames: comp.duration, id: cid });
@@ -357,7 +362,16 @@ export function compileScene(scene) {
       for (const k of ['position', 'scale', 'rotation', 'opacity']) Object.defineProperty(rec, k, { get: () => get(tr[k]), enumerable: true });
       Object.defineProperty(rec, 'anchor', { get: () => (tr.anchor === null ? [0, 0] : get(tr.anchor)), enumerable: true });
       Object.defineProperty(rec, 'parent', { get: () => (L.parent ? recordOf(byId.get(L.parent), f) : null), enumerable: true });
+      // A point in this layer's space, in composition pixels (through all parents).
+      rec.toComp = (pt = [0, 0]) => apply(worldOf(L, f), pt);
       return Object.freeze(rec);
+    };
+
+    const worldOf = (L, f) => {
+      const lt = f - L.startOffset, t = L.transform;
+      const anchor = t.anchor === null ? contentSize(L).map((v) => v / 2) : valueAt(t.anchor, lt);
+      const m = layerMatrix({ anchor, position: valueAt(t.position, lt), scale: valueAt(t.scale, lt), rotation: valueAt(t.rotation, lt) });
+      return L.parent ? multiply(worldOf(byId.get(L.parent), f), m) : m;
     };
 
     comp.layers.forEach((L, index) => {

@@ -237,6 +237,43 @@ export async function drawContent(L, lt, x, env) {
   }
 }
 
+/** SVG path bounds [x, y, w, h]. */
+function pathBox(d) {
+  pathLength('M0,0');
+  svgPath.setAttribute('d', d);
+  const b = svgPath.getBBox();
+  return [b.x, b.y, b.width, b.height];
+}
+
+/**
+ * Where a layer's picture lies in layer space, [x, y, w, h], for warping it
+ * (puppet pins). Includes room for strokes; null for layers without a picture.
+ */
+export function contentBounds(L, lt, env) {
+  switch (L.type) {
+    case 'shape': {
+      const g = L.shape;
+      const sw = L.stroke ? valueAt(L.stroke.width ?? 2, lt) / 2 + 1 : 1;
+      const [x, y, w, h] = g.kind === 'path' ? pathBox(valueAt(g.d, lt)) : (([w0, h0]) => [-w0 / 2, -h0 / 2, w0, h0])(valueAt(g.size ?? [100, 100], lt));
+      return [x - sw, y - sw, w + 2 * sw, h + 2 * sw];
+    }
+    case 'text': {
+      const x = newCanvas(1, 1).getContext('2d');
+      const size = valueAt(L.fontSize, lt);
+      x.font = fontString(L, lt);
+      x.letterSpacing = `${valueAt(L.tracking, lt)}px`;
+      const lines = String(valueAt(L.text, Math.round(lt))).split('\n');
+      const w = Math.max(1, ...lines.map((s) => x.measureText(s).width));
+      const h = lines.length * size * L.lineHeight;
+      const m = size * 0.35 + (L.stroke ? valueAt(L.stroke.width ?? 2, lt) : 0);
+      const x0 = L.align === 'center' ? -w / 2 : L.align === 'right' ? -w : 0;
+      return [x0 - m, -h / 2 - m, w + 2 * m, h + 2 * m];
+    }
+    case 'null': return null;
+    default: return [0, 0, ...contentSize(L, env)];
+  }
+}
+
 /** Natural content box size, used when anchor is null (auto-center). */
 export function contentSize(L, env) {
   switch (L.type) {

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "main": "plate",
+  "compositions": {
+    "plate": {
+      "width": 1280, "height": 720, "fps": 30, "duration": 90, "background": "#16b04a",
+      "layers": [
+        {
+          "id": "marker", "type": "shape", "shape": { "kind": "path", "d": "M-16,-16L16,16M16,-16L-16,16" }, "stroke": { "color": "#111111", "width": 6, "cap": "round" },
+          "parent": "card"
+        },
+        {
+          "id": "card", "type": "shape", "shape": { "kind": "rect", "size": [70, 70], "radius": 8 }, "fill": "#f4f4f0",
+          "transform": {
+            "position": { "keyframes": [{ "t": 0, "v": [250, 190], "ease": "easeInOut" }, { "t": 45, "v": [640, 300], "ease": "easeInOut" }, { "t": 89, "v": [1010, 210] }] },
+            "rotation": { "keyframes": [{ "t": 0, "v": -8 }, { "t": 89, "v": 14 }] }
+          }
+        },
+        { "id": "head", "type": "shape", "shape": { "kind": "ellipse", "size": [150, 180] }, "fill": "#e2b08c", "parent": "body", "transform": { "position": [0, -320] } },
+        {
+          "id": "body", "type": "shape", "shape": { "kind": "rect", "size": [300, 460], "radius": 140 }, "fill": "#2b3566",
+          "transform": { "position": { "expr": "wiggle(0.6, 14)", "value": [640, 620] }, "rotation": { "expr": "4 * sin(time * 1.3)" } }
+        }
+      ]
+    }
+  }
+}

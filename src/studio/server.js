@@ -140,6 +140,23 @@ export async function startStudio(scenePath, { port = 4173, host = '127.0.0.1' }
           rendering = false;
         }
       }
+      if (url.pathname === '/api/track' && req.method === 'POST') {
+        if (rendering) return json(res, 409, { error: 'busy rendering' });
+        const { comp, layer, at, from, to, name } = await body(req);
+        rendering = true;
+        try {
+          const { trackInScene } = await import('../track.js');
+          const r = await trackInScene(file, { comp, layer, at, from, to, name, onProgress: (done, total) => send('track', { done, total }) });
+          const text = await readFile(file, 'utf8');
+          lastText = text;
+          send('changed', await snapshot(text));
+          return json(res, 200, { name: r.name, frames: r.frames, lowConfidence: r.lowConfidence });
+        } catch (e) {
+          return json(res, 400, { error: e.message });
+        } finally {
+          rendering = false;
+        }
+      }
       res.writeHead(404);
       res.end('not found');
     } catch (e) {

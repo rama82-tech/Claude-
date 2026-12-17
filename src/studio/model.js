@@ -285,3 +285,19 @@ export function renameLayer(comp, id, newId) {
   }
   return true;
 }
+
+// ---- puppet pins ---------------------------------------------------------------
+/** Sticks a new pin into the layer at layer-space point `at` (rounded to 0.1 px). */
+export function addPin(layer, at) {
+  const p = (layer.puppet ??= { pins: [] });
+  const ids = new Set(p.pins.map((x) => x.id));
+  let i = 1;
+  while (ids.has(`pin${i}`)) i++;
+  p.pins.push({ id: `pin${i}`, at: at.map((v) => Math.round(v * 10) / 10) });
+  return p.pins.length - 1;
+}
+
+export function removePin(layer, index) {
+  layer.puppet.pins.splice(index, 1);
+  if (!layer.puppet.pins.length) delete layer.puppet;
+}

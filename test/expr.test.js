@@ -127,3 +127,10 @@ test('expr: a runtime type error names the property', () => {
   const L = scene([nul('a', { rotation: { expr: '[1, 2] / [1, 2, 3]' } })]);
   assert.throws(() => at(L, 0, 'rotation', 0), /layers\[0\]\.transform\.rotation\.expr: cannot use "\/"/);
 });
+
+test('expr: a line starting with [ or ( is a new statement', () => {
+  const L = scene([nul('a', { scale: { expr: 'let s = 100 + 2 * 3\n[s, s]' }, rotation: { expr: 'let a = 4\n(a + 1) * 2' }, opacity: { expr: '[10, 20, 30]\n[1]' } })]);
+  assert.deepEqual(at(L, 0, 'scale', 0), [106, 106]);
+  assert.equal(at(L, 0, 'rotation', 0), 10);
+  assert.deepEqual(at(L, 0, 'opacity', 0), [1], 'the last statement wins');
+});

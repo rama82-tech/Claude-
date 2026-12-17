@@ -69,6 +69,17 @@ export function createViewer(ctx, root) {
     o.font = '11px ui-monospace, monospace';
     o.fillStyle = '#ff4f8b';
     o.fillText(L.id, x + 10, y - 10);
+    let pins = [];
+    try { pins = pinsOnScreen(L); } catch {}
+    for (const pin of pins) {
+      o.beginPath();
+      o.arc(pin.x, pin.y, 5, 0, Math.PI * 2);
+      o.fillStyle = '#facc15';
+      o.fill();
+      o.strokeStyle = '#1a1823';
+      o.lineWidth = 1.5;
+      o.stroke();
+    }
   }
 
   async function draw() {
@@ -98,12 +109,61 @@ export function createViewer(ctx, root) {
     busy = false;
   }
 
-  // Drag anywhere on the picture to move the selected layer.
+  // Screen point -> composition pixels -> the layer's own space.
+  const compPoint = (ev) => {
+    const r = overlay.getBoundingClientRect();
+    return [(ev.clientX - r.left) / store.viewScale, (ev.clientY - r.top) / store.viewScale];
+  };
+  const invert = ([a, b, c, d, e, f], [x, y]) => {
+    const det = a * d - b * c || 1e-9;
+    x -= e; y -= f;
+    return [(d * x - c * y) / det, (-b * x + a * y) / det];
+  };
+  const layerPoint = (L, ev) => invert(world(L, store.frame, new Map(store.ncomp.layers.map((l) => [l.id, l]))), compPoint(ev));
+  /** Screen positions of the selected layer's puppet pins, [{i, x, y}]. */
+  function pinsOnScreen(L) {
+    if (!L.puppet) return [];
+    const m = world(L, store.frame, new Map(store.ncomp.layers.map((l) => [l.id, l])));
+    const lt = store.frame - L.startOffset;
+    return L.puppet.pins.map((p, i) => {
+      const [x, y] = apply(m, valueAt(p.position, lt));
+      return { i, x: x * store.viewScale, y: y * store.viewScale };
+    });
+  }
+  ctx.pinsOnScreen = () => { const L = ctx.selectedNorm(); return L ? pinsOnScreen(L) : []; };
+
+  // Drag anywhere on the picture to move the selected layer (or one of its puppet pins).
   stage.addEventListener('pointerdown', (e) => {
     const L = ctx.selectedNorm();
     if (!L || e.button !== 0 || !store.ncomp) return;
     e.preventDefault();
+    if (store.pick?.layer === L.id) {
+      const pick = store.pick;
+      store.pick = null;
+      stage.classList.remove('picking');
+      const pt = layerPoint(L, e);
+      if (pick.kind === 'pin') ctx.commit((raw) => { M.addPin(ctx.rawLayer(raw, L.id), pt); });
+      if (pick.kind === 'track') ctx.track(L, pt);
+      return;
+    }
     stage.setPointerCapture(e.pointerId);
+    const r = overlay.getBoundingClientRect();
+    const hit = pinsOnScreen(L).find((p) => Math.hypot(p.x - (e.clientX - r.left), p.y - (e.clientY - r.top)) < 9);
+    if (hit) {
+      const key = `pin:${L.id}:${Date.now()}`;
+      const move = (ev) => {
+        const v = layerPoint(L, ev).map((c) => Math.round(c * 10) / 10);
+        ctx.commit((raw) => M.setValue(ctx.rawLayer(raw, L.id), ['puppet', 'pins', hit.i, 'position'], store.frame, v), { coalesce: key, live: true });
+      };
+      const up = () => {
+        stage.removeEventListener('pointermove', move);
+        stage.removeEventListener('pointerup', up);
+        ctx.commit(() => {}, { coalesce: key });
+      };
+      stage.addEventListener('pointermove', move);
+      stage.addEventListener('pointerup', up);
+      return;
+    }
     const byId = new Map(store.ncomp.layers.map((l) => [l.id, l]));
     const [a, b, c, d] = parentMatrix(L, byId);
     const det = a * d - b * c || 1;

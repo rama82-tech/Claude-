@@ -23,6 +23,11 @@ export function fillDefaults(scene) {
       l.motionBlur ??= true;
       l.effects ??= [];
       l.masks ??= [];
+      if (l.puppet) {
+        l.puppet.mesh ??= 16;
+        l.puppet.rigidity ??= 1;
+        for (const pin of l.puppet.pins) pin.position ??= [...pin.at];
+      }
       const t = (l.transform ??= {});
       // null anchor = "center of the content box" (resolved at render time, when image sizes are known).
       t.anchor ??= CONTENT_BOX.has(l.type) ? null : [0, 0];

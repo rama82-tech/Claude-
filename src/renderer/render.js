@@ -4,7 +4,9 @@ import { valueAt, cssColor, isExpr } from '../interpolate.js';
 import { compileScene } from '../expr.js';
 import { unitsOf, staggerWindow } from '../textanim.js';
 import { layerMatrix, multiply } from '../transform.js';
-import { drawContent, contentSize } from './layers.js';
+import { drawContent, contentSize, contentBounds } from './layers.js';
+import { drawMesh } from './gl.js';
+import { puppetMesh } from '../puppet.js';
 import { newCanvas } from './canvas.js';
 import { beginAccum } from './accum.js';
 import { applyEffects } from './effects.js';
@@ -67,11 +69,11 @@ const env = {
 
 /** Swaps in an edited scene that uses the same assets (Studio live editing). */
 export function setScene(s) {
-  scene = compileScene(s);
+  scene = compileScene(s, { contentSize: (L) => contentSize(L, env) });
 }
 
 export async function init(s, m) {
-  scene = compileScene(s);
+  scene = compileScene(s, { contentSize: (L) => contentSize(L, env) });
   manifest = m;
   images.clear();
   videoCache.clear();
@@ -119,10 +121,36 @@ async function renderLayer(comp, L, f, scale, byId, compId, sampled = false, inh
   const m = multiply([scale, 0, 0, scale, 0, 0], worldMatrix(L, f, byId));
   x.setTransform(...m);
   const layerEnv = { ...env, comp, compId, scale, f, sampled, inheritBlur, times3d };
-  await drawContent(L, lt, x, layerEnv);
+  if (L.puppet) await drawPuppet(L, lt, x, layerEnv, m);
+  else await drawContent(L, lt, x, layerEnv);
   if (L.masks.length) applyMasks(c, L, lt, m, layerEnv);
   const out = applyEffects(c, L.effects, lt, scale);
   return { canvas: out, opacity: Math.max(0, Math.min(100, valueAt(L.transform.opacity, lt))) / 100 };
+}
+
+/**
+ * Draws the layer's content bent by its puppet pins: the content is drawn
+ * into its own canvas, laid on a mesh, and the mesh is moved by the pins.
+ */
+async function drawPuppet(L, lt, x, layerEnv, m) {
+  const box = contentBounds(L, lt, layerEnv);
+  if (!box || box[2] <= 0 || box[3] <= 0) return;
+  // Device pixels per layer unit, so the bent picture is as sharp as an unbent one.
+  const k = Math.min(4, Math.max(0.05, Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))));
+  const src = newCanvas(Math.max(1, Math.ceil(box[2] * k)), Math.max(1, Math.ceil(box[3] * k)));
+  const sx = src.getContext('2d');
+  sx.setTransform(k, 0, 0, k, -box[0] * k, -box[1] * k);
+  await drawContent(L, lt, sx, layerEnv);
+  const pins = L.puppet.pins.map((p) => ({ from: p.at, to: valueAt(p.position, lt) }));
+  const mesh = puppetMesh(box, pins, { cell: L.puppet.mesh, rigidity: L.puppet.rigidity });
+  const pad = 2 / k;
+  let [bx, by, bw, bh] = mesh.bounds;
+  bx -= pad; by -= pad; bw += 2 * pad; bh += 2 * pad;
+  const ow = Math.ceil(bw * k), oh = Math.ceil(bh * k);
+  if (ow > 8192 || oh > 8192) throw new Error(`layer "${L.id}": puppet pins pull the picture too far (${ow}x${oh} px)`);
+  const pos = mesh.moved.map((v, i) => (v - (i % 2 ? by : bx)) * k);
+  const warped = drawMesh(src, pos, mesh.uvs, mesh.indices, ow, oh);
+  x.drawImage(warped, bx, by, ow / k, oh / k);
 }
 
 const active = (L, f) => f >= L.in && f < L.out;

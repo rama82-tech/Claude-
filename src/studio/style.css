@@ -164,3 +164,4 @@ button.mini.on { background: var(--violet); color: #fff; border-color: var(--vio
 .ed > .vec { flex: 1 1 0; min-width: 0; display: flex; gap: 2px; }
 .ed > .vec .numwrap { flex: 1 1 0; min-width: 0; }
 .ed > .vec input.num { width: 100%; min-width: 0; }
+.stage.picking { cursor: crosshair; }

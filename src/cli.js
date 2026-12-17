@@ -18,6 +18,9 @@ Usage:
   strata validate <scene.json>
   strata preview  <scene.json> [--frames 0,30,60] [--out DIR] [--scale 0.5] [--no-sheet]
   strata render   <scene.json> -o <out.mp4|.webm|.mov|.gif|dir/> [--from N] [--to N] [--scale 1]
+  strata track    <scene.json> --layer <video layer id> --at x,y [--from N] [--to N] [--name track1]
+                  [--comp id] [--patch 31] [--search 40]
+                  follow a point in a video; writes its path into the scene as a null layer
   strata studio   <scene.json> [--port 4173]   open the visual editor in your browser
   strata schema   [--json]     print the scene format guide (or JSON Schema)
 
@@ -38,6 +41,12 @@ async function main(argv) {
       'no-sheet': { type: 'boolean' },
       json: { type: 'boolean' },
       port: { type: 'string' },
+      layer: { type: 'string' },
+      at: { type: 'string' },
+      name: { type: 'string' },
+      comp: { type: 'string' },
+      patch: { type: 'string' },
+      search: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -55,6 +64,26 @@ async function main(argv) {
     console.log(`Strata Studio: ${s.url}  (editing ${resolve(file)}; Ctrl+C to stop)`);
     await new Promise((r) => process.once('SIGINT', r));
     await s.close();
+    return 0;
+  }
+
+  if (cmd === 'track') {
+    if (!file) throw new Error('track: missing <scene.json>');
+    if (!o.layer || !o.at) throw new Error('track: needs --layer <video layer id> and --at x,y (video pixels on the first frame)');
+    const at = nums(o.at);
+    if (at.length !== 2 || at.some((v) => !Number.isFinite(v))) throw new Error('track: --at must be x,y');
+    const { trackInScene } = await import('./track.js');
+    const tty = process.stderr.isTTY;
+    const r = await trackInScene(file, {
+      layer: o.layer, at, comp: o.comp, name: o.name,
+      from: o.from !== undefined ? Number(o.from) : undefined, to: o.to !== undefined ? Number(o.to) : undefined,
+      patch: o.patch ? Number(o.patch) : undefined, search: o.search ? Number(o.search) : undefined,
+      onProgress: tty ? (d, t) => process.stderr.write(`\rtracking ${d}/${t}`) : undefined,
+    });
+    if (tty) process.stderr.write('\n');
+    console.log(`tracked ${r.frames} frames into null layer "${r.name}" (parented to "${o.layer}")`);
+    if (r.lowConfidence.length) console.error(`warning: weak match on frames ${r.lowConfidence.join(', ')}; check them, or pick a more distinct point`);
+    console.log(`attach a layer: "position": { "expr": "layer('${r.name}').toComp([0, 0])" }`);
     return 0;
   }
 

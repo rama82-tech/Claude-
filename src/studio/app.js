@@ -64,6 +64,21 @@ const ctx = {
     lastCommitAt = now;
     changed({ live });
   },
+  /** Next click on the picture (selected layer) places a puppet pin or picks a point to track. */
+  pick(kind) {
+    store.pick = { kind, layer: store.sel.layer };
+    document.querySelector('.stage')?.classList.add('picking');
+    toast(kind === 'pin' ? 'Click on the picture to stick a pin in.' : 'Click the point to follow: a corner, a mark or an edge crossing.');
+  },
+  async track(L, at) {
+    if (store.dirty) await save();
+    toast('Tracking…', 1500);
+    const res = await fetch('api/track', { method: 'POST', body: JSON.stringify({ comp: store.compId, layer: L.id, at, from: store.frame - L.startOffset }) });
+    const j = await res.json();
+    if (!res.ok) return toast(`Tracking failed: ${j.error}`, 5000);
+    toast(`Tracked ${j.frames} frames into "${j.name}". Stick a layer to it with the ƒ on its Position: layer('${j.name}').toComp([0, 0])`
+      + (j.lowConfidence.length ? `. Weak match on frames ${j.lowConfidence.slice(0, 8).join(', ')}${j.lowConfidence.length > 8 ? '…' : ''}.` : ''), 7000);
+  },
   setFrame(f, { quiet } = {}) {
     const comp = store.ncomp;
     if (!comp) return;
@@ -405,6 +420,10 @@ events.addEventListener('changed', async (e) => {
   bar.replaceChildren(h('span', {}, 'The scene file was changed on disk (by an agent or another editor).'),
     h('button', { on: { click: async () => { bar.hidden = true; await load(snap, { keepView: true }); } } }, 'Load theirs'),
     h('button', { on: { click: () => { bar.hidden = true; store.dirty = true; save(); } } }, 'Keep mine'));
+});
+events.addEventListener('track', (e) => {
+  const d = JSON.parse(e.data);
+  $('#rmsg').textContent = d.done < d.total ? `Tracking frame ${d.done} / ${d.total}` : '';
 });
 events.addEventListener('render', (e) => {
   const d = JSON.parse(e.data);

@@ -49,6 +49,19 @@ const effect = z.discriminatedUnion('type', [
     hueRotate: anim(num).optional().describe('degrees'),
   }),
   z.strictObject({ type: z.literal('fill'), color: anim(color) }),
+  z.strictObject({
+    type: z.literal('chromaKey'),
+    color: anim(color).optional().describe('screen color to remove, hex (default #00ff00)'),
+    tolerance: anim(num).optional().describe('0-100: how much of the screen is removed (default 30)'),
+    softness: anim(num).optional().describe('0-100: width of the soft edge (default 20)'),
+    spill: anim(num).optional().describe('0-100: removes screen-colored fringes from what is kept (default 50)'),
+  }),
+  z.strictObject({
+    type: z.literal('lumaKey'),
+    remove: z.enum(['dark', 'light']).optional().describe('which end to make transparent (default dark)'),
+    threshold: anim(num).optional().describe('0-100 brightness where the cut sits (default 50)'),
+    softness: anim(num).optional().describe('0-100 width of the soft edge (default 10)'),
+  }),
 ]);
 
 const shapeGeom = z.strictObject({
@@ -124,6 +137,15 @@ const common = {
   masks: z.array(mask).optional(),
   matte: z.strictObject({ layer: z.string(), mode: z.enum(['alpha', 'alphaInverted', 'luma', 'lumaInverted']) }).optional(),
   motionBlur: z.boolean().optional().describe('when the composition has motionBlur: false opts this layer out (default true)'),
+  puppet: z.strictObject({
+    pins: z.array(z.strictObject({
+      id: z.string().optional(),
+      at: vec2.describe('where the pin is stuck, in layer space (e.g. image pixels)'),
+      position: anim(vec2).optional().describe('where that point is moved to, in layer space (default: at)'),
+    })).min(1),
+    mesh: num.min(2).optional().describe('mesh cell size in layer px (default 16; smaller = smoother bends, slower)'),
+    rigidity: num.min(0.5).max(4).optional().describe('how local each pin\'s pull is (default 1)'),
+  }).optional().describe('bend the layer by moving pins stuck into it'),
 };
 
 // ---- 3D (scene3d layer). World units, y up, rotations in degrees (XYZ order).

@@ -128,7 +128,8 @@ export function createProperties(ctx, root) {
       case 'text': return [textSection(L), animatorsSection(L)];
 
       case 'image': return section('Image', choice(L, ['asset'], 'Asset', assets('image'), L.asset));
-      case 'video': return section('Video', choice(L, ['asset'], 'Asset', assets('video'), L.asset));
+      case 'video': return section('Video', choice(L, ['asset'], 'Asset', assets('video'), L.asset),
+        row('Motion tracking', h('button', { title: 'Click a point in the picture; it is followed from this frame to the end of the layer', on: { click: () => ctx.pick('track') } }, '⌖ Track a point…')));
       case 'precomp': return section('Precomp', choice(L, ['composition'], 'Composition', comps, L.composition),
         row('', h('button', { on: { click: () => ctx.openComp(L.composition) } }, 'Open composition')));
       case 'scene3d': return scene3dSections(L);
@@ -267,6 +268,7 @@ export function createProperties(ctx, root) {
     const raw = ctx.rawLayer(store.raw, L.id);
     const list = (raw.effects ?? []).map((e, i) => {
       const fields = Object.keys(EFFECT_DEFAULTS[e.type]).map((k) => {
+        if (k === 'remove') return choice(L, ['effects', i, k], 'remove', ['dark', 'light'], e.remove ?? 'dark');
         const kind = Array.isArray(EFFECT_DEFAULTS[e.type][k]) ? 'vec2' : typeof EFFECT_DEFAULTS[e.type][k] === 'string' ? 'color' : 'num';
         return anim(L, ['effects', i, k], k, kind, { fallback: EFFECT_DEFAULTS[e.type][k] });
       });
@@ -312,6 +314,22 @@ export function createProperties(ctx, root) {
     return section('Masks', ...list, h('div.btnrow', {},
       h('button', { on: { click: () => addMask('rect') } }, '+ Rect mask'),
       h('button', { on: { click: () => addMask('ellipse') } }, '+ Ellipse mask')));
+  }
+
+  function puppetSection(L) {
+    const edit = (fn) => ctx.commit((r) => fn(ctx.rawLayer(r, L.id)));
+    if (!L.puppet) {
+      return section('Puppet pins', row('', h('button', { on: { click: () => ctx.pick('pin') } }, '+ Stick in a pin…')),
+        h('p.hint', {}, 'Pins bend the picture: stick in two or more, then drag one in the viewer. Pins you don\'t move hold their part still.'));
+    }
+    return section('Puppet pins',
+      ...L.puppet.pins.map((p, i) => h('div.animprop', {}, anim(L, ['puppet', 'pins', i, 'position'], p.id ?? `Pin ${i + 1}`, 'vec2'),
+        h('button.mini', { title: 'Remove pin', on: { click: () => edit((l) => M.removePin(l, i)) } }, '×'))),
+      plain(L, ['puppet', 'mesh'], 'Mesh cell px', 'num', L.puppet.mesh, { min: 2 }),
+      plain(L, ['puppet', 'rigidity'], 'Rigidity', 'num', L.puppet.rigidity, { min: 0.5, max: 4, step: 0.1 }),
+      row('', h('div.btnrow', {}, h('button', { on: { click: () => ctx.pick('pin') } }, '+ Stick in a pin…'),
+        h('button', { on: { click: () => edit((l) => { delete l.puppet; }) } }, 'Remove all pins'))),
+      h('p.hint', {}, 'Drag the yellow pins in the viewer. Turn on a pin\'s stopwatch to animate it.'));
   }
 
   function layerSection(L) {
@@ -391,6 +409,7 @@ export function createProperties(ctx, root) {
       ...[typeSection(L) ?? ''].flat(),
       L.type !== 'null' ? effectsSection(L) : '',
       L.type !== 'null' ? masksSection(L) : '',
+      L.type !== 'null' ? puppetSection(L) : '',
       layerSection(L),
     );
     root.scrollTop = scrollTop;

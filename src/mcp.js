@@ -93,6 +93,27 @@ server.registerTool('render_video', {
   return text(`wrote ${r.output} (${r.format}, ${r.frames} frames, ${((Date.now() - started) / 1000).toFixed(1)}s)`);
 }));
 
+server.registerTool('track_point', {
+  title: 'Track a point in a video',
+  description: 'Follows a point (a corner, a mark, an edge crossing) through a video layer of a scene file and writes its path into the file as a null layer named e.g. "track1", parented to the video. Then stick any layer to it with "position": {"expr": "layer(\'track1\').toComp([0, 0])"}. Look at a preview frame first to pick the point, in video pixels.',
+  inputSchema: {
+    scenePath: z.string().describe('Path to the scene .json file; it is updated in place.'),
+    layer: z.string().describe('Id of the video layer.'),
+    at: z.tuple([z.number(), z.number()]).describe('The point on the first tracked frame, in the video\'s own pixels.'),
+    from: z.number().int().optional().describe('First layer frame to track (default: where the layer starts).'),
+    to: z.number().int().optional().describe('Last layer frame to track, inclusive (default: the layer end or video end).'),
+    name: z.string().optional().describe('Null layer id; an existing null of that name gets a new path.'),
+    composition: z.string().optional().describe('Composition holding the layer (default: main).'),
+    patch: z.number().int().min(7).optional().describe('Size in px of the square that is matched (default 31). Bigger is steadier, smaller follows finer detail.'),
+    search: z.number().int().min(2).optional().describe('How far in px the point may move between frames (default 40).'),
+  },
+}, guard(async ({ scenePath, layer, at, from, to, name, composition, patch, search }) => {
+  const { trackInScene } = await import('./track.js');
+  const r = await trackInScene(scenePath, { layer, at, from, to, name, comp: composition, patch, search });
+  const warn = r.lowConfidence.length ? `\nweak match on frames ${r.lowConfidence.join(', ')}: check them, or pick a more distinct point` : '';
+  return text(`tracked ${r.frames} frames into null layer "${r.name}" (parented to "${layer}")${warn}\nstick a layer to it: "position": { "expr": "layer('${r.name}').toComp([0, 0])" }`);
+}));
+
 const transport = new StdioServerTransport();
 await server.connect(transport);
 const shutdown = async () => { await closeBrowser(); process.exit(0); };

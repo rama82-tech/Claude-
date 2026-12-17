@@ -12,6 +12,8 @@ export const EFFECT_DEFAULTS = {
   glow: { radius: 12, color: '#ffffff', intensity: 1 },
   adjust: { brightness: 100, contrast: 100, saturation: 100, hueRotate: 0 },
   fill: { color: '#ffffff' },
+  chromaKey: { color: '#00ff00', tolerance: 30, softness: 20, spill: 50 },
+  lumaKey: { remove: 'dark', threshold: 50, softness: 10 },
 };
 
 /** Named easing choices offered in the Studio: [label, value written to the keyframe]. */

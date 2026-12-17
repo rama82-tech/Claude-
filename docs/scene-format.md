@@ -74,6 +74,7 @@ below exist, and the same frame always gives the same result.
 | `layerTime`, `inPoint`, `outPoint`, `index`, `fps` | this layer's time (s), in/out points (s), position in the stack (0 = top), frame rate |
 | `comp.width`, `.height`, `.fps`, `.duration` (s), `.frames` | the composition |
 | `layer("id")` or `layer(2)` | another layer in this composition: `.position .scale .rotation .opacity .anchor .parent .index .inPoint .outPoint` and `.prop("path")` for anything, e.g. `.prop("effects.0.radius")`, `.prop("fontSize")`; `thisLayer` is this one |
+| `layer("id").toComp([x, y])` | where a point of that layer's own space lands in comp pixels now, through all its parents (e.g. `layer('track1').toComp([0, 0])` follows a tracked point) |
 | `wiggle(freq, amp, octaves=1, ampMult=0.5)` | `value` plus smooth random motion, `freq` times a second, up to ±`amp`, per component |
 | `loopOut(type='cycle', numKeys=0)`, `loopIn(...)` | repeat the keyframes after the last (before the first) key; types `cycle`, `pingpong`, `offset`, `continue` |
 | `valueAtTime(seconds)` | the keyframed value at another time (e.g. `valueAtTime(time - 0.2)` for a delay) |
@@ -210,8 +211,57 @@ Sizes are comp pixels.
 - `{ "type": "glow", "radius": 12, "color": <optional tint>, "intensity": 1 }`
 - `{ "type": "adjust", "brightness": 100, "contrast": 100, "saturation": 100, "hueRotate": 0 }` (percent; 100 = unchanged)
 - `{ "type": "fill", "color" }` recolors the layer but keeps its alpha.
+- `{ "type": "chromaKey", "color": "#00ff00", "tolerance": 30, "softness": 20, "spill": 50 }` removes a green (or any)
+  screen. `tolerance` (0–100) widens what counts as the key color, `softness` feathers the edge, `spill` (0–100) takes the
+  key color's cast off what remains (hair, edges). Raise `tolerance` until the screen is gone, then `softness` until the
+  edge stops looking cut out.
+- `{ "type": "lumaKey", "remove": "dark", "threshold": 50, "softness": 10 }` removes dark (or `"light"`) areas, e.g.
+  fire or sparks shot on black.
+
+Keys run on the GPU. Put them first in the list, before blur or glow.
 
 Every parameter is *(anim)*.
+
+## Puppet pins
+Bends any layer (shape, text, image, video, precomp; not `null`) like a sheet of rubber. Pins stick into the layer at
+`at` (layer pixels, the same space as `anchor`); move a pin with its `position` and the layer around it follows, stiff
+near the pins and smooth between them.
+```json
+"puppet": {
+  "pins": [
+    { "id": "tail", "at": [-300, 0] },
+    { "id": "mid",  "at": [0, 0], "position": { "expr": "[0, 30 * sin(time * 4)]" } },
+    { "id": "head", "at": [300, 0], "position": { "keyframes": [{ "t": 0, "v": [300, 0] }, { "t": 30, "v": [300, -80] }] } }
+  ],
+  "mesh": 16, "rigidity": 1
+}
+```
+- `position` *(anim)* defaults to `at` (the pin stays put). One pin only moves the layer; two or more bend it.
+- `mesh` is the grid cell size in pixels (smaller = smoother bends, slower). `rigidity` 0.5–4: higher keeps shapes
+  stiffer between pins.
+- Pins that hold still keep their part of the layer in place: pin the feet, move the hand.
+- The puppet bends the layer's content before effects and masks; the layer's transform then applies as usual.
+
+## Motion tracking
+`strata track scene.json --layer plate --at 412,230` follows a point of a video layer through the clip and writes a
+`null` layer (`track1`, or `--name`) whose position follows that point. The null is parented to the video, so its
+path stays right however the video is placed, scaled or rotated. Attach anything to it with an expression:
+```json
+"position": { "expr": "layer('track1').toComp([0, 0])" }
+```
+- `--at x,y` is in the video's own pixels on the first tracked frame. Pick a corner, a mark or a crossing of edges: a
+  flat area or a plain straight edge has nothing to follow, and tracking refuses it.
+- `--from` / `--to` (layer frames; default the whole clip), `--patch` (size of the patch it matches, 31 px) and
+  `--search` (how far the point may move per frame, 40 px). Raise `--search` for fast motion and `--patch` for blurry
+  footage.
+- The tracker follows a target that turns, and corrects itself against the first frame, so long clips do not drift.
+  It warns when a match was weak (something passed in front, the target left the frame).
+- Run it again with the same `--name` to replace the path (e.g. after changing `--at`).
+- To stabilize instead, pin the tracked point to one spot: give the video layer
+  `"anchor": { "expr": "layer('track1').position" }` and a fixed `position`. (The null's position is in the video's own
+  pixels, which is what `anchor` uses.)
+
+Agents use the `track_point` MCP tool; the studio has "Track a point…" on video layers.
 
 ## Masks
 Masks cut the layer in layer space:
@@ -232,6 +282,7 @@ own animation, effects and parent. Typical use: text sliding up from behind an i
    and each sees the other's changes.
 1. `strata validate scene.json`: errors look like `compositions.main.layers[2].transform.position.keyframes[1].t: expected number`.
 2. `strata preview scene.json --frames 0,15,30,60`: writes PNGs and a labelled `sheet.png`. Look at it.
+2b. `strata track scene.json --layer clip --at x,y` when something must follow a point in footage (see Motion tracking).
 3. `strata render scene.json -o out.mp4` (`.webm` and `.mov` keep alpha; `.gif`; `dir/` for PNG frames).
 
 ## Tips

@@ -23,7 +23,11 @@ renders preview stills the agent can look at, and renders the final video.
 - Text animators: move, scale, turn, fade, recolor, blur or space out letters, words or lines one after another
   (`stagger`) or across a sweeping range.
 - Parenting, in/out points and time offsets.
-- Effects: blur, drop shadow, glow, brightness/contrast/saturation/hue, and color fill.
+- Effects: blur, drop shadow, glow, brightness/contrast/saturation/hue, color fill, and **keying** (green/blue
+  screen with spill removal, and luma key).
+- **Motion tracking**: `strata track` follows a point in a video (it copes with turning targets and does not drift)
+  and writes a null layer; attach titles or graphics with `layer('track1').toComp([0, 0])`.
+- **Puppet pins**: stick pins into any layer and move them to bend it like rubber (keyframes or expressions).
 - 17 blend modes, masks (add, subtract, intersect, feather, invert) and alpha/luma track mattes.
 - Output: MP4 (H.264), WebM (VP9 with alpha), MOV (ProRes 4444 with alpha), GIF, or PNG frames.
 - Error messages that point to the exact place in the JSON, for example
@@ -44,6 +48,7 @@ npx strata validate examples/title-card.json
 npx strata preview  examples/title-card.json --frames 0,20,45,89   # PNGs + labelled sheet.png
 npx strata render   examples/title-card.json -o out/title.mp4
 npx strata schema            # the scene-format guide (--json for JSON Schema)
+npx strata track    scene.json --layer clip --at 412,230        # follow a point in footage
 npx strata studio   examples/product-3d.json              # editor at http://127.0.0.1:4173 (--port N)
 ```
 Studio and an agent can work on the same file at the same time. Studio autosaves valid edits. When the file changes
@@ -59,7 +64,7 @@ on disk it reloads, or, if you have unsaved edits, asks which version to keep.
 ```
 For Claude Code, run `claude mcp add strata -- node /path/to/strata/src/mcp.js`.
 
-The server has four tools:
+The server has five tools:
 
 | tool | what it does |
 |---|---|
@@ -67,6 +72,7 @@ The server has four tools:
 | `validate_scene` | `scene` or `scenePath` → `ok` summary, or every error with its path |
 | `preview_frames` | renders frames and returns a labelled contact-sheet **image** for the agent to look at |
 | `render_video` | renders to `output` (`.mp4`, `.webm`, `.mov`, `.gif`, or `dir/`) |
+| `track_point` | tracks a point of a video layer and writes it into the scene file as a null layer |
 
 Some MCP clients start servers with a minimal environment. If you set `PLAYWRIGHT_BROWSERS_PATH` or
 `STRATA_CHROMIUM_PATH`, add it to the server's `env` block.
@@ -76,13 +82,16 @@ Some MCP clients start servers with a minimal environment. If you set `PLAYWRIGH
 a logo reveal (overshoot easing, stroke trim, a precomp, a luma matte, and glow), and `product-3d.json`
 (a 3D product shot: camera move, glass, chrome, extruded text, soft shadows, a focus pull), and `kinetic-type.json`
 (text animators and expressions: letters rising in, a color sweep, words blurring in, a counter, a wiggling dot).
+`examples/vfx/` keys a green-screen plate, tracks a card in it and pins a ring and a label to it, and waves a banner
+with puppet pins; `examples/vfx/build.sh` renders the plate, tracks it and renders the result.
 
 ## How it works
 Each frame is drawn with Canvas 2D in headless Chromium. 3D layers are rendered with three.js (WebGL) in the
 same page and drawn into the 2D pipeline. Node drives the frames and pipes
 PNGs into ffmpeg. Rendering depends only on the scene and the frame number: there is no randomness and no clock.
 Code layout: `src/validate.js` (schema and checks), `src/interpolate.js` (keyframes), `src/expr.js` (expressions),
-`src/textanim.js` (text animator selectors),
+`src/textanim.js` (text animator selectors), `src/track.js` (point tracker), `src/puppet.js` (puppet mesh),
+`src/renderer/gl.js` (WebGL passes for keys and puppet warps),
 `src/renderer/` (in-browser compositor), `src/engine.js` (browser driver), `src/render.js` and `src/preview.js`,
 `src/renderer/three3d.js` (3D), `src/studio/` (the editor), `src/cli.js`, and `src/mcp.js`.
 
