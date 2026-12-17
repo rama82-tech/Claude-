@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// MCP server (stdio): lets an agent validate, preview and render Strata scenes.
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+import { readFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadScene } from './load.js';
+import { validateScene, sceneJsonSchema } from './validate.js';
+import { previewScene } from './preview.js';
+import { renderScene } from './render.js';
+import { closeBrowser } from './engine.js';
+
+const DOCS = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'scene-format.md');
+
+const sceneInput = {
+  scene: z.record(z.string(), z.any()).optional().describe('The scene JSON object. Give this or scenePath.'),
+  scenePath: z.string().optional().describe('Path to a scene .json file. Asset paths resolve relative to it.'),
+  baseDir: z.string().optional().describe('Directory asset paths resolve against when `scene` is given inline (default: server cwd).'),
+};
+
+async function getScene({ scene, scenePath, baseDir }) {
+  if (scene) return { raw: scene, baseDir: resolve(baseDir ?? process.cwd()) };
+  if (scenePath) return loadScene(scenePath);
+  throw new Error('give either `scene` (object) or `scenePath`');
+}
+
+const text = (t) => ({ content: [{ type: 'text', text: t }] });
+const failure = (t) => ({ isError: true, content: [{ type: 'text', text: t }] });
+const guard = (fn) => async (args) => {
+  try { return await fn(args); } catch (e) { return failure(e.errors ? `scene is invalid:\n${e.errors.join('\n')}` : e.message); }
+};
+
+const server = new McpServer({ name: 'strata', version: '0.1.0' });
+
+server.registerTool('scene_format', {
+  title: 'Strata scene format',
+  description: 'Returns the guide to writing Strata scene JSON (compositions, layers, keyframes, effects, masks, mattes). Read this before writing your first scene.',
+  inputSchema: { json: z.boolean().optional().describe('Return the JSON Schema instead of the guide.') },
+}, guard(async ({ json }) => {
+  if (json) return text(JSON.stringify(sceneJsonSchema()));
+  return text(await readFile(DOCS, 'utf8').catch(() => JSON.stringify(sceneJsonSchema())));
+}));
+
+server.registerTool('validate_scene', {
+  title: 'Validate a scene',
+  description: 'Checks a scene and returns either a one-line summary or every error as "json.path: message".',
+  inputSchema: sceneInput,
+}, guard(async (args) => {
+  const { raw } = await getScene(args);
+  const r = validateScene(raw);
+  if (!r.ok) return failure(`${r.errors.length} error(s):\n${r.errors.join('\n')}`);
+  const m = r.scene.compositions[r.scene.main];
+  return text(`ok: main "${r.scene.main}" ${m.width}x${m.height} @ ${m.fps}fps, ${m.duration} frames (${(m.duration / m.fps).toFixed(2)}s)`);
+}));
+
+server.registerTool('preview_frames', {
+  title: 'Preview frames',
+  description: 'Renders the given frames of the main composition and returns them as one labelled contact-sheet image so you can look at your work. Default: 6 evenly spaced frames.',
+  inputSchema: {
+    ...sceneInput,
+    frames: z.array(z.number()).optional().describe('Comp frame numbers to render.'),
+    scale: z.number().positive().max(1).optional().describe('Render scale, default 0.5.'),
+    separate: z.boolean().optional().describe('Also return each frame as its own image.'),
+    outDir: z.string().optional().describe('Also write the PNGs to this directory.'),
+  },
+}, guard(async ({ frames, scale, separate, outDir, ...args }) => {
+  const { raw, baseDir } = await getScene(args);
+  const r = await previewScene(raw, { baseDir, frames, scale: scale ?? 0.5, outDir: outDir ? resolve(outDir) : null });
+  const content = [{ type: 'text', text: `frames ${r.frames.join(', ')}${r.files.length ? `\nwrote ${[...r.files, r.sheet].join('\n')}` : ''}` }];
+  content.push({ type: 'image', mimeType: 'image/png', data: r.sheetPng.toString('base64') });
+  if (separate) r.pngs.forEach((p) => content.push({ type: 'image', mimeType: 'image/png', data: p.toString('base64') }));
+  return { content };
+}));
+
+server.registerTool('render_video', {
+  title: 'Render video',
+  description: 'Renders the main composition to a file. Format from the extension: .mp4 (H.264), .webm (VP9 with alpha), .mov (ProRes 4444 with alpha), .gif, or a directory ending in "/" for PNG frames.',
+  inputSchema: {
+    ...sceneInput,
+    output: z.string().describe('Output path.'),
+    from: z.number().int().optional().describe('First frame (inclusive), default 0.'),
+    to: z.number().int().optional().describe('Last frame (exclusive), default duration.'),
+    scale: z.number().positive().optional().describe('Render scale, default 1.'),
+  },
+}, guard(async ({ output, from, to, scale, ...args }) => {
+  const { raw, baseDir } = await getScene(args);
+  const started = Date.now();
+  const out = resolve(output) + (output.endsWith('/') ? '/' : '');
+  const r = await renderScene(raw, { baseDir, output: out, from, to, scale });
+  return text(`wrote ${r.output} (${r.format}, ${r.frames} frames, ${((Date.now() - started) / 1000).toFixed(1)}s)`);
+}));
+
+const transport = new StdioServerTransport();
+await server.connect(transport);
+const shutdown = async () => { await closeBrowser(); process.exit(0); };
+process.stdin.on('close', shutdown);
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
