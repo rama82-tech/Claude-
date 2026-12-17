@@ -8,12 +8,17 @@ export function fillDefaults(scene) {
   const s = structuredClone(scene);
   s.assets ??= {};
   for (const comp of Object.values(s.compositions)) {
+    if (comp.motionBlur) {
+      comp.motionBlur.samples ??= 8;
+      comp.motionBlur.shutter ??= 180;
+    }
     for (const l of comp.layers) {
       l.in ??= 0;
       l.out ??= comp.duration;
       l.startOffset ??= 0;
       l.visible ??= true;
       l.blendMode ??= 'normal';
+      l.motionBlur ??= true;
       l.effects ??= [];
       l.masks ??= [];
       const t = (l.transform ??= {});

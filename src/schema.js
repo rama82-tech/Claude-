@@ -87,6 +87,7 @@ const common = {
   effects: z.array(effect).optional(),
   masks: z.array(mask).optional(),
   matte: z.strictObject({ layer: z.string(), mode: z.enum(['alpha', 'alphaInverted', 'luma', 'lumaInverted']) }).optional(),
+  motionBlur: z.boolean().optional().describe('when the composition has motionBlur: false opts this layer out (default true)'),
 };
 
 // ---- 3D (scene3d layer). World units, y up, rotations in degrees (XYZ order).
@@ -206,6 +207,10 @@ const composition = z.strictObject({
   fps: z.number().positive(),
   duration: z.int().positive().describe('frames'),
   background: color.optional(),
+  motionBlur: z.strictObject({
+    samples: z.int().min(2).max(64).optional().describe('moments blended per frame (default 8); more = smoother, slower'),
+    shutter: z.number().min(0).max(720).optional().describe('shutter angle in degrees (default 180 = half a frame of motion)'),
+  }).optional().describe('blur moving layers along their motion'),
   layers: z.array(layerSchema),
 });
 

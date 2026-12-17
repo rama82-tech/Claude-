@@ -1,6 +1,7 @@
 // Draws one layer's content in layer space (the context already carries the
 // layer's world matrix).
 import { valueAt, cssColor } from '../interpolate.js';
+import { newCanvas } from './canvas.js';
 
 const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
 
@@ -63,7 +64,24 @@ function drawShape(L, lt, x) {
   }
 }
 
+// Browsers snap glyphs to whole pixels, so slowly moving text would jitter.
+// Draw it at a whole-pixel offset, then place that image at the exact
+// fractional position (image drawing interpolates smoothly).
 function drawText(L, lt, x) {
+  const m = x.getTransform();
+  const fx = m.e - Math.round(m.e), fy = m.f - Math.round(m.f);
+  if (Math.abs(fx) < 1e-3 && Math.abs(fy) < 1e-3) return drawTextAt(L, lt, x);
+  const off = newCanvas(x.canvas.width, x.canvas.height);
+  const o = off.getContext('2d');
+  o.setTransform(m.a, m.b, m.c, m.d, m.e - fx, m.f - fy);
+  drawTextAt(L, lt, o);
+  x.save();
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.drawImage(off, fx, fy);
+  x.restore();
+}
+
+function drawTextAt(L, lt, x) {
   const text = String(valueAt(L.text, lt));
   const size = valueAt(L.fontSize, lt);
   x.font = fontString(L, lt);
@@ -124,7 +142,9 @@ export async function drawContent(L, lt, x, env) {
       const inner = env.comps[L.composition];
       const innerFrame = (lt * inner.fps) / env.comp.fps;
       if (innerFrame < 0 || innerFrame >= inner.duration) break;
-      x.drawImage(await env.renderComp(L.composition, innerFrame, env.scale), 0, 0, inner.width, inner.height);
+      // A layer that is already being sampled for motion blur turns the precomp's own blur off.
+      const opts = env.sampled ? { motionBlur: false, sampled: true } : {};
+      x.drawImage(await env.renderComp(L.composition, innerFrame, env.scale, opts), 0, 0, inner.width, inner.height);
       break;
     }
   }

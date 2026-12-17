@@ -99,14 +99,14 @@ function worldMatrix(L, f, byId) {
 }
 
 /** Draws one layer (content + masks + effects) into a fresh comp-sized canvas. */
-async function renderLayer(comp, L, f, scale, byId, compId) {
+async function renderLayer(comp, L, f, scale, byId, compId, sampled = false) {
   const lt = f - L.startOffset;
   const W = comp.width * scale, H = comp.height * scale;
   const c = newCanvas(W, H);
   const x = c.getContext('2d');
   const m = multiply([scale, 0, 0, scale, 0, 0], worldMatrix(L, f, byId));
   x.setTransform(...m);
-  const layerEnv = { ...env, comp, compId, scale, f };
+  const layerEnv = { ...env, comp, compId, scale, f, sampled };
   await drawContent(L, lt, x, layerEnv);
   if (L.masks.length) applyMasks(c, L, lt, m, layerEnv);
   const out = applyEffects(c, L.effects, lt, scale);
@@ -115,8 +115,82 @@ async function renderLayer(comp, L, f, scale, byId, compId) {
 
 const active = (L, f) => f >= L.in && f < L.out;
 
-/** Renders composition `compId` at comp frame `f`; returns a canvas. */
-export async function renderComp(compId, f, scale = 1) {
+/** A layer with its track matte applied, at comp frame f. */
+async function layerWithMatte(comp, L, f, scale, byId, compId, sampled) {
+  const r = await renderLayer(comp, L, f, scale, byId, compId, sampled);
+  if (L.matte) {
+    const ML = byId.get(L.matte.layer);
+    const matte = ML.type !== 'null' && active(ML, f) ? await renderLayer(comp, ML, f, scale, byId, compId, sampled) : null;
+    applyMatte(r.canvas, matte, L.matte.mode);
+  }
+  return r;
+}
+
+// ---- motion blur -----------------------------------------------------------
+// A blurred layer is rendered at several moments inside the shutter and the
+// results are averaged in floating point (premultiplied), so still pixels stay
+// exact. Layers that cannot change over time are rendered once.
+const keyed = new WeakMap();
+function hasKeys(node) {
+  if (!node || typeof node !== 'object') return false;
+  if (keyed.has(node)) return keyed.get(node);
+  const r = Array.isArray(node.keyframes) || Object.values(node).some(hasKeys);
+  keyed.set(node, r);
+  return r;
+}
+const TIME_BASED = new Set(['precomp', 'video', 'scene3d']);
+function moves(L, byId) {
+  for (let cur = L; cur; cur = byId.get(cur.parent)) {
+    if (TIME_BASED.has(cur.type) || hasKeys(cur)) return true;
+  }
+  return !!L.matte && moves(byId.get(L.matte.layer), byId);
+}
+
+/** Moments sampled for frame f: evenly spread over the shutter, centred on f, kept inside the layer's life. */
+function shutterTimes(mb, L, f) {
+  const span = mb.shutter / 360;
+  return Array.from({ length: mb.samples }, (_, i) => Math.min(L.out - 1e-3, Math.max(L.in, f + span * ((i + 0.5) / mb.samples - 0.5))));
+}
+
+async function blurredLayer(comp, L, times, scale, byId, compId) {
+  const probe = newCanvas(comp.width * scale, comp.height * scale);
+  const W = probe.width, H = probe.height;
+  const acc = new Float32Array(W * H * 4);
+  const w = 1 / times.length;
+  for (const t of times) {
+    const { canvas, opacity } = await layerWithMatte(comp, L, t, scale, byId, compId, true);
+    const d = canvas.getContext('2d').getImageData(0, 0, W, H).data;
+    const k = (opacity * w) / 255;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a === 0) continue;
+      const pa = a * k;
+      acc[i] += d[i] * pa;
+      acc[i + 1] += d[i + 1] * pa;
+      acc[i + 2] += d[i + 2] * pa;
+      acc[i + 3] += pa;
+    }
+  }
+  const img = new ImageData(W, H);
+  const o = img.data;
+  for (let i = 0; i < acc.length; i += 4) {
+    const a = acc[i + 3];
+    if (a <= 0) continue;
+    o[i] = acc[i] / a;
+    o[i + 1] = acc[i + 1] / a;
+    o[i + 2] = acc[i + 2] / a;
+    o[i + 3] = a * 255;
+  }
+  probe.getContext('2d').putImageData(img, 0, 0);
+  return { canvas: probe, opacity: 1 };
+}
+
+/**
+ * Renders composition `compId` at comp frame `f`; returns a canvas.
+ * opts.motionBlur = false skips motion blur (used inside an already-sampled
+ * precomp, and by the Studio during playback).
+ */
+export async function renderComp(compId, f, scale = 1, opts = {}) {
   const comp = scene.compositions[compId];
   const out = newCanvas(comp.width * scale, comp.height * scale);
   const ctx = out.getContext('2d');
@@ -126,15 +200,13 @@ export async function renderComp(compId, f, scale = 1) {
   }
   const byId = new Map(comp.layers.map((l) => [l.id, l]));
   const matteSources = new Set(comp.layers.filter((l) => l.matte).map((l) => l.matte.layer));
+  const mb = opts.motionBlur !== false && comp.motionBlur && comp.motionBlur.shutter > 0 ? comp.motionBlur : null;
   for (let i = comp.layers.length - 1; i >= 0; i--) {
     const L = comp.layers[i];
     if (!L.visible || L.type === 'null' || matteSources.has(L.id) || !active(L, f)) continue;
-    const { canvas, opacity } = await renderLayer(comp, L, f, scale, byId, compId);
-    if (L.matte) {
-      const ML = byId.get(L.matte.layer);
-      const matte = ML.type !== 'null' && active(ML, f) ? await renderLayer(comp, ML, f, scale, byId, compId) : null;
-      applyMatte(canvas, matte, L.matte.mode);
-    }
+    const { canvas, opacity } = mb && L.motionBlur && moves(L, byId)
+      ? await blurredLayer(comp, L, shutterTimes(mb, L, f), scale, byId, compId)
+      : await layerWithMatte(comp, L, f, scale, byId, compId, opts.sampled ?? false);
     ctx.globalAlpha = opacity;
     ctx.globalCompositeOperation = blendOp(L.blendMode);
     ctx.drawImage(canvas, 0, 0);
