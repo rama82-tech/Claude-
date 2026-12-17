@@ -45,7 +45,7 @@ export function createProperties(ctx, root) {
     const raw = ctx.rawLayer(store.raw, L.id);
     const prop = M.getPath(raw, path);
     const animated = isAnimated(prop);
-    const value = ctx.currentValue(L, path);
+    const value = ctx.currentValue(L, path) ?? structuredClone(opts.fallback);
     const key = `p:${L.id}:${path.join('.')}`;
     const set = (v, o) => ctx.commit((r) => M.setValue(ctx.rawLayer(r, L.id), path, store.frame, v), { coalesce: key, live: o?.live });
     const lt = store.frame - L.startOffset;
@@ -140,7 +140,7 @@ export function createProperties(ctx, root) {
     const list = (raw.effects ?? []).map((e, i) => {
       const fields = Object.keys(EFFECT_DEFAULTS[e.type]).map((k) => {
         const kind = Array.isArray(EFFECT_DEFAULTS[e.type][k]) ? 'vec2' : typeof EFFECT_DEFAULTS[e.type][k] === 'string' ? 'color' : 'num';
-        return anim(L, ['effects', i, k], k, kind);
+        return anim(L, ['effects', i, k], k, kind, { fallback: EFFECT_DEFAULTS[e.type][k] });
       });
       return h('div.fx', {}, h('div.fxhead', {}, h('b', {}, e.type),
         h('span.grow'),
