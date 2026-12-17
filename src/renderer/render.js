@@ -49,6 +49,11 @@ const env = {
   },
 };
 
+/** Swaps in an edited scene that uses the same assets (Studio live editing). */
+export function setScene(s) {
+  scene = s;
+}
+
 export async function init(s, m) {
   scene = s;
   manifest = m;

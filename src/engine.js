@@ -1,13 +1,12 @@
 // Node side of the renderer: validates the scene, resolves assets, drives a
 // headless Chromium page that draws frames with Canvas 2D.
 import { chromium } from 'playwright-core';
-import { readFile, stat, mkdtemp, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateScene } from './validate.js';
-import { probeVideo, extractVideoFrames } from './video.js';
+import { prepareAssets, assetFile } from './assets.js';
 
 const SRC_DIR = dirname(fileURLToPath(import.meta.url));
 const ORIGIN = 'http://strata.local';
@@ -51,52 +50,14 @@ export function checkScene(raw) {
   return r.scene;
 }
 
-// fps each video asset is sampled at = highest fps of any composition using it.
-function videoNeeds(scene) {
-  const needs = {};
-  for (const comp of Object.values(scene.compositions)) {
-    for (const l of comp.layers) {
-      if (l.type !== 'video') continue;
-      const n = (needs[l.asset] ??= { fps: 0, seconds: 0 });
-      n.fps = Math.max(n.fps, comp.fps);
-      n.seconds = Math.max(n.seconds, (l.out - l.startOffset) / comp.fps);
-    }
-  }
-  return needs;
-}
-
 /**
  * @param {object} rawScene scene JSON (validated here)
  * @param {{baseDir?: string}} opts asset paths resolve against baseDir
  */
 export async function openEngine(rawScene, { baseDir = process.cwd() } = {}) {
   const scene = checkScene(rawScene);
-  const files = {};
-  for (const [id, a] of Object.entries(scene.assets)) {
-    const file = resolve(baseDir, a.src);
-    const s = await stat(file).catch(() => null);
-    if (!s?.isFile()) throw new Error(`asset "${id}": file not found: ${file}`);
-    files[id] = file;
-  }
-
-  let workDir = null;
-  const manifest = { assets: {} };
-  const needs = videoNeeds(scene);
-  for (const [id, a] of Object.entries(scene.assets)) {
-    const entry = { type: a.type, url: `${ORIGIN}/asset/${encodeURIComponent(id)}` };
-    if (a.type === 'font') Object.assign(entry, { family: a.family, weight: a.weight, style: a.style });
-    if (a.type === 'video') {
-      const n = needs[id] ?? { fps: 30, seconds: 0 };
-      workDir ??= await mkdtemp(join(tmpdir(), 'strata-'));
-      const info = await probeVideo(files[id]);
-      const outDir = join(workDir, id);
-      const { count } = await extractVideoFrames(files[id], n.fps, Math.max(n.seconds, 1 / n.fps), outDir);
-      if (count === 0) throw new Error(`asset "${id}": no frames could be decoded from ${files[id]}`);
-      Object.assign(entry, { fps: n.fps, count, width: info.width, height: info.height, url: `${ORIGIN}/video/${encodeURIComponent(id)}/` });
-      files[`video:${id}`] = outDir;
-    }
-    manifest.assets[id] = entry;
-  }
+  const prepared = await prepareAssets(scene, baseDir, ORIGIN);
+  const { files, manifest } = prepared;
 
   const browser = await getBrowser();
   const context = await browser.newContext({ deviceScaleFactor: 1 });
@@ -111,8 +72,7 @@ export async function openEngine(rawScene, { baseDir = process.cwd() } = {}) {
     if (parts[0] === 'src') {
       file = resolve(SRC_DIR, ...parts.slice(1));
       if (!file.startsWith(SRC_DIR + sep)) file = null;
-    } else if (parts[0] === 'asset') file = files[parts[1]];
-    else if (parts[0] === 'video' && files[`video:${parts[1]}`]) file = join(files[`video:${parts[1]}`], `${parseInt(parts[2], 10)}.png`);
+    } else file = assetFile(files, parts);
     if (!file || !existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
     return route.fulfill({ status: 200, body: await readFile(file), contentType: MIME[extname(file).toLowerCase()] ?? 'application/octet-stream' });
   });
@@ -128,7 +88,7 @@ export async function openEngine(rawScene, { baseDir = process.cwd() } = {}) {
     await page.evaluate(([s, m]) => window.strata.init(s, m), [scene, manifest]);
   } catch (e) {
     await context.close();
-    if (workDir) await rm(workDir, { recursive: true, force: true });
+    await prepared.cleanup();
     throw fail(e);
   }
 
@@ -152,7 +112,7 @@ export async function openEngine(rawScene, { baseDir = process.cwd() } = {}) {
     },
     async close() {
       await context.close();
-      if (workDir) await rm(workDir, { recursive: true, force: true });
+      await prepared.cleanup();
     },
   };
 }

@@ -18,6 +18,7 @@ Usage:
   strata validate <scene.json>
   strata preview  <scene.json> [--frames 0,30,60] [--out DIR] [--scale 0.5] [--no-sheet]
   strata render   <scene.json> -o <out.mp4|.webm|.mov|.gif|dir/> [--from N] [--to N] [--scale 1]
+  strata studio   <scene.json> [--port 4173]   open the visual editor in your browser
   strata schema   [--json]     print the scene format guide (or JSON Schema)
 
 Frames are integers; --to is exclusive. Asset paths resolve relative to the scene file.`;
@@ -36,6 +37,7 @@ async function main(argv) {
       to: { type: 'string' },
       'no-sheet': { type: 'boolean' },
       json: { type: 'boolean' },
+      port: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -44,6 +46,16 @@ async function main(argv) {
   if (cmd === 'schema') {
     if (o.json) return console.log(JSON.stringify(sceneJsonSchema(), null, 2));
     return console.log(await readFile(DOCS, 'utf8').catch(() => JSON.stringify(sceneJsonSchema(), null, 2)));
+  }
+
+  if (cmd === 'studio') {
+    if (!file) throw new Error('studio: missing <scene.json>');
+    const { startStudio } = await import('./studio/server.js');
+    const s = await startStudio(file, { port: o.port ? Number(o.port) : 4173 });
+    console.log(`Strata Studio: ${s.url}  (editing ${resolve(file)}; Ctrl+C to stop)`);
+    await new Promise((r) => process.once('SIGINT', r));
+    await s.close();
+    return 0;
   }
 
   if (!['validate', 'preview', 'render'].includes(cmd)) throw new Error(`unknown command "${cmd}"\n\n${HELP}`);

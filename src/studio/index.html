@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strata Studio</title>
+<link rel="stylesheet" href="src/studio/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="strata-luma" color-interpolation-filters="sRGB"><feColorMatrix type="luminanceToAlpha"/></filter>
+</svg>
+<header id="top">
+  <span class="brand"><span class="mark"><i></i><i></i><i></i></span>Strata Studio</span>
+  <span id="title" class="file"></span>
+  <span class="sep"></span>
+  <button id="undo" title="Undo (Ctrl+Z)">↶</button>
+  <button id="redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+  <span class="sep"></span>
+  <select id="addlayer" title="Add a layer">
+    <option value="">+ Layer</option>
+    <option value="text">Text</option>
+    <option value="rect">Shape: rectangle</option>
+    <option value="ellipse">Shape: ellipse</option>
+    <option value="solid">Solid</option>
+    <option value="null">Null (parent)</option>
+    <option value="precomp">Precomp</option>
+  </select>
+  <span class="grow"></span>
+  <label class="chk" title="Save automatically after each valid change"><input id="autosave" type="checkbox" checked> Autosave</label>
+  <button id="save" title="Save (Ctrl+S)">Save</button>
+  <button id="render" class="primary">Render…</button>
+</header>
+<div id="banner" hidden></div>
+<main>
+  <aside id="project" class="panel"></aside>
+  <section id="center">
+    <div id="viewer" class="panel"></div>
+    <div id="transport">
+      <button id="play" title="Play / pause (Space)">▶</button>
+      <span class="dim">Resolution</span><select id="res"></select>
+      <span class="grow"></span>
+      <span class="dim">Drag in the picture to move the selected layer</span>
+    </div>
+  </section>
+  <aside id="side" class="panel">
+    <div class="tabs"><button data-tab="props" class="on">Properties</button><button data-tab="json">JSON</button></div>
+    <div id="props"></div>
+    <div id="json" hidden><textarea spellcheck="false"></textarea></div>
+  </aside>
+  <section id="timeline" class="panel"></section>
+</main>
+<footer id="status"></footer>
+<dialog id="renderdlg">
+  <form method="dialog">
+    <h3>Render</h3>
+    <label>File name <input id="outname" value="render"></label>
+    <label>Format
+      <select id="outfmt">
+        <option value="mp4">MP4 (H.264)</option>
+        <option value="webm">WebM (VP9, keeps transparency)</option>
+        <option value="mov">MOV (ProRes 4444, keeps transparency)</option>
+        <option value="gif">GIF</option>
+        <option value="png">PNG frames (folder)</option>
+      </select>
+    </label>
+    <p class="dim">Saved next to the scene file.</p>
+    <progress id="rprog" value="0" max="1" hidden></progress>
+    <p id="rmsg"></p>
+    <div class="btnrow"><button value="cancel">Close</button><button value="go" class="primary">Render</button></div>
+  </form>
+</dialog>
+<script type="module" src="src/studio/app.js"></script>
+</body>
+</html>

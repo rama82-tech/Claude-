@@ -1,11 +1,13 @@
 // Zod schema for Strata scene files. Structure only; references, keyframe
 // order and value shapes are checked in validate.js.
 import { z } from 'zod';
+import { BLEND_MODES, EASES } from './catalog.js';
+
+export { BLEND_MODES, EASES };
 
 const num = z.number();
 const vec2 = z.tuple([num, num]);
 const color = z.string().min(1).describe('CSS color; hex (#rgb, #rrggbb, #rrggbbaa) interpolates when animated');
-export const EASES = ['linear', 'hold', 'easeIn', 'easeOut', 'easeInOut'];
 const ease = z.union([z.enum(EASES), z.tuple([num, num, num, num])]);
 
 /** A constant value, or {keyframes:[{t, v, ease?}]} with t in layer frames. */
@@ -22,8 +24,6 @@ const transform = z.strictObject({
   opacity: anim(num).optional().describe('0-100'),
 });
 
-export const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'colorDodge', 'colorBurn',
-  'hardLight', 'softLight', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'add'];
 
 const effect = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('blur'), radius: anim(num) }),

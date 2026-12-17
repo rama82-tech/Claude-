@@ -1,0 +1,94 @@
+// End-to-end: drive the Studio in headless Chromium and check the file on disk.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+import { startStudio } from '../src/studio/server.js';
+import { tmp, scene } from './helpers/png.js';
+
+let srv, browser, page, file;
+const errors = [];
+const onDisk = () => JSON.parse(readFileSync(file, 'utf8'));
+const waitFor = async (fn, ms = 5000) => {
+  const t0 = Date.now();
+  for (;;) {
+    try { if (fn()) return; } catch {}
+    if (Date.now() - t0 > ms) throw new Error('timed out waiting');
+    await new Promise((r) => setTimeout(r, 50));
+  }
+};
+
+before(async () => {
+  file = join(tmp(), 'scene.json');
+  writeFileSync(file, JSON.stringify(scene([
+    { id: 'title', type: 'text', text: 'Hi' },
+    { id: 'bg', type: 'solid', color: '#202040' },
+  ]), null, 2));
+  srv = await startStudio(file, { port: 0 });
+  browser = await chromium.launch({ executablePath: process.env.STRATA_CHROMIUM_PATH || undefined });
+  page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(srv.url);
+  await page.waitForSelector('body.ready');
+});
+after(async () => { await browser?.close(); await srv?.close(); });
+
+test('loads with layers in the timeline and no errors', async () => {
+  assert.deepEqual(await page.$$eval('.row.layer .lname', (els) => els.map((e) => e.textContent)), ['title', 'bg']);
+  assert.deepEqual(errors, []);
+});
+
+test('editing opacity in the properties panel autosaves to disk', async () => {
+  await page.click('.row.layer .lname:text-is("title")');
+  const opacity = page.locator('.prow', { hasText: 'Opacity' }).locator('input.num');
+  await opacity.fill('40');
+  await opacity.press('Enter');
+  await waitFor(() => onDisk().compositions.main.layers[0].transform.opacity === 40);
+});
+
+test('stopwatch + a change at another frame creates keyframes', async () => {
+  const rotRow = page.locator('.prow', { hasText: 'Rotation' });
+  await rotRow.locator('button.stopwatch').click();
+  await page.keyboard.press('Shift+ArrowRight'); // frame 10
+  const input = page.locator('.prow', { hasText: 'Rotation' }).locator('input.num');
+  await input.fill('90');
+  await input.press('Enter');
+  await waitFor(() => {
+    const r = onDisk().compositions.main.layers[0].transform.rotation;
+    return r.keyframes.length === 2 && r.keyframes[1].t === 10 && r.keyframes[1].v === 90;
+  });
+  await page.click('.row.layer.sel .twisty');
+  assert.equal(await page.locator('.row.prop .key').count(), 2);
+});
+
+test('undo reverts the last change', async () => {
+  await page.keyboard.press('Control+z');
+  await waitFor(() => onDisk().compositions.main.layers[0].transform.rotation.keyframes.length === 1);
+});
+
+test('adding a layer from the toolbar', async () => {
+  await page.selectOption('#addlayer', 'ellipse');
+  await waitFor(() => onDisk().compositions.main.layers[0].type === 'shape');
+  assert.equal(onDisk().compositions.main.layers[0].shape.kind, 'ellipse');
+});
+
+test('an external edit (an agent) reloads the editor', async () => {
+  const s = onDisk();
+  s.compositions.main.layers.push({ id: 'fromAgent', type: 'null' });
+  writeFileSync(file, JSON.stringify(s, null, 2));
+  await page.waitForSelector('.row.layer .lname:text-is("fromAgent")', { timeout: 5000 });
+});
+
+test('the viewer shows the rendered frame', async () => {
+  const lit = await page.evaluate(() => {
+    const c = document.querySelector('canvas.view');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0, total = 0;
+    for (let i = 0; i < d.length; i += 4 * 7) { total++; if (d[i + 3] > 0) n++; }
+    return n / total;
+  });
+  assert.ok(lit > 0.95, `opaque share=${lit}`);
+  assert.deepEqual(errors, []);
+});

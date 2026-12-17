@@ -1,0 +1,257 @@
+// Properties panel: everything about the selected layer (or the composition
+// when nothing is selected). Animatable fields have a stopwatch and
+// previous / add-remove / next keyframe buttons.
+import { isAnimated } from '../interpolate.js';
+import { BLEND_MODES as BLEND_MODES_LIST, EFFECT_DEFAULTS, EASE_CHOICES } from '../catalog.js';
+import * as M from './model.js';
+import { h, scrubNumber, colorInput, select } from './ui.js';
+
+export function createProperties(ctx, root) {
+  const { store } = ctx;
+  let busy = false, pending = false;
+  root.addEventListener('pointerdown', () => { busy = true; });
+  window.addEventListener('pointerup', () => { busy = false; if (pending) { pending = false; render(); } });
+
+  const section = (title, ...body) => h('section', {}, h('h3', {}, title), ...body);
+  const row = (label, ...ed) => h('div.prow', {}, h('label', {}, label), h('div.ed', {}, ...ed));
+
+  function editorFor(kind, value, onChange, opts = {}) {
+    if (kind === 'num') return scrubNumber('', value ?? 0, onChange, opts);
+    if (kind === 'vec2') {
+      const v = Array.isArray(value) ? value : [0, 0];
+      return h('span.vec', {},
+        scrubNumber('x', v[0], (x, o) => onChange([x, v[1]], o), opts),
+        scrubNumber('y', v[1], (y, o) => onChange([v[0], y], o), opts));
+    }
+    if (kind === 'color') return colorInput(value, onChange);
+    if (kind === 'text') {
+      const t = h('textarea', { rows: 2, value: value ?? '' });
+      t.addEventListener('input', () => onChange(t.value, { live: true }));
+      t.addEventListener('change', () => onChange(t.value, { live: false }));
+      t.addEventListener('keydown', (e) => e.stopPropagation());
+      return t;
+    }
+    if (kind === 'string') {
+      const t = h('input', { type: 'text', value: value ?? '' });
+      t.addEventListener('change', () => onChange(t.value, { live: false }));
+      t.addEventListener('keydown', (e) => e.stopPropagation());
+      return t;
+    }
+    throw new Error(kind);
+  }
+
+  /** An animatable property row. */
+  function anim(L, path, label, kind, opts = {}) {
+    const raw = ctx.rawLayer(store.raw, L.id);
+    const prop = M.getPath(raw, path);
+    const animated = isAnimated(prop);
+    const value = ctx.currentValue(L, path);
+    const key = `p:${L.id}:${path.join('.')}`;
+    const set = (v, o) => ctx.commit((r) => M.setValue(ctx.rawLayer(r, L.id), path, store.frame, v), { coalesce: key, live: o?.live });
+    const lt = store.frame - L.startOffset;
+    const ks = animated ? prop.keyframes : [];
+    const prev = [...ks].reverse().find((k) => k.t < lt - 1e-6);
+    const next = ks.find((k) => k.t > lt + 1e-6);
+    const atKey = M.keyIndexAt(raw, path, store.frame) >= 0;
+    const controls = h('span.kctl', {},
+      h('button.stopwatch', { class: animated ? 'on' : '', title: animated ? 'Stop animating (keeps current value)' : 'Animate this property',
+        on: { click: () => ctx.commit((r) => M.toggleAnimated(ctx.rawLayer(r, L.id), path, store.frame, value)) } }, '⏱'),
+      animated && h('button.knav', { disabled: !prev, title: 'Previous keyframe', on: { click: () => ctx.setFrame(L.startOffset + prev.t) } }, '◀'),
+      animated && h('button.knav', { class: atKey ? 'on' : '', title: atKey ? 'Remove keyframe here' : 'Add keyframe here',
+        on: { click: () => ctx.commit((r) => {
+          const l = ctx.rawLayer(r, L.id);
+          const i = M.keyIndexAt(l, path, store.frame);
+          if (i >= 0) M.removeKey(l, path, i); else M.setValue(l, path, store.frame, value);
+        }) } }, '◆'),
+      animated && h('button.knav', { disabled: !next, title: 'Next keyframe', on: { click: () => ctx.setFrame(L.startOffset + next.t) } }, '▶'));
+    const r = row(label, controls, editorFor(kind, value, set, opts));
+    if (atKey) r.classList.add('atkey');
+    return r;
+  }
+
+  /** A plain (not animatable) field. */
+  function plain(L, path, label, kind, value, opts = {}) {
+    const set = (v, o) => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), path, v), { coalesce: `s:${L.id}:${path.join('.')}`, live: o?.live });
+    return row(label, editorFor(kind, value, set, opts));
+  }
+
+  function choice(L, path, label, options, value, { allowNone } = {}) {
+    const opts = allowNone ? [['', '— none —'], ...options] : options;
+    return row(label, select(opts, value ?? '', (v) => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), path, v === '' ? undefined : coerce(v)))));
+  }
+  const coerce = (v) => (/^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v);
+
+  function keyEditor(L) {
+    const sk = store.sel.key;
+    if (!sk || store.sel.layer !== L.id) return null;
+    const p = M.getPath(ctx.rawLayer(store.raw, L.id), sk.path);
+    const k = isAnimated(p) && p.keyframes[sk.index];
+    if (!k) return null;
+    const current = EASE_CHOICES.find(([, v]) => JSON.stringify(v) === JSON.stringify(k.ease ?? 'linear'));
+    return section(`Keyframe · ${sk.path.filter((x) => x !== 'transform').join(' › ')} @ t=${k.t}`,
+      row('Ease out', select(EASE_CHOICES.map(([name], i) => [i, name]), current ? EASE_CHOICES.indexOf(current) : '',
+        (i) => ctx.commit((r) => M.setEase(ctx.rawLayer(r, L.id), sk.path, sk.index, EASE_CHOICES[Number(i)][1])))),
+      row('Value', h('code', {}, JSON.stringify(k.v))),
+      row('', h('button', { on: { click: () => { ctx.commit((r) => M.removeKey(ctx.rawLayer(r, L.id), sk.path, sk.index)); store.sel.key = null; } } }, 'Delete keyframe')));
+  }
+
+  function typeSection(L) {
+    const comps = Object.keys(store.raw.compositions).filter((c) => c !== store.compId);
+    const assets = (type) => Object.entries(store.raw.assets ?? {}).filter(([, a]) => a.type === type).map(([id]) => id);
+    const fonts = [...new Set(['sans-serif', 'serif', 'monospace', ...Object.values(store.raw.assets ?? {}).filter((a) => a.type === 'font').map((a) => a.family)])];
+    switch (L.type) {
+      case 'solid': return section('Solid', anim(L, ['color'], 'Color', 'color'), plain(L, ['size'], 'Size', 'vec2', L.size));
+      case 'shape': return section('Shape',
+        choice(L, ['shape', 'kind'], 'Kind', ['rect', 'ellipse', 'path'], L.shape.kind),
+        L.shape.kind !== 'path' && anim(L, ['shape', 'size'], 'Size', 'vec2'),
+        L.shape.kind === 'rect' && anim(L, ['shape', 'radius'], 'Corner radius', 'num', { min: 0 }),
+        L.shape.kind === 'path' && anim(L, ['shape', 'd'], 'SVG path', 'text'),
+        L.fill !== undefined ? anim(L, ['fill'], 'Fill', 'color')
+          : row('Fill', h('button', { on: { click: () => ctx.commit((r) => { ctx.rawLayer(r, L.id).fill = '#ffffff'; }) } }, '+ Add fill')),
+        ...(L.stroke ? [anim(L, ['stroke', 'color'], 'Stroke', 'color'), anim(L, ['stroke', 'width'], 'Stroke width', 'num', { min: 0 }),
+          anim(L, ['stroke', 'trimStart'], 'Trim start %', 'num', { min: 0, max: 100 }), anim(L, ['stroke', 'trimEnd'], 'Trim end %', 'num', { min: 0, max: 100 }),
+          choice(L, ['stroke', 'cap'], 'Cap', ['butt', 'round', 'square'], L.stroke.cap ?? 'butt')]
+          : [row('Stroke', h('button', { on: { click: () => ctx.commit((r) => { ctx.rawLayer(r, L.id).stroke = { color: '#ffffff', width: 4 }; }) } }, '+ Add stroke'))]));
+      case 'text': return section('Text',
+        anim(L, ['text'], 'Text', 'text'),
+        row('Font', (() => {
+          const i = h('input', { type: 'text', value: L.fontFamily, list: 'fontlist' });
+          i.addEventListener('change', () => ctx.commit((r) => { ctx.rawLayer(r, L.id).fontFamily = i.value; }));
+          i.addEventListener('keydown', (e) => e.stopPropagation());
+          return h('span', {}, i, h('datalist#fontlist', {}, ...fonts.map((f) => h('option', { value: f }))));
+        })()),
+        choice(L, ['fontWeight'], 'Weight', [100, 200, 300, 400, 500, 600, 700, 800, 900], L.fontWeight),
+        anim(L, ['fontSize'], 'Size', 'num', { min: 1 }),
+        anim(L, ['color'], 'Color', 'color'),
+        choice(L, ['align'], 'Align', ['left', 'center', 'right'], L.align),
+        anim(L, ['tracking'], 'Tracking', 'num'),
+        plain(L, ['lineHeight'], 'Line height', 'num', L.lineHeight, { step: 0.05 }),
+        anim(L, ['reveal'], 'Reveal %', 'num', { min: 0, max: 100 }));
+      case 'image': return section('Image', choice(L, ['asset'], 'Asset', assets('image'), L.asset));
+      case 'video': return section('Video', choice(L, ['asset'], 'Asset', assets('video'), L.asset));
+      case 'precomp': return section('Precomp', choice(L, ['composition'], 'Composition', comps, L.composition),
+        row('', h('button', { on: { click: () => ctx.openComp(L.composition) } }, 'Open composition')));
+      default: return null;
+    }
+  }
+
+  function effectsSection(L) {
+    const raw = ctx.rawLayer(store.raw, L.id);
+    const list = (raw.effects ?? []).map((e, i) => {
+      const fields = Object.keys(EFFECT_DEFAULTS[e.type]).map((k) => {
+        const kind = Array.isArray(EFFECT_DEFAULTS[e.type][k]) ? 'vec2' : typeof EFFECT_DEFAULTS[e.type][k] === 'string' ? 'color' : 'num';
+        return anim(L, ['effects', i, k], k, kind);
+      });
+      return h('div.fx', {}, h('div.fxhead', {}, h('b', {}, e.type),
+        h('span.grow'),
+        h('button.mini', { title: 'Move up', disabled: i === 0, on: { click: () => ctx.commit((r) => { const fx = ctx.rawLayer(r, L.id).effects; [fx[i - 1], fx[i]] = [fx[i], fx[i - 1]]; }) } }, '↑'),
+        h('button.mini', { title: 'Remove effect', on: { click: () => ctx.commit((r) => {
+          const l = ctx.rawLayer(r, L.id);
+          l.effects.splice(i, 1);
+          if (!l.effects.length) delete l.effects;
+        }) } }, '×')), ...fields);
+    });
+    const add = select([['', '+ Add effect…'], ...Object.keys(EFFECT_DEFAULTS)], '', (t) => {
+      if (t) ctx.commit((r) => { const l = ctx.rawLayer(r, L.id); (l.effects ??= []).push({ type: t, ...structuredClone(EFFECT_DEFAULTS[t]) }); });
+    });
+    return section('Effects', ...list, add);
+  }
+
+  function masksSection(L) {
+    const raw = ctx.rawLayer(store.raw, L.id);
+    const list = (raw.masks ?? []).map((m, i) => h('div.fx', {},
+      h('div.fxhead', {}, h('b', {}, `Mask ${i + 1}`), h('span.grow'),
+        h('button.mini', { title: 'Remove mask', on: { click: () => ctx.commit((r) => {
+          const l = ctx.rawLayer(r, L.id);
+          l.masks.splice(i, 1);
+          if (!l.masks.length) delete l.masks;
+        }) } }, '×')),
+      choice(L, ['masks', i, 'mode'], 'Mode', ['add', 'subtract', 'intersect'], m.mode ?? 'add'),
+      typeof m.path === 'object' && !isAnimated(m.path)
+        ? [anim(L, ['masks', i, 'path', 'size'], 'Size', 'vec2'), anim(L, ['masks', i, 'path', 'position'], 'Center', 'vec2')]
+        : anim(L, ['masks', i, 'path'], 'SVG path', 'text'),
+      anim(L, ['masks', i, 'feather'], 'Feather', 'num', { min: 0 }),
+      anim(L, ['masks', i, 'opacity'], 'Opacity', 'num', { min: 0, max: 100 }),
+      row('Inverted', (() => {
+        const c = h('input', { type: 'checkbox', checked: !!m.inverted });
+        c.addEventListener('change', () => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), ['masks', i, 'inverted'], c.checked || undefined)));
+        return c;
+      })())));
+    const addMask = (kind) => ctx.commit((r) => {
+      const l = ctx.rawLayer(r, L.id);
+      (l.masks ??= []).push({ path: { kind, size: [400, 300] } });
+    });
+    return section('Masks', ...list, h('div.btnrow', {},
+      h('button', { on: { click: () => addMask('rect') } }, '+ Rect mask'),
+      h('button', { on: { click: () => addMask('ellipse') } }, '+ Ellipse mask')));
+  }
+
+  function layerSection(L) {
+    const others = store.ncomp.layers.filter((l) => l.id !== L.id).map((l) => l.id);
+    return section('Layer',
+      choice(L, ['parent'], 'Parent', others, L.parent, { allowNone: true }),
+      choice(L, ['blendMode'], 'Blend mode', BLEND_MODES_LIST, L.blendMode),
+      choice(L, ['matte', 'layer'], 'Track matte', others, L.matte?.layer, { allowNone: true }),
+      L.matte && choice(L, ['matte', 'mode'], 'Matte mode', ['alpha', 'alphaInverted', 'luma', 'lumaInverted'], L.matte.mode),
+      plain(L, ['in'], 'In frame', 'num', L.in),
+      plain(L, ['out'], 'Out frame', 'num', L.out),
+      plain(L, ['startOffset'], 'Start offset', 'num', L.startOffset));
+  }
+
+  function compSection() {
+    const c = store.rawComp;
+    const set = (k) => (v) => ctx.commit((r) => { r.compositions[store.compId][k] = v; }, { coalesce: `comp:${k}` });
+    return [
+      section(`Composition · ${store.compId}`,
+        row('Width', scrubNumber('', c.width, set('width'), { min: 1 })),
+        row('Height', scrubNumber('', c.height, set('height'), { min: 1 })),
+        row('Frame rate', scrubNumber('', c.fps, set('fps'), { min: 1 })),
+        row('Duration (frames)', scrubNumber('', c.duration, set('duration'), { min: 1 })),
+        row('Background', c.background ? colorInput(c.background, set('background'))
+          : h('button', { on: { click: () => set('background')('#000000') } }, '+ Add background')),
+        c.background && row('', h('button', { on: { click: () => ctx.commit((r) => { delete r.compositions[store.compId].background; }) } }, 'Make transparent')),
+        store.raw.main !== store.compId && row('', h('button', { on: { click: () => ctx.commit((r) => { r.main = store.compId; }) } }, 'Render this composition (set as main)'))),
+      h('p.hint', {}, 'Select a layer in the timeline to edit it. Drag in the viewer to move the selected layer. Space plays, ←/→ step a frame.'),
+    ];
+  }
+
+  function render() {
+    if (busy) { pending = true; return; }
+    const scrollTop = root.scrollTop;
+    root.replaceChildren();
+    if (!store.ncomp || !store.rawComp) return;
+    const L = ctx.selectedNorm();
+    if (!L) {
+      root.append(...compSection());
+      return;
+    }
+    const idInput = h('input.layerid', { value: L.id, title: 'Layer id' });
+    idInput.addEventListener('keydown', (e) => e.stopPropagation());
+    idInput.addEventListener('change', () => {
+      const id = idInput.value.trim();
+      ctx.commit((r) => { if (!M.renameLayer(r.compositions[store.compId], L.id, id)) throw new Error(`"${id}" is already used`); });
+      store.sel.layer = id;
+    });
+    root.append(
+      h('div.phead', {}, h('span.type', {}, L.type), idInput, h('span.grow'),
+        h('button', { title: 'Duplicate layer', on: { click: () => ctx.duplicateLayer(L.id) } }, 'Duplicate'),
+        h('button.danger', { title: 'Delete layer', on: { click: () => ctx.deleteLayer(L.id) } }, 'Delete')),
+      keyEditor(L) ?? '',
+      section('Transform',
+        L.transform.anchor === null
+          ? row('Anchor', h('span.dim', {}, 'auto (center) '), h('button.mini', { on: { click: () => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), ['transform', 'anchor'], ctx.autoAnchor(L))) } }, 'set'))
+          : anim(L, ['transform', 'anchor'], 'Anchor', 'vec2'),
+        anim(L, ['transform', 'position'], 'Position', 'vec2'),
+        anim(L, ['transform', 'scale'], 'Scale %', 'vec2'),
+        anim(L, ['transform', 'rotation'], 'Rotation°', 'num'),
+        anim(L, ['transform', 'opacity'], 'Opacity %', 'num', { min: 0, max: 100 })),
+      typeSection(L) ?? '',
+      L.type !== 'null' ? effectsSection(L) : '',
+      L.type !== 'null' ? masksSection(L) : '',
+      layerSection(L),
+    );
+    root.scrollTop = scrollTop;
+  }
+
+  return { render };
+}
