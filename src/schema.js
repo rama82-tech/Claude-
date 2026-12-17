@@ -225,7 +225,12 @@ const camera3d = z.strictObject({
 const scene3dFields = {
   size: vec2.optional().describe('render size in px; default comp size'),
   camera: camera3d.optional(),
-  environment: z.strictObject({ preset: z.enum(['studio', 'none']).optional(), intensity: anim(num).optional() }).optional(),
+  environment: z.strictObject({
+    preset: z.enum(['studio', 'none']).optional(),
+    map: z.string().optional().describe('hdr asset: a panorama that lights the scene and shows in reflections (replaces preset)'),
+    rotation: anim(num).optional().describe('turns the panorama around the vertical axis, degrees'),
+    intensity: anim(num).optional(),
+  }).optional(),
   background: anim(color).optional().describe('omit for transparent'),
   exposure: anim(num).optional(),
   toneMapping: z.enum(['aces', 'neutral', 'none']).optional(),
@@ -277,6 +282,7 @@ const asset = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('image'), src: z.string() }),
   z.strictObject({ type: z.literal('video'), src: z.string() }),
   z.strictObject({ type: z.literal('model'), src: z.string().describe('.glb file') }),
+  z.strictObject({ type: z.literal('hdr'), src: z.string().describe('.hdr equirectangular panorama, for 3D environment lighting') }),
   z.strictObject({ type: z.literal('font'), src: z.string(), family: z.string(), weight: z.union([num, z.string()]).optional(), style: z.string().optional() }),
 ]);
 

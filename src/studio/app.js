@@ -229,7 +229,7 @@ function renderProject() {
     const src = prompt('Asset file path, relative to the scene file (png/jpg/webp/svg, mp4/mov/webm, ttf/otf/woff2, glb)');
     if (!src) return;
     const ext = src.split('.').pop().toLowerCase();
-    const type = ['mp4', 'mov', 'webm', 'mkv'].includes(ext) ? 'video' : ['ttf', 'otf', 'woff', 'woff2'].includes(ext) ? 'font' : ext === 'glb' ? 'model' : 'image';
+    const type = ['mp4', 'mov', 'webm', 'mkv'].includes(ext) ? 'video' : ['ttf', 'otf', 'woff', 'woff2'].includes(ext) ? 'font' : ext === 'glb' ? 'model' : ext === 'hdr' ? 'hdr' : 'image';
     const id = prompt('Asset id', src.split('/').pop().replace(/\.[^.]+$/, '').replace(/[^\w-]/g, '_'));
     if (!id) return;
     const asset = { type, src };

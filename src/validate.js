@@ -147,6 +147,7 @@ function check3d(l, p, assets, errors) {
     if (g?.type === 'text' && g.font !== undefined) need(['objects', j, 'geometry', 'font'], g.font, 'font');
     if (o.material?.map !== undefined) need(['objects', j, 'material', 'map'], o.material.map, 'image');
   });
+  if (l.environment?.map !== undefined) need(['environment', 'map'], l.environment.map, 'hdr');
 }
 
 // Keyframes use layer time (comp frame - startOffset). Warn when a property's

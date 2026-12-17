@@ -1,51 +1,761 @@
 {
   "version": 1,
   "main": "plate",
+  "assets": {
+    "night": {
+      "type": "hdr",
+      "src": "night_1k.hdr"
+    },
+    "phoneShape": {
+      "type": "image",
+      "src": "phone.svg"
+    },
+    "islandShape": {
+      "type": "image",
+      "src": "island.svg"
+    }
+  },
   "compositions": {
     "plate": {
-      "width": 1280, "height": 720, "fps": 30, "duration": 120, "background": "#00b140",
-      "motionBlur": { "samples": 8, "shutter": 180 },
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "duration": 120,
+      "background": "#00b140",
+      "motionBlur": {
+        "samples": 8,
+        "shutter": 180
+      },
       "layers": [
         {
-          "id": "phone", "type": "scene3d",
+          "id": "phone",
+          "type": "scene3d",
           "camera": {
-            "position": { "expr": "wiggle(1.1, 0.035)", "value": [0, 0, 5] },
-            "target": { "expr": "wiggle(0.8, 0.02)", "value": [0, 0, 0] },
-            "roll": { "expr": "wiggle(0.7, 0.8)", "value": 0 },
+            "position": {
+              "expr": "wiggle(1.1, 0.03)",
+              "value": [
+                0,
+                0,
+                5
+              ]
+            },
+            "target": {
+              "expr": "wiggle(0.8, 0.02)",
+              "value": [
+                0,
+                0,
+                0
+              ]
+            },
+            "roll": {
+              "expr": "wiggle(0.7, 0.8)",
+              "value": 0
+            },
             "fov": 30
           },
-          "environment": { "preset": "studio", "intensity": 0.9 },
-          "exposure": 1.05,
+          "environment": {
+            "map": "night",
+            "intensity": 1.0,
+            "rotation": 120.0
+          },
+          "exposure": 1.0,
           "lights": [
-            { "type": "directional", "position": [-3, 4, 6], "intensity": 1.6 },
-            { "type": "point", "position": [2.6, 1.2, -1.2], "color": "#ffb36b", "intensity": 60 },
-            { "type": "point", "position": [-3.4, -0.8, -1], "color": "#6aa8ff", "intensity": 45 },
-            { "type": "point", "position": [1.5, 2.5, 3], "color": "#ffffff", "intensity": 8 }
+            {
+              "type": "directional",
+              "position": [
+                -3,
+                4,
+                6
+              ],
+              "intensity": 0.9
+            },
+            {
+              "type": "spot",
+              "position": [
+                -1.6,
+                2.6,
+                2.4
+              ],
+              "target": [
+                -0.95,
+                0.75,
+                0.4
+              ],
+              "angle": 16,
+              "penumbra": 1,
+              "intensity": 70,
+              "color": "#fff4e8"
+            },
+            {
+              "type": "point",
+              "position": [
+                2.4,
+                1.0,
+                -1.2
+              ],
+              "color": "#ffb36b",
+              "intensity": 55
+            },
+            {
+              "type": "point",
+              "position": [
+                -3.4,
+                -0.8,
+                -1
+              ],
+              "color": "#6aa8ff",
+              "intensity": 40
+            }
           ],
           "objects": [
             {
               "id": "rig",
-              "position": { "expr": "[-0.95, 0.04 + 0.06 * sin(time * 1.9), 0.35]" },
-              "rotation": { "keyframes": [{ "t": 0, "v": [8, -30, -8], "ease": "easeInOut" }, { "t": 119, "v": [-4, 6, 4] }] }
+              "position": {
+                "expr": "[-0.95, 0.04 + 0.05 * sin(time * 1.9), 0.4]"
+              },
+              "rotation": {
+                "keyframes": [
+                  {
+                    "t": 0,
+                    "v": [
+                      8,
+                      -32,
+                      -8
+                    ],
+                    "ease": "easeInOut"
+                  },
+                  {
+                    "t": 119,
+                    "v": [
+                      -4,
+                      8,
+                      4
+                    ]
+                  }
+                ]
+              }
             },
             {
-              "id": "body", "parent": "rig",
-              "geometry": { "type": "box", "size": [0.78, 1.6, 0.085], "radius": 0.09 },
-              "material": { "color": "#2f4468", "metalness": 0.7, "roughness": 0.28, "clearcoat": 0.8 }
+              "id": "frame",
+              "parent": "rig",
+              "geometry": {
+                "type": "svg",
+                "asset": "phoneShape",
+                "width": 0.7,
+                "depth": 0.03,
+                "bevel": 0.025
+              },
+              "material": {
+                "color": "#56637a",
+                "metalness": 1,
+                "roughness": 0.22
+              }
             },
             {
-              "id": "module", "parent": "rig", "position": [-0.16, 0.54, 0.05],
-              "geometry": { "type": "box", "size": [0.36, 0.38, 0.035], "radius": 0.07 },
-              "material": { "color": "#2c3c58", "metalness": 0.8, "roughness": 0.18, "clearcoat": 1 }
+              "id": "back",
+              "parent": "rig",
+              "position": [
+                0,
+                0,
+                0.0405
+              ],
+              "geometry": {
+                "type": "svg",
+                "asset": "phoneShape",
+                "width": 0.695,
+                "depth": 0.003,
+                "bevel": 0.002
+              },
+              "material": {
+                "color": "#172540",
+                "metalness": 0,
+                "roughness": 0.5
+              }
             },
-            { "id": "ring1", "parent": "rig", "position": [-0.24, 0.62, 0.07], "geometry": { "type": "torus", "radius": 0.066, "tube": 0.014 }, "material": { "color": "#c9ced8", "metalness": 1, "roughness": 0.15 } },
-            { "id": "lens1", "parent": "rig", "position": [-0.24, 0.62, 0.07], "rotation": [90, 0, 0], "geometry": { "type": "cylinder", "radiusTop": 0.058, "radiusBottom": 0.058, "height": 0.02 }, "material": { "color": "#05070c", "metalness": 0.3, "roughness": 0.05, "clearcoat": 1 } },
-            { "id": "glint1", "parent": "rig", "position": [-0.255, 0.635, 0.082], "geometry": { "type": "sphere", "radius": 0.016 }, "material": { "type": "basic", "color": "#4d6fb0" } },
-            { "id": "ring2", "parent": "rig", "position": [-0.24, 0.46, 0.07], "geometry": { "type": "torus", "radius": 0.066, "tube": 0.014 }, "material": { "color": "#c9ced8", "metalness": 1, "roughness": 0.15 } },
-            { "id": "lens2", "parent": "rig", "position": [-0.24, 0.46, 0.07], "rotation": [90, 0, 0], "geometry": { "type": "cylinder", "radiusTop": 0.058, "radiusBottom": 0.058, "height": 0.02 }, "material": { "color": "#05070c", "metalness": 0.3, "roughness": 0.05, "clearcoat": 1 } },
-            { "id": "ring3", "parent": "rig", "position": [-0.09, 0.54, 0.07], "geometry": { "type": "torus", "radius": 0.05, "tube": 0.012 }, "material": { "color": "#c9ced8", "metalness": 1, "roughness": 0.15 } },
-            { "id": "lens3", "parent": "rig", "position": [-0.09, 0.54, 0.07], "rotation": [90, 0, 0], "geometry": { "type": "cylinder", "radiusTop": 0.044, "radiusBottom": 0.044, "height": 0.02 }, "material": { "color": "#05070c", "metalness": 0.3, "roughness": 0.05, "clearcoat": 1 } },
-            { "id": "flash", "parent": "rig", "position": [-0.08, 0.66, 0.07], "geometry": { "type": "sphere", "radius": 0.022 }, "material": { "color": "#fff4dc", "emissive": "#ffe9c0", "emissiveIntensity": 0.6 } }
+            {
+              "id": "island",
+              "parent": "rig",
+              "position": [
+                -0.165,
+                0.525,
+                0.058
+              ],
+              "geometry": {
+                "type": "svg",
+                "asset": "islandShape",
+                "width": 0.3,
+                "depth": 0.01,
+                "bevel": 0.008
+              },
+              "material": {
+                "color": "#22324f",
+                "metalness": 0,
+                "roughness": 0.1,
+                "clearcoat": 1
+              }
+            },
+            {
+              "id": "housing1",
+              "parent": "rig",
+              "position": [
+                -0.23,
+                0.595,
+                0.072
+              ],
+              "rotation": [
+                90,
+                0,
+                0
+              ],
+              "geometry": {
+                "type": "cylinder",
+                "radiusTop": 0.066,
+                "radiusBottom": 0.07,
+                "height": 0.026
+              },
+              "material": {
+                "color": "#56637a",
+                "metalness": 1,
+                "roughness": 0.22
+              }
+            },
+            {
+              "id": "bezel1",
+              "parent": "rig",
+              "position": [
+                -0.23,
+                0.595,
+                0.08499999999999999
+              ],
+              "geometry": {
+                "type": "torus",
+                "radius": 0.06,
+                "tube": 0.006
+              },
+              "material": {
+                "color": "#d5dae2",
+                "metalness": 1,
+                "roughness": 0.12
+              }
+            },
+            {
+              "id": "glass1",
+              "parent": "rig",
+              "position": [
+                -0.23,
+                0.595,
+                0.074
+              ],
+              "rotation": [
+                90,
+                0,
+                0
+              ],
+              "geometry": {
+                "type": "cylinder",
+                "radiusTop": 0.054,
+                "radiusBottom": 0.054,
+                "height": 0.024
+              },
+              "material": {
+                "color": "#010204",
+                "metalness": 0,
+                "roughness": 0.02,
+                "clearcoat": 1
+              }
+            },
+            {
+              "id": "ring1",
+              "parent": "rig",
+              "position": [
+                -0.23,
+                0.595,
+                0.0865
+              ],
+              "geometry": {
+                "type": "torus",
+                "radius": 0.03348,
+                "tube": 0.004
+              },
+              "material": {
+                "color": "#101420",
+                "metalness": 0.6,
+                "roughness": 0.3
+              }
+            },
+            {
+              "id": "element1",
+              "parent": "rig",
+              "position": [
+                -0.23,
+                0.595,
+                0.07999999999999999
+              ],
+              "scale": [
+                1,
+                1,
+                0.35
+              ],
+              "geometry": {
+                "type": "sphere",
+                "radius": 0.0243
+              },
+              "material": {
+                "color": "#4a3a8c",
+                "metalness": 1,
+                "roughness": 0.04
+              }
+            },
+            {
+              "id": "housing2",
+              "parent": "rig",
+              "position": [
+                -0.23,
+                0.455,
+                0.072
+              ],
+              "rotation": [
+                90,
+                0,
+                0
+              ],
+              "geometry": {
+                "type": "cylinder",
+                "radiusTop": 0.066,
+                "radiusBottom": 0.07,
+                "height": 0.026
+              },
+              "material": {
+                "color": "#56637a",
+                "metalness": 1,
+                "roughness": 0.22
+              }
+            },
+            {
+              "id": "bezel2",
+              "parent": "rig",
+              "position": [
+                -0.23,
+                0.455,
+                0.08499999999999999
+              ],
+              "geometry": {
+                "type": "torus",
+                "radius": 0.06,
+                "tube": 0.006
+              },
+              "material": {
+                "color": "#d5dae2",
+                "metalness": 1,
+                "roughness": 0.12
+              }
+            },
+            {
+              "id": "glass2",
+              "parent": "rig",
+              "position": [
+                -0.23,
+                0.455,
+                0.074
+              ],
+              "rotation": [
+                90,
+                0,
+                0
+              ],
+              "geometry": {
+                "type": "cylinder",
+                "radiusTop": 0.054,
+                "radiusBottom": 0.054,
+                "height": 0.024
+              },
+              "material": {
+                "color": "#010204",
+                "metalness": 0,
+                "roughness": 0.02,
+                "clearcoat": 1
+              }
+            },
+            {
+              "id": "ring2",
+              "parent": "rig",
+              "position": [
+                -0.23,
+                0.455,
+                0.0865
+              ],
+              "geometry": {
+                "type": "torus",
+                "radius": 0.03348,
+                "tube": 0.004
+              },
+              "material": {
+                "color": "#101420",
+                "metalness": 0.6,
+                "roughness": 0.3
+              }
+            },
+            {
+              "id": "element2",
+              "parent": "rig",
+              "position": [
+                -0.23,
+                0.455,
+                0.07999999999999999
+              ],
+              "scale": [
+                1,
+                1,
+                0.35
+              ],
+              "geometry": {
+                "type": "sphere",
+                "radius": 0.0243
+              },
+              "material": {
+                "color": "#4a3a8c",
+                "metalness": 1,
+                "roughness": 0.04
+              }
+            },
+            {
+              "id": "housing3",
+              "parent": "rig",
+              "position": [
+                -0.1,
+                0.525,
+                0.072
+              ],
+              "rotation": [
+                90,
+                0,
+                0
+              ],
+              "geometry": {
+                "type": "cylinder",
+                "radiusTop": 0.057999999999999996,
+                "radiusBottom": 0.062,
+                "height": 0.026
+              },
+              "material": {
+                "color": "#56637a",
+                "metalness": 1,
+                "roughness": 0.22
+              }
+            },
+            {
+              "id": "bezel3",
+              "parent": "rig",
+              "position": [
+                -0.1,
+                0.525,
+                0.08499999999999999
+              ],
+              "geometry": {
+                "type": "torus",
+                "radius": 0.052,
+                "tube": 0.006
+              },
+              "material": {
+                "color": "#d5dae2",
+                "metalness": 1,
+                "roughness": 0.12
+              }
+            },
+            {
+              "id": "glass3",
+              "parent": "rig",
+              "position": [
+                -0.1,
+                0.525,
+                0.074
+              ],
+              "rotation": [
+                90,
+                0,
+                0
+              ],
+              "geometry": {
+                "type": "cylinder",
+                "radiusTop": 0.046,
+                "radiusBottom": 0.046,
+                "height": 0.024
+              },
+              "material": {
+                "color": "#010204",
+                "metalness": 0,
+                "roughness": 0.02,
+                "clearcoat": 1
+              }
+            },
+            {
+              "id": "ring3",
+              "parent": "rig",
+              "position": [
+                -0.1,
+                0.525,
+                0.0865
+              ],
+              "geometry": {
+                "type": "torus",
+                "radius": 0.02852,
+                "tube": 0.004
+              },
+              "material": {
+                "color": "#101420",
+                "metalness": 0.6,
+                "roughness": 0.3
+              }
+            },
+            {
+              "id": "element3",
+              "parent": "rig",
+              "position": [
+                -0.1,
+                0.525,
+                0.07999999999999999
+              ],
+              "scale": [
+                1,
+                1,
+                0.35
+              ],
+              "geometry": {
+                "type": "sphere",
+                "radius": 0.0207
+              },
+              "material": {
+                "color": "#4a3a8c",
+                "metalness": 1,
+                "roughness": 0.04
+              }
+            },
+            {
+              "id": "flash",
+              "parent": "rig",
+              "position": [
+                -0.095,
+                0.627,
+                0.074
+              ],
+              "rotation": [
+                90,
+                0,
+                0
+              ],
+              "geometry": {
+                "type": "cylinder",
+                "radiusTop": 0.02,
+                "radiusBottom": 0.02,
+                "height": 0.01
+              },
+              "material": {
+                "color": "#f6efe0",
+                "roughness": 0.35,
+                "emissive": "#fff1d6",
+                "emissiveIntensity": 0.15
+              }
+            },
+            {
+              "id": "mic",
+              "parent": "rig",
+              "position": [
+                -0.095,
+                0.425,
+                0.0745
+              ],
+              "rotation": [
+                90,
+                0,
+                0
+              ],
+              "geometry": {
+                "type": "cylinder",
+                "radiusTop": 0.006,
+                "radiusBottom": 0.006,
+                "height": 0.01
+              },
+              "material": {
+                "color": "#050505",
+                "roughness": 0.8
+              }
+            },
+            {
+              "id": "power",
+              "parent": "rig",
+              "position": [
+                0.372,
+                0.28,
+                0
+              ],
+              "geometry": {
+                "type": "box",
+                "size": [
+                  0.016,
+                  0.2,
+                  0.034
+                ],
+                "radius": 0.007
+              },
+              "material": {
+                "color": "#56637a",
+                "metalness": 1,
+                "roughness": 0.22
+              }
+            },
+            {
+              "id": "volUp",
+              "parent": "rig",
+              "position": [
+                -0.372,
+                0.36,
+                0
+              ],
+              "geometry": {
+                "type": "box",
+                "size": [
+                  0.016,
+                  0.13,
+                  0.034
+                ],
+                "radius": 0.007
+              },
+              "material": {
+                "color": "#56637a",
+                "metalness": 1,
+                "roughness": 0.22
+              }
+            },
+            {
+              "id": "volDown",
+              "parent": "rig",
+              "position": [
+                -0.372,
+                0.19,
+                0
+              ],
+              "geometry": {
+                "type": "box",
+                "size": [
+                  0.016,
+                  0.13,
+                  0.034
+                ],
+                "radius": 0.007
+              },
+              "material": {
+                "color": "#56637a",
+                "metalness": 1,
+                "roughness": 0.22
+              }
+            },
+            {
+              "id": "action",
+              "parent": "rig",
+              "position": [
+                -0.372,
+                0.53,
+                0
+              ],
+              "geometry": {
+                "type": "box",
+                "size": [
+                  0.016,
+                  0.06,
+                  0.034
+                ],
+                "radius": 0.007
+              },
+              "material": {
+                "color": "#56637a",
+                "metalness": 1,
+                "roughness": 0.22
+              }
+            },
+            {
+              "id": "band0",
+              "parent": "rig",
+              "position": [
+                -0.366,
+                0.64,
+                0
+              ],
+              "geometry": {
+                "type": "box",
+                "size": [
+                  0.012,
+                  0.01,
+                  0.07
+                ]
+              },
+              "material": {
+                "color": "#1d222b",
+                "roughness": 0.6
+              }
+            },
+            {
+              "id": "band1",
+              "parent": "rig",
+              "position": [
+                0.366,
+                0.64,
+                0
+              ],
+              "geometry": {
+                "type": "box",
+                "size": [
+                  0.012,
+                  0.01,
+                  0.07
+                ]
+              },
+              "material": {
+                "color": "#1d222b",
+                "roughness": 0.6
+              }
+            },
+            {
+              "id": "band2",
+              "parent": "rig",
+              "position": [
+                -0.366,
+                -0.6,
+                0
+              ],
+              "geometry": {
+                "type": "box",
+                "size": [
+                  0.012,
+                  0.01,
+                  0.07
+                ]
+              },
+              "material": {
+                "color": "#1d222b",
+                "roughness": 0.6
+              }
+            },
+            {
+              "id": "band3",
+              "parent": "rig",
+              "position": [
+                0.366,
+                -0.6,
+                0
+              ],
+              "geometry": {
+                "type": "box",
+                "size": [
+                  0.012,
+                  0.01,
+                  0.07
+                ]
+              },
+              "material": {
+                "color": "#1d222b",
+                "roughness": 0.6
+              }
+            }
           ]
         }
       ]

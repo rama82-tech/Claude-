@@ -141,12 +141,17 @@ export async function trackPoint(file, { fps, from = 0, to, at, patch = 31, sear
     const gx = Math.round(guess[0]), gy = Math.round(guess[1]);
     const n = 2 * s + 1, grid = new Float32Array(n * n).fill(-2);
     let best = -2, bx = gx, by = gy, lock = 0;
+    // The first-frame look, turned the way the target has turned so far.
+    const look = angle === 0 ? ref.t : turnedAt(angle);
+    // A far jump must match clearly better than staying near the predicted spot: a look-alike nearby
+    // (another lens, another bolt) cannot take over when the real target dims for a frame.
+    const reach = (r + 1) * (r + 1);
     for (let dy = -s; dy <= s; dy++) {
       for (let dx = -s; dx <= s; dx++) {
         const cx = gx + dx, cy = gy + dy;
         if (!inside([cx, cy])) continue;
-        const [a, b] = score(img, w, cx, cy, r, ref.t, prev.t);
-        const v = 0.5 * (a + b);
+        const [a, b] = score(img, w, cx, cy, r, look, prev.t);
+        const v = 0.5 * (a + b) - 0.5 * (dx * dx + dy * dy) / (reach + dx * dx + dy * dy) * Math.min(1, (dx * dx + dy * dy) / reach);
         grid[(dy + s) * n + dx + s] = v;
         if (v > best) { best = v; bx = cx; by = cy; lock = b; }
       }

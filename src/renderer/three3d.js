@@ -9,6 +9,7 @@ import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TTFLoader } from 'three/addons/loaders/TTFLoader.js';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { valueAt, isHexColor, parseColor } from '../interpolate.js';
 
@@ -59,6 +60,22 @@ const svgFor = (id, env) => cached(`svg:${id}`, async () => new SVGLoader().pars
 const modelFor = (id, env) => cached(`model:${id}`, async () => {
   const buf = await (await fetchOk(env.manifest.assets[id].url)).arrayBuffer();
   return new Promise((ok, fail) => new GLTFLoader().parse(buf, '', ok, fail));
+});
+/** Prefiltered environment from an .hdr panorama, shared by every scene that uses it. */
+const hdrFor = (id, env) => cached(`hdr:${id}`, async () => {
+  const data = new RGBELoader().parse(await (await fetchOk(env.manifest.assets[id].url)).arrayBuffer());
+  const tex = new THREE.DataTexture(data.data, data.width, data.height, THREE.RGBAFormat, data.type);
+  tex.colorSpace = THREE.LinearSRGBColorSpace;
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.flipY = true;
+  tex.needsUpdate = true;
+  const pmrem = new THREE.PMREMGenerator(getRenderer());
+  const out = pmrem.fromEquirectangular(tex).texture;
+  pmrem.dispose();
+  tex.dispose();
+  return out;
 });
 const textureFor = (id, env) => cached(`tex:${id}`, async () => {
   const bmp = env.image(id);
@@ -133,7 +150,7 @@ async function buildGeometry(g, env) {
       const bevel = (g.bevel ?? 0) / s;
       const parts = shapes.map((sh) => new THREE.ExtrudeGeometry(sh, {
         depth: (g.depth ?? 0.2) / s, curveSegments: 24,
-        bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.6, bevelSegments: 3,
+        bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.6, bevelSegments: 6,
       }).toNonIndexed());
       const geo = mergeGeometries(parts);
       parts.forEach((p) => p.dispose());
@@ -300,7 +317,8 @@ async function update(st, L, lt, env) {
     if (light.isSpotLight) { light.angle = (v.angle ?? 30) * DEG; light.penumbra = v.penumbra ?? 0.3; }
   });
   const env3 = L.environment;
-  scene.environment = env3.preset === 'studio' ? envTexture : null;
+  scene.environment = env3.map !== undefined ? await hdrFor(env3.map, env) : env3.preset === 'studio' ? envTexture : null;
+  scene.environmentRotation.set(0, valueAt(env3.rotation, lt) * DEG, 0);
   scene.environmentIntensity = valueAt(env3.intensity, lt);
   const bg = valueAt(L.background, lt);
   scene.background = bg === undefined ? null : setColor(new THREE.Color(), bg);

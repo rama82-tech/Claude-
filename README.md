@@ -82,9 +82,9 @@ Some MCP clients start servers with a minimal environment. If you set `PLAYWRIGH
 a logo reveal (overshoot easing, stroke trim, a precomp, a luma matte, and glow), and `product-3d.json`
 (a 3D product shot: camera move, glass, chrome, extruded text, soft shadows, a focus pull), and `kinetic-type.json`
 (text animators and expressions: letters rising in, a color sweep, words blurring in, a counter, a wiggling dot).
-`examples/vfx/` is a product shot: a 3D phone filmed on green with a handheld camera (`plate.json`) is keyed onto a
-night backplate, a spec callout is tracked to its camera lens, and the headline settles in with puppet pins.
-`examples/vfx/build.sh` renders the plate, tracks it and renders the result. (Backplate photo: Poly Haven, CC0.)
+`examples/vfx/` is a product shot: a 3D phone filmed on green with a handheld camera (`plate.json`, lit by an HDR
+panorama of the same location) is keyed onto a night backplate, a spec callout is tracked to its camera lens, and the headline settles in with puppet pins.
+`examples/vfx/build.sh` renders the plate, tracks it and renders the result. (Backplate photo and HDR: Poly Haven, CC0.)
 
 ## How it works
 Each frame is drawn with Canvas 2D in headless Chromium. 3D layers are rendered with three.js (WebGL) in the

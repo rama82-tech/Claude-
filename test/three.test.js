@@ -160,3 +160,21 @@ test('scene3d motion blur: a fast object streaks, and the layer is composited on
     assert.ok(Math.max(...row) < 200, `peak ${Math.max(...row)}`);
   } finally { await e.close(); }
 });
+
+test('scene3d: an .hdr panorama lights and reflects (environment.map)', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const dir = tmp();
+  // Equirectangular panorama: red sky, blue ground.
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=64x16', '-f', 'lavfi', '-i', 'color=c=blue:s=64x16',
+    '-filter_complex', '[0][1]vstack,format=gbrpf32le', '-frames:v', '1', '-c:v', 'hdr', join(dir, 'sky.hdr')]);
+  const chrome = [{ id: 'ball', geometry: { type: 'sphere', radius: 1.6 }, material: { color: '#ffffff', metalness: 1, roughness: 0.05 } }];
+  const s = scene([s3d(chrome, { environment: { map: 'sky' }, toneMapping: 'none' })]);
+  s.assets = { sky: { type: 'hdr', src: 'sky.hdr' } };
+  assert.deepEqual(validateScene(s).errors, []);
+  const png = await frame(s, 0, dir);
+  const top = pixel(png, 32, 10), bottom = pixel(png, 32, 54);
+  assert.ok(top[0] > top[2] + 60, `top of the ball reflects the red sky: ${top}`);
+  assert.ok(bottom[2] > bottom[0] + 60, `bottom reflects the blue ground: ${bottom}`);
+  const bad = scene([s3d(chrome, { environment: { map: 'nope' } })]);
+  assert.match(validateScene(bad).errors.join(), /environment\.map: unknown asset "nope"/);
+});

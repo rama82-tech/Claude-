@@ -69,6 +69,7 @@ function fill3d(l, comp) {
   const e = (l.environment ??= {});
   e.preset ??= 'studio';
   e.intensity ??= 1;
+  e.rotation ??= 0;
   l.exposure ??= 1;
   l.toneMapping ??= 'aces';
   l.lights ??= [];

@@ -54,6 +54,23 @@ test('a target that turns as it travels does not drift', async () => {
   assert.ok(worst < 1, `worst error ${worst.toFixed(2)} px`);
 });
 
+test('a look-alike nearby does not steal the track', async () => {
+  // The target turns 50° while drifting; a still twin with its first-frame look sits 34 px away.
+  const drift = { keyframes: [{ t: 0, v: [120, 90] }, { t: 39, v: [150, 96] }] };
+  const twins = join(dir, 'twins.mp4');
+  const cross = (id, extra) => ({ id, type: 'shape', shape: { kind: 'path', d: 'M-9,-9L9,9M9,-9L-9,9' }, stroke: { color: '#ffffff', width: 4 }, ...extra });
+  await renderScene({
+    version: 1, main: 'm', compositions: { m: { width: 320, height: 180, fps: 30, duration: 40, background: '#202833', layers: [
+      cross('target', { transform: { position: drift, rotation: { keyframes: [{ t: 0, v: 0 }, { t: 39, v: 50 }] } } }),
+      cross('twin', { transform: { position: [120, 124] } }),
+    ] } },
+  }, { baseDir: dir, output: twins });
+  const r = await trackPoint(twins, { fps: 30, from: 0, to: 39, at: [120, 90], patch: 21, search: 40 });
+  let worst = 0;
+  for (const p of r.points) { const t = valueAt(drift, p.frame); worst = Math.max(worst, Math.hypot(p.at[0] - t[0], p.at[1] - t[1])); }
+  assert.ok(worst < 2, `worst error ${worst.toFixed(2)} px`);
+});
+
 test('tracking refuses a featureless spot and the frame edge', async () => {
   await assert.rejects(trackPoint(video, { fps: 30, from: 0, to: 5, at: [3, 3] }), /too close to the edge/);
   await assert.rejects(trackPoint(video, { fps: 30, from: 0, to: 5, at: [290, 90], patch: 11 }), /no detail/);

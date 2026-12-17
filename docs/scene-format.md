@@ -11,7 +11,8 @@ Read this once, write a scene, then **validate → preview → fix → render**.
     "logo":  { "type": "image", "src": "logo.png" },
     "clip":  { "type": "video", "src": "clip.mp4" },
     "inter": { "type": "font",  "src": "Inter-Bold.ttf", "family": "Inter", "weight": 700 },
-    "robot": { "type": "model", "src": "robot.glb" }               // for 3D layers
+    "robot": { "type": "model", "src": "robot.glb" },              // for 3D layers
+    "night": { "type": "hdr", "src": "night_1k.hdr" }              // 3D environment lighting
   },
   "compositions": {
     "main": {
@@ -184,6 +185,9 @@ World units are arbitrary, with y up. Rotations are degrees (XYZ order). Every n
   `near`/`far` (not animatable). `dof: { focus, blur }` adds depth of field: `focus` is the sharp distance from the camera,
   `blur` the blur radius in px far behind it (default 8). Animate `focus` for a focus pull.
 - **`environment`** — `preset`: `studio` (default: soft studio lighting and reflections, no HDR file needed) or `none`; `intensity`.
+  `map`: an `hdr` asset (an equirectangular `.hdr` panorama) that lights the scene and shows in every reflection, in place of
+  the preset; `rotation` *(anim, degrees)* turns it. The single biggest step toward a photoreal product: use a panorama of
+  the place the shot is set in (e.g. the one a backplate was shot with), so metal and glass reflect the same lights.
 - **`background`** — colour behind the 3D scene. Omit it for a transparent background over the layers below.
   Glass only refracts what is inside the 3D scene, so give glass a background (or objects behind it).
 - **`exposure`** (1), **`toneMapping`** (`aces` default, `neutral`, `none`), **`fog`** `{ color, near, far }`.
@@ -255,6 +259,8 @@ path stays right however the video is placed, scaled or rotated. Attach anything
   `--search` (how far the point may move per frame, 40 px). Raise `--search` for fast motion and `--patch` for blurry
   footage.
 - The tracker follows a target that turns, and corrects itself against the first frame, so long clips do not drift.
+  It prefers staying close to where the point was heading, so a look-alike nearby (another lens, another bolt) does
+  not take over when the target is briefly hidden by glare.
   It warns when a match was weak (something passed in front, the target left the frame).
 - Run it again with the same `--name` to replace the path (e.g. after changing `--at`).
 - To stabilize instead, pin the tracked point to one spot: give the video layer
