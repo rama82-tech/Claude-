@@ -85,23 +85,6 @@ comps['bg'] = comp(720, [
           **tf(position=K((0, [300, 1000]), (719, [460, 940])))),
 ], background=LILAC)
 
-# A glossy orb: base circle, shade and highlight clipped to it with a matte.
-def orb_comp(cid, base, shade):
-    comps[cid] = comp(720, [
-    shape('hi', 'ellipse', [150, 110], '#ffffff', effects=[{'type': 'blur', 'radius': 30}],
-          matte={'layer': 'clip1', 'mode': 'alpha'}, **tf(position=[140, 120], rotation=-30, opacity=85)),
-    shape('clip1', 'ellipse', [340, 340], '#000000', **tf(position=[200, 200])),
-    shape('shade', 'ellipse', [360, 360], shade, effects=[{'type': 'blur', 'radius': 60}],
-          matte={'layer': 'clip2', 'mode': 'alpha'}, **tf(position=[300, 310], opacity=80)),
-    shape('clip2', 'ellipse', [340, 340], '#000000', **tf(position=[200, 200])),
-    shape('base', 'ellipse', [340, 340], base, **tf(position=[200, 200])),
-    ], w=400, h=400)
-
-
-orb_comp('orbPink', SOFT_PINK, '#c2185b')
-orb_comp('orbViolet', '#a98bff', '#5b2bc4')
-orb_comp('orbPeach', '#ffc09a', '#f0607a')
-
 # The Strata mark: three stacked rounded bars.
 comps['mark'] = comp(720, [
     shape('top', 'rect', [200, 50], PINK, radius=25,
@@ -168,8 +151,45 @@ def prop(id, layer, depth, start, end, rot=(0, 0), delay=0):
     return layer
 
 
-def orb(cid):
-    return {'type': 'precomp', 'composition': cid, 'effects': [drop((20, 34), 46)]}
+def obj3d(id, geometry, material, pos, delay, spin=(0, 0, 0), size=1.0, bob=0.25):
+    """A floating 3D prop: pops in with overshoot, spins slowly and bobs."""
+    x, y, z = pos
+    return {
+        'id': id, 'geometry': geometry, 'material': material,
+        'position': K((delay, [x, y - 0.6, z], SNAP), (delay + 30, [x, y, z], 'easeInOut'), (S1, [x, y + bob, z])),
+        'rotation': K((0, [spin[0] * -0.5, spin[1] * -0.5, spin[2] * -0.5]), (S1, list(spin))),
+        'scale': K((delay, [0, 0, 0], OVERSHOOT), (delay + 22, [size, size, size])),
+    }
+
+
+GLOSS = {'roughness': 0.25, 'clearcoat': 0.8}
+props3d = {
+    'id': 'props3d', 'type': 'scene3d',
+    'camera': {'position': K((0, [0, 0, 12], 'easeInOut'), (S1, [0.7, -0.3, 10.2])), 'target': [0, 0, 0], 'fov': 30,
+               'roll': K((0, -2, 'easeInOut'), (S1, 1.5)),
+               'dof': {'focus': K((0, 12, 'easeInOut'), (S1, 10.2)), 'blur': 16}},
+    'environment': {'preset': 'studio', 'intensity': 0.9},
+    'lights': [
+        {'type': 'directional', 'position': [4, 6, 8], 'intensity': 2.2},
+        {'type': 'point', 'position': [-5, -2, 4], 'color': PINK, 'intensity': 45},
+        {'type': 'point', 'position': [5, 3, 3], 'color': VIOLET, 'intensity': 45},
+    ],
+    'objects': [
+        # near: big and out of focus
+        obj3d('nearBall', {'type': 'sphere', 'radius': 1.2}, {'color': '#a98bff', **GLOSS}, (3.5, 1.9, 4), 4, (0, 40, 0)),
+        obj3d('nearCone', {'type': 'cylinder', 'radiusTop': 0, 'radiusBottom': 0.9, 'height': 1.5}, {'color': VIOLET, **GLOSS},
+              (-3.3, -1.9, 4), 10, (-20, 30, 25)),
+        # mid: in focus
+        obj3d('cube', {'type': 'box', 'size': [1.3, 1.3, 1.3], 'radius': 0.22}, {'color': '#ffb36b', **GLOSS}, (-4.6, -0.9, 0), 20, (25, 60, 10)),
+        obj3d('pill', {'type': 'capsule', 'radius': 0.33, 'length': 1.1}, {'color': '#ffffff', 'roughness': 0.3}, (4.3, -1.0, 0.5), 30, (10, 20, 60)),
+        obj3d('ring', {'type': 'torus', 'radius': 0.6, 'tube': 0.22}, {'color': SOFT_PINK, **GLOSS}, (3.0, -2.6, 0), 14, (70, 30, 120)),
+        obj3d('chrome', {'type': 'sphere', 'radius': 0.45}, {'color': '#e9e0ff', 'metalness': 1, 'roughness': 0.12}, (-1.9, -2.5, 1), 18),
+        # far: small and soft
+        obj3d('farBall', {'type': 'sphere', 'radius': 0.7}, {'color': '#ffc09a', **GLOSS}, (-1.6, 3.4, -7), 0),
+        obj3d('farCone', {'type': 'cylinder', 'radiusTop': 0, 'radiusBottom': 0.6, 'height': 1.0}, {'color': '#ff9ec4', **GLOSS},
+              (3.4, 3.9, -7), 6, (10, 0, -30)),
+    ],
+}
 
 
 comps['s1'] = comp(S1, [
@@ -189,23 +209,10 @@ comps['s1'] = comp(S1, [
          effects=[{'type': 'glow', 'radius': 24, 'intensity': 0.15}],
          matte={'layer': 'edge2', 'mode': 'alpha'}),
     shape('edge2', 'rect', [1600, 200], '#000', **tf(position=[960, 620])),
-    # Near (big, very blurred) foreground props.
-    prop('nearOrb', orb('orbViolet'), 1.9, [1820, 140], [1700, 210], (0, 20), 4),
-    prop('nearTri', shape('', 'path', fill=VIOLET, d='M0,-90 L95,70 L-95,70 Z',
-                          effects=[drop((24, 36), 50)]), 1.7, [160, 980], [260, 900], (-20, 25), 10),
-    # Mid props.
+    # Real 3D props: glossy objects floating around the headline (see props3d below).
     prop('notif1', {'type': 'precomp', 'composition': 'notifRender'}, 1.0, [1450, 330], [1420, 300], (6, 3), 26),
     prop('notif2', {'type': 'precomp', 'composition': 'notifPreview'}, 0.9, [420, 260], [460, 230], (-5, -2), 38),
-    prop('orbPink', orb('orbPink'), 0.7, [1480, 820], [1440, 780], (0, 0), 14),
-    prop('cube', shape('', 'rect', [150, 150], '#ffb36b', radius=30, effects=[drop()]), 0.85,
-         [380, 720], [430, 690], (18, 42), 20),
-    prop('pill', shape('', 'rect', [240, 80], '#ffffff', radius=40, effects=[drop()]), 0.8,
-         [1250, 600], [1220, 590], (-28, -16), 30),
-    # Far (small, soft) props.
-    prop('farOrb', orb('orbPeach'), 0.45, [700, 200], [760, 190], (0, 0), 0),
-    prop('farTri', shape('', 'path', fill='#ff9ec4', d='M0,-60 L64,48 L-64,48 Z'), 0.5,
-         [1180, 150], [1150, 170], (10, -30), 6),
-    prop('farDot', shape('', 'ellipse', [90, 90], '#fff6fb'), 0.4, [260, 420], [300, 400], (0, 0), 2),
+    props3d,
     cam1,
     {'id': 'bg', 'type': 'precomp', 'composition': 'bg',
      **tf(scale=K((0, [100, 100]), (150, [106, 106])))},
@@ -410,10 +417,21 @@ comps['s6'] = comp(S6, [
          matte={'layer': 'wipe', 'mode': 'alpha'}, **tf(position=[790, 470])),
     shape('wipe', 'rect', [1000, 320], '#000', **tf(anchor=[-500, 0], position=[760, 470],
           scale=K((12, [0, 100], 'easeInOut'), (34, [100, 100])))),
-    {'id': 'logo', 'type': 'precomp', 'composition': 'mark',
-     'effects': [{'type': 'glow', 'radius': 30, 'intensity': 0.3}],
+    {'id': 'logo', 'type': 'scene3d', 'size': [600, 600],
+     'camera': {'position': [0, 0.3, 9], 'target': [0, 0, 0], 'fov': 30},
+     'environment': {'preset': 'studio', 'intensity': 1},
+     'lights': [{'type': 'directional', 'position': [3, 5, 6], 'intensity': 2},
+                {'type': 'point', 'position': [-3, -1, 3], 'color': VIOLET, 'intensity': 25}],
+     'objects': [
+         {'id': 'mark', 'rotation': K((0, [0, -200, 0], SNAP), (26, [0, -18, 0], 'easeInOut'), (S6, [0, 12, 0]))},
+         *[{'id': f'bar{i}', 'parent': 'mark', 'geometry': {'type': 'box', 'size': [2.0, 0.5, 0.5], 'radius': 0.25},
+            'material': {'color': c, 'roughness': 0.28, 'clearcoat': 0.9},
+            'position': [0, y, 0], 'rotation': K((0, [0, 0, rz], 'easeOut'), (24, [0, 0, 0]))}
+           for i, (c, y, rz) in enumerate([(PINK, 0.6, -14), (SOFT_PINK, 0, 0), (VIOLET, -0.6, 14)])],
+     ],
+     'effects': [{'type': 'dropShadow', 'offset': [0, 24], 'blur': 30, 'color': '#4b1d7a40'}],
      **tf(position=K((0, [960, 470], 'easeInOut'), (20, [640, 470])),
-          scale=K((0, [0, 0], OVERSHOOT), (14, [110, 110])))},
+          scale=K((0, [0, 0], OVERSHOOT), (14, [100, 100])))},
     # Pink swooshes framing the card, like stage curtains.
     shape('arcL', 'ellipse', [900, 1500], stroke={'color': PINK, 'width': 120, 'cap': 'round',
           'trimStart': 55, 'trimEnd': K((0, 55, SNAP), (24, 95))}, **tf(position=K((0, [-500, 540], SNAP), (24, [-180, 540])))),
