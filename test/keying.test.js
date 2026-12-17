@@ -51,6 +51,15 @@ test('chroma key: tolerance and softness grade the edge; spill removes the green
   assert.ok(d[1] <= d[0] + 2, `green pulled down to the other channels: ${d}`);
 });
 
+test('full spill turns a cyan edge (blue light mixed with the screen) blue, not teal', async () => {
+  const s = keyed({ type: 'chromaKey', spill: 100 });
+  s.compositions.plate.layers.unshift({ id: 'cyan', type: 'solid', color: '#2090b0', size: [20, 40], transform: { position: [190, 20] } });
+  const c = pixel(await frame(s), 190, 20);
+  assert.ok(c[1] <= (c[0] + c[2]) / 2 + 3, `green at most the average of red and blue: ${c}`);
+  const half = pixel(await frame(keyed({ type: 'chromaKey', spill: 50 })), 70, 20);
+  assert.ok(near(half, [255, 255, 0, 255], 3), `yellow is left alone at the default spill: ${half}`);
+});
+
 test('chroma key works with a blue screen too', async () => {
   const png = await frame(keyed({ type: 'chromaKey', color: '#1030e0' }, '#1030e0'));
   assert.ok(near(pixel(png, 190, 20), [0, 0, 255, 255], 3), `blue screen removed: ${pixel(png, 190, 20)}`);

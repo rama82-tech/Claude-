@@ -213,7 +213,7 @@ Sizes are comp pixels.
 - `{ "type": "fill", "color" }` recolors the layer but keeps its alpha.
 - `{ "type": "chromaKey", "color": "#00ff00", "tolerance": 30, "softness": 20, "spill": 50 }` removes a green (or any)
   screen. `tolerance` (0–100) widens what counts as the key color, `softness` feathers the edge, `spill` (0–100) takes the
-  key color's cast off what remains (hair, edges). Raise `tolerance` until the screen is gone, then `softness` until the
+  key color's cast off what remains (hair, edges); above 50 it also clears colored fringes where a rim light met the screen. Raise `tolerance` until the screen is gone, then `softness` until the
   edge stops looking cut out.
 - `{ "type": "lumaKey", "remove": "dark", "threshold": 50, "softness": 10 }` removes dark (or `"light"`) areas, e.g.
   fire or sparks shot on black.

@@ -99,3 +99,24 @@ test('adaptive: only layers that change during the shutter are sampled', async (
     assert.deepEqual(await count(), { settled: 1, m: 1, still: 1, p: 1 });
   } finally { await e.close(); }
 });
+
+test('video frames are never blended by motion blur (footage carries its own blur)', async () => {
+  const { tmp } = await import('./helpers/png.js');
+  const { execFileSync } = await import('node:child_process');
+  const { join } = await import('node:path');
+  const dir = tmp();
+  // Frame n is a flat grey of 40 + 60n: any blend between two frames shows up as an in-between grey.
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=s=64x32:r=30:d=1', '-vf', "format=yuv444p,geq=lum='40+60*N':cb=128:cr=128", '-frames:v', '4', '-c:v', 'libx264', '-qp', '0', join(dir, 'steps.mp4')]);
+  const s = {
+    version: 1, main: 'main', assets: { v: { type: 'video', src: 'steps.mp4' } },
+    compositions: { main: { width: 64, height: 32, fps: 30, duration: 4, motionBlur: { samples: 8, shutter: 360 }, layers: [{ id: 'v', type: 'video', asset: 'v' }] } },
+  };
+  const e = await openEngine(s, { baseDir: dir });
+  try {
+    for (const f of [1, 2]) {
+      const g = pixel(decode(await e.renderPng(f)), 32, 16)[0];
+      const want = ((40 + 60 * f) - 16) * 255 / 219; // video range to full range
+      assert.ok(Math.abs(g - want) <= 2, `frame ${f}: grey ${g}, expected ${want.toFixed(0)}`);
+    }
+  } finally { await e.close(); }
+});

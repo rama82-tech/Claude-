@@ -41,7 +41,8 @@ const env = {
   async videoFrame(L, lt) {
     const m = manifest.assets[L.asset];
     const comp = this.comp;
-    let n = Math.floor((lt / comp.fps) * m.fps + 1e-6);
+    // Footage carries its own blur: every motion-blur sample of a frame shows that frame's picture (never a blend of two).
+    let n = Math.floor((Math.round(lt) / comp.fps) * m.fps + 1e-6);
     if (n < 0) return null;
     n = L.loop ? n % m.count : Math.min(n, m.count - 1);
     const url = `${m.url}${n}.png`;
@@ -207,7 +208,6 @@ function anyChanges(node, a, b) {
 /** Does the layer itself (not a precomp's contents) change during comp frames [a, b]? fps is its comp's. */
 function ownChanges(L, a, b, byId, fps) {
   for (let cur = L; cur; cur = byId.get(cur.parent)) {
-    if (cur.type === 'video') return true;
     if (anyChanges(cur, a - cur.startOffset, b - cur.startOffset)) return true;
     if (cur === L && L.type === 'text' && textStaggers(L, a - L.startOffset, b - L.startOffset)) return true;
   }

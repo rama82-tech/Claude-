@@ -41,9 +41,10 @@ void main() {
   float r = screenness(c.rgb) / max(screenness(key), 0.05);
   float a = c.a * (1.0 - smoothstep(lo, hi, r) * strength);
   vec3 col = c.rgb;
-  // spill: pull the dominant channel down toward the others
+  // spill: pull the key channel down toward the others. Up to 50 the cap is the stronger other channel (keeps
+  // yellows and cyans); toward 100 it moves to their average, which also clears edges where a coloured light met the screen.
   vec3 rest = col * (1.0 - sel);
-  float lim = max(max(rest.r, rest.g), rest.b);
+  float lim = mix(max(max(rest.r, rest.g), rest.b), (rest.r + rest.g + rest.b) * 0.5, clamp(spill * 2.0 - 1.0, 0.0, 1.0));
   float d = dot(col, sel);
   col = col - sel * (d - mix(d, min(d, lim), spill));
   o = vec4(col * a, a);
