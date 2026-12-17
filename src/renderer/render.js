@@ -3,6 +3,9 @@
 import { valueAt, cssColor } from '../interpolate.js';
 import { layerMatrix, multiply } from '../transform.js';
 import { drawContent, contentSize } from './layers.js';
+import { newCanvas } from './canvas.js';
+import { applyEffects } from './effects.js';
+import { applyMasks, applyMatte } from './masks.js';
 
 let scene = null;
 let manifest = null;
@@ -41,12 +44,6 @@ export async function init(s, m) {
   await document.fonts.ready;
 }
 
-export function newCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w));
-  c.height = Math.max(1, Math.round(h));
-  return c;
-}
 
 const BLEND = { normal: 'source-over', add: 'lighter' };
 const blendOp = (m) => BLEND[m] ?? m.replace(/[A-Z]/g, (ch) => '-' + ch.toLowerCase());
@@ -67,8 +64,11 @@ async function renderLayer(comp, L, f, scale, byId) {
   const x = c.getContext('2d');
   const m = multiply([scale, 0, 0, scale, 0, 0], worldMatrix(L, f, byId));
   x.setTransform(...m);
-  await drawContent(L, lt, x, { ...env, comp, scale, f });
-  return { canvas: c, opacity: Math.max(0, Math.min(100, valueAt(L.transform.opacity, lt))) / 100 };
+  const layerEnv = { ...env, comp, scale, f };
+  await drawContent(L, lt, x, layerEnv);
+  if (L.masks.length) applyMasks(c, L, lt, m, layerEnv);
+  const out = applyEffects(c, L.effects, lt, scale);
+  return { canvas: out, opacity: Math.max(0, Math.min(100, valueAt(L.transform.opacity, lt))) / 100 };
 }
 
 const active = (L, f) => f >= L.in && f < L.out;
@@ -83,10 +83,16 @@ export async function renderComp(compId, f, scale = 1) {
     ctx.fillRect(0, 0, out.width, out.height);
   }
   const byId = new Map(comp.layers.map((l) => [l.id, l]));
+  const matteSources = new Set(comp.layers.filter((l) => l.matte).map((l) => l.matte.layer));
   for (let i = comp.layers.length - 1; i >= 0; i--) {
     const L = comp.layers[i];
-    if (!L.visible || L.type === 'null' || !active(L, f)) continue;
+    if (!L.visible || L.type === 'null' || matteSources.has(L.id) || !active(L, f)) continue;
     const { canvas, opacity } = await renderLayer(comp, L, f, scale, byId);
+    if (L.matte) {
+      const ML = byId.get(L.matte.layer);
+      const matte = ML.type !== 'null' && active(ML, f) ? await renderLayer(comp, ML, f, scale, byId) : null;
+      applyMatte(canvas, matte, L.matte.mode);
+    }
     ctx.globalAlpha = opacity;
     ctx.globalCompositeOperation = blendOp(L.blendMode);
     ctx.drawImage(canvas, 0, 0);
