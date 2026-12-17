@@ -7,13 +7,19 @@ export { BLEND_MODES, EASES };
 
 const num = z.number();
 const vec2 = z.tuple([num, num]);
+const vec3 = z.tuple([num, num, num]);
 const color = z.string().min(1).describe('CSS color; hex (#rgb, #rrggbb, #rrggbbaa) interpolates when animated');
 const ease = z.union([z.enum(EASES), z.tuple([num, num, num, num])]);
 
 /** A constant value, or {keyframes:[{t, v, ease?}]} with t in layer frames. */
+const animCache = new Map();
 export function anim(inner) {
-  const keyframe = z.strictObject({ t: num, v: inner, ease: ease.optional() });
-  return z.union([inner, z.strictObject({ keyframes: z.array(keyframe).min(1) })]);
+  // One shared instance per value type, so the JSON Schema can reference it.
+  if (!animCache.has(inner)) {
+    const keyframe = z.strictObject({ t: num, v: inner, ease: ease.optional() });
+    animCache.set(inner, z.union([inner, z.strictObject({ keyframes: z.array(keyframe).min(1) })]));
+  }
+  return animCache.get(inner);
 }
 
 const transform = z.strictObject({
@@ -83,6 +89,92 @@ const common = {
   matte: z.strictObject({ layer: z.string(), mode: z.enum(['alpha', 'alphaInverted', 'luma', 'lumaInverted']) }).optional(),
 };
 
+// ---- 3D (scene3d layer). World units, y up, rotations in degrees (XYZ order).
+const geometry3d = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('box'), size: anim(vec3).optional(), radius: anim(num).optional().describe('rounded-edge radius') }),
+  z.strictObject({ type: z.literal('sphere'), radius: anim(num).optional() }),
+  z.strictObject({ type: z.literal('plane'), size: anim(vec2).optional() }),
+  z.strictObject({ type: z.literal('torus'), radius: anim(num).optional(), tube: anim(num).optional(), arc: anim(num).optional().describe('degrees, 360 = full ring') }),
+  z.strictObject({ type: z.literal('cylinder'), radiusTop: anim(num).optional(), radiusBottom: anim(num).optional(), height: anim(num).optional() }),
+  z.strictObject({ type: z.literal('capsule'), radius: anim(num).optional(), length: anim(num).optional() }),
+  z.strictObject({
+    type: z.literal('text'), text: anim(z.string()), font: z.string().optional().describe('font asset id (.ttf/.otf); omit for the built-in font'),
+    size: anim(num).optional(), depth: anim(num).optional(), bevel: anim(num).optional(), align: z.enum(['left', 'center', 'right']).optional(),
+  }),
+  z.strictObject({ type: z.literal('svg'), asset: z.string().describe('image asset with an .svg file'), width: anim(num).optional(), depth: anim(num).optional(), bevel: anim(num).optional() }),
+  z.strictObject({ type: z.literal('model'), asset: z.string().describe('model asset (.glb)') }),
+]);
+
+const material3d = z.strictObject({
+  type: z.enum(['standard', 'physical', 'basic', 'shadow']).optional(),
+  color: anim(color).optional(),
+  roughness: anim(num).optional(),
+  metalness: anim(num).optional(),
+  emissive: anim(color).optional(),
+  emissiveIntensity: anim(num).optional(),
+  opacity: anim(num).optional().describe('0-1'),
+  transmission: anim(num).optional().describe('0-1, glass (physical)'),
+  ior: anim(num).optional(),
+  thickness: anim(num).optional(),
+  clearcoat: anim(num).optional(),
+  map: z.string().optional().describe('image asset used as the color texture'),
+  wireframe: z.boolean().optional(),
+  flatShading: z.boolean().optional(),
+});
+
+const object3d = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().optional(),
+  parent: z.string().optional().describe('id of another object in this scene3d'),
+  geometry: geometry3d.optional().describe('omit for an empty group'),
+  material: material3d.optional(),
+  position: anim(vec3).optional(),
+  rotation: anim(vec3).optional().describe('degrees'),
+  scale: anim(vec3).optional(),
+  visible: z.boolean().optional(),
+  castShadow: z.boolean().optional(),
+  receiveShadow: z.boolean().optional(),
+});
+
+const light3d = z.strictObject({
+  id: z.string().optional(),
+  type: z.enum(['ambient', 'hemisphere', 'directional', 'point', 'spot']),
+  color: anim(color).optional(),
+  groundColor: anim(color).optional().describe('hemisphere'),
+  intensity: anim(num).optional(),
+  position: anim(vec3).optional(),
+  target: anim(vec3).optional(),
+  distance: anim(num).optional(),
+  angle: anim(num).optional().describe('spot cone, degrees'),
+  penumbra: anim(num).optional(),
+  castShadow: z.boolean().optional(),
+});
+
+const camera3d = z.strictObject({
+  position: anim(vec3).optional(),
+  target: anim(vec3).optional(),
+  fov: anim(num).optional().describe('vertical, degrees'),
+  roll: anim(num).optional().describe('degrees'),
+  near: num.optional(),
+  far: num.optional(),
+  dof: z.strictObject({
+    focus: anim(num).describe('distance from the camera that is sharp'),
+    blur: anim(num).optional().describe('blur radius in px far behind the focus plane'),
+  }).optional(),
+});
+
+const scene3dFields = {
+  size: vec2.optional().describe('render size in px; default comp size'),
+  camera: camera3d.optional(),
+  environment: z.strictObject({ preset: z.enum(['studio', 'none']).optional(), intensity: anim(num).optional() }).optional(),
+  background: anim(color).optional().describe('omit for transparent'),
+  exposure: anim(num).optional(),
+  toneMapping: z.enum(['aces', 'neutral', 'none']).optional(),
+  fog: z.strictObject({ color: anim(color), near: anim(num), far: anim(num) }).optional(),
+  lights: z.array(light3d).optional(),
+  objects: z.array(object3d),
+};
+
 export const layerSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...common, type: z.literal('null') }),
   z.strictObject({ ...common, type: z.literal('solid'), color: anim(color), size: vec2.optional() }),
@@ -105,6 +197,7 @@ export const layerSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...common, type: z.literal('image'), asset: z.string() }),
   z.strictObject({ ...common, type: z.literal('video'), asset: z.string(), loop: z.boolean().optional() }),
   z.strictObject({ ...common, type: z.literal('precomp'), composition: z.string() }),
+  z.strictObject({ ...common, type: z.literal('scene3d'), ...scene3dFields }),
 ]);
 
 const composition = z.strictObject({
@@ -119,6 +212,7 @@ const composition = z.strictObject({
 const asset = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('image'), src: z.string() }),
   z.strictObject({ type: z.literal('video'), src: z.string() }),
+  z.strictObject({ type: z.literal('model'), src: z.string().describe('.glb file') }),
   z.strictObject({ type: z.literal('font'), src: z.string(), family: z.string(), weight: z.union([num, z.string()]).optional(), style: z.string().optional() }),
 ]);
 

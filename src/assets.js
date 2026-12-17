@@ -2,7 +2,8 @@
 // renderer loads them from. Video layers are pre-extracted to PNG frames.
 import { stat, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { probeVideo, extractVideoFrames } from './video.js';
 
 // fps each video asset is sampled at = highest fps of any composition using it.
@@ -60,8 +61,15 @@ export async function prepareAssets(scene, baseDir, origin = '') {
   return { files, manifest, cleanup };
 }
 
-/** Maps a request path split into parts (['asset', id] or ['video', id, 'N.png']) to a file, or null. */
+// three.js package root, served to the renderer page at /three/ (see the import map in index.html).
+export const THREE_DIR = dirname(dirname(fileURLToPath(import.meta.resolve('three'))));
+
+/** Maps a request path split into parts (['asset', id], ['video', id, 'N.png'] or ['three', ...path]) to a file, or null. */
 export function assetFile(files, parts) {
+  if (parts[0] === 'three') {
+    const f = resolve(THREE_DIR, ...parts.slice(1));
+    return f.startsWith(THREE_DIR + sep) ? f : null;
+  }
   if (parts[0] === 'asset') return files[parts[1]] ?? null;
   if (parts[0] === 'video' && files[`video:${parts[1]}`]) return join(files[`video:${parts[1]}`], `${parseInt(parts[2], 10)}.png`);
   return null;

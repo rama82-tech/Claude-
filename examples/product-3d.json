@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "main": "main",
+  "compositions": {
+    "main": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "duration": 120,
+      "background": "#1a0f2e",
+      "layers": [
+        {
+          "id": "title",
+          "type": "text",
+          "text": "real 3D, from JSON",
+          "fontSize": 30,
+          "fontWeight": 600,
+          "color": "#ffffffcc",
+          "tracking": 2,
+          "transform": {
+            "position": [
+              640,
+              660
+            ]
+          },
+          "in": 20,
+          "effects": [
+            {
+              "type": "glow",
+              "radius": 10,
+              "color": "#ff4f8b",
+              "intensity": 0.6
+            }
+          ]
+        },
+        {
+          "id": "stage",
+          "type": "scene3d",
+          "camera": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    -4,
+                    2.2,
+                    8
+                  ],
+                  "ease": "easeInOut"
+                },
+                {
+                  "t": 119,
+                  "v": [
+                    3.5,
+                    1.6,
+                    6.5
+                  ]
+                }
+              ]
+            },
+            "target": [
+              0,
+              0.7,
+              0
+            ],
+            "fov": 32,
+            "dof": {
+              "focus": {
+                "keyframes": [
+                  {
+                    "t": 0,
+                    "v": 8.6
+                  },
+                  {
+                    "t": 119,
+                    "v": 7.2
+                  }
+                ]
+              },
+              "blur": 10
+            }
+          },
+          "environment": {
+            "preset": "studio",
+            "intensity": 0.6
+          },
+          "exposure": 1.1,
+          "lights": [
+            {
+              "type": "directional",
+              "position": [
+                4,
+                8,
+                5
+              ],
+              "intensity": 2.5,
+              "castShadow": true
+            },
+            {
+              "type": "point",
+              "position": [
+                -3,
+                2,
+                2
+              ],
+              "color": "#ff4f8b",
+              "intensity": 25
+            },
+            {
+              "type": "point",
+              "position": [
+                3,
+                1,
+                -2
+              ],
+              "color": "#8b5cf6",
+              "intensity": 30
+            }
+          ],
+          "objects": [
+            {
+              "id": "floor",
+              "geometry": {
+                "type": "plane",
+                "size": [
+                  40,
+                  40
+                ]
+              },
+              "material": {
+                "color": "#241640",
+                "roughness": 0.9
+              },
+              "rotation": [
+                -90,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "rig",
+              "rotation": {
+                "keyframes": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      -20,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 119,
+                    "v": [
+                      0,
+                      25,
+                      0
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cube",
+              "parent": "rig",
+              "geometry": {
+                "type": "box",
+                "size": [
+                  1.4,
+                  1.4,
+                  1.4
+                ],
+                "radius": 0.22
+              },
+              "material": {
+                "color": "#ff4f8b",
+                "roughness": 0.35,
+                "clearcoat": 0.6
+              },
+              "position": [
+                0,
+                0.7,
+                0
+              ],
+              "rotation": {
+                "keyframes": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 119,
+                    "v": [
+                      0,
+                      90,
+                      0
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "ring",
+              "parent": "rig",
+              "geometry": {
+                "type": "torus",
+                "radius": 0.75,
+                "tube": 0.22
+              },
+              "material": {
+                "color": "#ffffff",
+                "transmission": 1,
+                "roughness": 0.08,
+                "thickness": 0.6,
+                "ior": 1.4
+              },
+              "position": {
+                "keyframes": [
+                  {
+                    "t": 0,
+                    "v": [
+                      1.9,
+                      0.9,
+                      0.6
+                    ]
+                  },
+                  {
+                    "t": 60,
+                    "v": [
+                      1.9,
+                      1.15,
+                      0.6
+                    ],
+                    "ease": "easeInOut"
+                  },
+                  {
+                    "t": 119,
+                    "v": [
+                      1.9,
+                      0.9,
+                      0.6
+                    ]
+                  }
+                ]
+              },
+              "rotation": {
+                "keyframes": [
+                  {
+                    "t": 0,
+                    "v": [
+                      25,
+                      0,
+                      20
+                    ]
+                  },
+                  {
+                    "t": 119,
+                    "v": [
+                      40,
+                      0,
+                      200
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "ball",
+              "parent": "rig",
+              "geometry": {
+                "type": "sphere",
+                "radius": 0.5
+              },
+              "material": {
+                "color": "#dcdcff",
+                "metalness": 1,
+                "roughness": 0.12
+              },
+              "position": [
+                -1.8,
+                0.5,
+                0.9
+              ]
+            },
+            {
+              "id": "pill",
+              "parent": "rig",
+              "geometry": {
+                "type": "capsule",
+                "radius": 0.22,
+                "length": 0.8
+              },
+              "material": {
+                "color": "#ffb38a",
+                "roughness": 0.5
+              },
+              "position": [
+                -1.1,
+                0.22,
+                -1.4
+              ],
+              "rotation": [
+                0,
+                30,
+                90
+              ]
+            },
+            {
+              "id": "word",
+              "geometry": {
+                "type": "text",
+                "text": "strata",
+                "size": 0.55,
+                "depth": 0.18,
+                "bevel": 0.025
+              },
+              "material": {
+                "color": "#ffffff",
+                "roughness": 0.25,
+                "emissive": "#8b5cf6",
+                "emissiveIntensity": 0.25
+              },
+              "position": [
+                0,
+                2.15,
+                -0.6
+              ],
+              "scale": {
+                "keyframes": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "ease": [
+                      0.34,
+                      1.56,
+                      0.64,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 24,
+                    "v": [
+                      1,
+                      1,
+                      1
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "background": "#1a0f2e"
+        }
+      ]
+    }
+  }
+}

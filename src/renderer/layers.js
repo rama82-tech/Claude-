@@ -117,6 +117,9 @@ export async function drawContent(L, lt, x, env) {
       if (bmp) x.drawImage(bmp, 0, 0);
       break;
     }
+    case 'scene3d':
+      x.drawImage(await env.render3d(L, lt), 0, 0, L.size[0], L.size[1]);
+      break;
     case 'precomp': {
       const inner = env.comps[L.composition];
       const innerFrame = (lt * inner.fps) / env.comp.fps;
@@ -130,7 +133,7 @@ export async function drawContent(L, lt, x, env) {
 /** Natural content box size, used when anchor is null (auto-center). */
 export function contentSize(L, env) {
   switch (L.type) {
-    case 'solid': return L.size;
+    case 'solid': case 'scene3d': return L.size;
     case 'image': { const b = env.image(L.asset); return [b.width, b.height]; }
     case 'video': { const m = env.manifest.assets[L.asset]; return [m.width, m.height]; }
     case 'precomp': { const c = env.comps[L.composition]; return [c.width, c.height]; }

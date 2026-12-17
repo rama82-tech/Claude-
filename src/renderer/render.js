@@ -16,8 +16,17 @@ const VIDEO_CACHE_SIZE = 64;
 async function loadBitmap(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`could not load ${url} (${res.status})`);
-  return createImageBitmap(await res.blob());
+  const blob = await res.blob();
+  if (blob.type !== 'image/svg+xml') return createImageBitmap(blob);
+  // createImageBitmap refuses SVG blobs; decode through an <img> first.
+  const img = new Image();
+  img.src = URL.createObjectURL(blob);
+  try { await img.decode(); return await createImageBitmap(img); } finally { URL.revokeObjectURL(img.src); }
 }
+
+// three.js is only loaded once a scene actually has a 3D layer.
+let three3d = null;
+const get3d = () => (three3d ??= import('./three3d.js'));
 
 const env = {
   get comps() { return scene.compositions; },
@@ -42,6 +51,10 @@ const env = {
     }
     return bmp;
   },
+  async render3d(L, lt) {
+    const m = await get3d();
+    return m.render3d(`${this.compId}\u0000${L.id}`, L, lt, this.scale, this);
+  },
   image(id) {
     const b = images.get(id);
     if (!b) throw new Error(`image asset "${id}" is not loaded`);
@@ -59,6 +72,7 @@ export async function init(s, m) {
   manifest = m;
   images.clear();
   videoCache.clear();
+  if (three3d) (await three3d).reset();
   for (const [id, a] of Object.entries(m.assets)) {
     if (a.type === 'image') images.set(id, await loadBitmap(a.url));
     if (a.type === 'font') {
@@ -85,14 +99,14 @@ function worldMatrix(L, f, byId) {
 }
 
 /** Draws one layer (content + masks + effects) into a fresh comp-sized canvas. */
-async function renderLayer(comp, L, f, scale, byId) {
+async function renderLayer(comp, L, f, scale, byId, compId) {
   const lt = f - L.startOffset;
   const W = comp.width * scale, H = comp.height * scale;
   const c = newCanvas(W, H);
   const x = c.getContext('2d');
   const m = multiply([scale, 0, 0, scale, 0, 0], worldMatrix(L, f, byId));
   x.setTransform(...m);
-  const layerEnv = { ...env, comp, scale, f };
+  const layerEnv = { ...env, comp, compId, scale, f };
   await drawContent(L, lt, x, layerEnv);
   if (L.masks.length) applyMasks(c, L, lt, m, layerEnv);
   const out = applyEffects(c, L.effects, lt, scale);
@@ -115,10 +129,10 @@ export async function renderComp(compId, f, scale = 1) {
   for (let i = comp.layers.length - 1; i >= 0; i--) {
     const L = comp.layers[i];
     if (!L.visible || L.type === 'null' || matteSources.has(L.id) || !active(L, f)) continue;
-    const { canvas, opacity } = await renderLayer(comp, L, f, scale, byId);
+    const { canvas, opacity } = await renderLayer(comp, L, f, scale, byId, compId);
     if (L.matte) {
       const ML = byId.get(L.matte.layer);
-      const matte = ML.type !== 'null' && active(ML, f) ? await renderLayer(comp, ML, f, scale, byId) : null;
+      const matte = ML.type !== 'null' && active(ML, f) ? await renderLayer(comp, ML, f, scale, byId, compId) : null;
       applyMatte(canvas, matte, L.matte.mode);
     }
     ctx.globalAlpha = opacity;

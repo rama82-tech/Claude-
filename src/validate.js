@@ -80,6 +80,7 @@ function checkReferences(scene, errors) {
         if (!a) errors.push(`${p(i, 'asset')}: unknown asset "${l.asset}"`);
         else if (a.type !== l.type) errors.push(`${p(i, 'asset')}: asset "${l.asset}" is a ${a.type}, layer needs a ${l.type}`);
       }
+      if (l.type === 'scene3d') check3d(l, (...rest) => p(i, ...rest), assets, errors);
       if (l.type === 'precomp' && !comps[l.composition]) errors.push(`${p(i, 'composition')}: unknown composition "${l.composition}"`);
       if (l.in !== undefined && l.out !== undefined && l.out <= l.in) errors.push(`${p(i, 'out')}: out (${l.out}) must be greater than in (${l.in})`);
     });
@@ -99,6 +100,37 @@ function checkReferences(scene, errors) {
     state[cid] = 'done';
   };
   Object.keys(comps).forEach((c) => visit(c, []));
+}
+
+function check3d(l, p, assets, errors) {
+  const need = (path, id, type, extra) => {
+    const a = assets[id];
+    if (!a) errors.push(`${p(...path)}: unknown asset "${id}"`);
+    else if (a.type !== type) errors.push(`${p(...path)}: asset "${id}" is a ${a.type}, needs a ${type}`);
+    else if (extra && !extra.test(a.src)) errors.push(`${p(...path)}: asset "${id}" must be an .svg file`);
+  };
+  const ids = new Map();
+  l.objects.forEach((o, j) => {
+    if (ids.has(o.id)) errors.push(`${p('objects', j, 'id')}: duplicate object id "${o.id}"`);
+    else ids.set(o.id, o);
+  });
+  l.objects.forEach((o, j) => {
+    if (o.parent !== undefined) {
+      if (!ids.has(o.parent)) errors.push(`${p('objects', j, 'parent')}: unknown object "${o.parent}"`);
+      else {
+        const seen = new Set([o.id]);
+        for (let cur = ids.get(o.parent); cur; cur = ids.get(cur.parent)) {
+          if (seen.has(cur.id)) { errors.push(`${p('objects', j, 'parent')}: parent cycle through "${cur.id}"`); break; }
+          seen.add(cur.id);
+        }
+      }
+    }
+    const g = o.geometry;
+    if (g?.type === 'model') need(['objects', j, 'geometry', 'asset'], g.asset, 'model');
+    if (g?.type === 'svg') need(['objects', j, 'geometry', 'asset'], g.asset, 'image', /\.svg$/i);
+    if (g?.type === 'text' && g.font !== undefined) need(['objects', j, 'geometry', 'font'], g.font, 'font');
+    if (o.material?.map !== undefined) need(['objects', j, 'material', 'map'], o.material.map, 'image');
+  });
 }
 
 // Keyframes use layer time (comp frame - startOffset). Warn when a property's
@@ -145,5 +177,5 @@ export function validateScene(raw) {
 }
 
 export function sceneJsonSchema() {
-  return z.toJSONSchema(sceneSchema, { unrepresentable: 'any' });
+  return z.toJSONSchema(sceneSchema, { unrepresentable: 'any', reused: 'ref' });
 }

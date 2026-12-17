@@ -1,7 +1,7 @@
 // Default filling for a structurally valid scene. No zod here: the Studio
 // runs this in the browser.
 
-const CONTENT_BOX = new Set(['solid', 'image', 'video', 'precomp']);
+const CONTENT_BOX = new Set(['solid', 'image', 'video', 'precomp', 'scene3d']);
 
 /** Returns a copy of the scene with every optional field filled in. */
 export function fillDefaults(scene) {
@@ -36,7 +36,34 @@ export function fillDefaults(scene) {
         l.reveal ??= 100;
       }
       if (l.type === 'solid') l.size ??= [comp.width, comp.height];
+      if (l.type === 'scene3d') fill3d(l, comp);
     }
   }
   return s;
+}
+
+function fill3d(l, comp) {
+  l.size ??= [comp.width, comp.height];
+  const c = (l.camera ??= {});
+  c.position ??= [0, 0, 10];
+  c.target ??= [0, 0, 0];
+  c.fov ??= 35;
+  c.roll ??= 0;
+  c.near ??= 0.1;
+  c.far ??= 1000;
+  if (c.dof) c.dof.blur ??= 8;
+  const e = (l.environment ??= {});
+  e.preset ??= 'studio';
+  e.intensity ??= 1;
+  l.exposure ??= 1;
+  l.toneMapping ??= 'aces';
+  l.lights ??= [];
+  for (const o of l.objects) {
+    o.position ??= [0, 0, 0];
+    o.rotation ??= [0, 0, 0];
+    o.scale ??= [1, 1, 1];
+    o.visible ??= true;
+    o.castShadow ??= true;
+    o.receiveShadow ??= true;
+  }
 }
