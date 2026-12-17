@@ -2,3 +2,7 @@ node_modules/
 .superpowers/
 *.log
 /out/
+*.mp4
+*.webm
+*.mov
+*.gif
