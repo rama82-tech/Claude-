@@ -1,0 +1,25 @@
+{
+  "name": "strata",
+  "version": "0.1.0",
+  "description": "A JSON-driven motion-graphics compositor built for AI agents: layers, keyframes, effects, masks, mattes, precomps -> video.",
+  "type": "module",
+  "bin": {
+    "strata": "src/cli.js",
+    "strata-mcp": "src/mcp.js"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "playwright-core": "^1.63.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "pngjs": "^7.0.0"
+  }
+}
