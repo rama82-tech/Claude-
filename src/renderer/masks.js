@@ -4,6 +4,19 @@ import { multiply } from '../transform.js';
 import { geomD, contentSize } from './layers.js';
 import { newCanvas } from './canvas.js';
 
+// Keeps c's pixels only where `alpha` is opaque. Resets context state first:
+// earlier steps may have left a transform, alpha or blend mode on c.
+function cutWith(c, alpha) {
+  const x = c.getContext('2d');
+  x.save();
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.globalAlpha = 1;
+  x.filter = 'none';
+  x.globalCompositeOperation = 'destination-in';
+  x.drawImage(alpha, 0, 0);
+  x.restore();
+}
+
 function maskShape(mask, L, lt, m, w, h, env) {
   const c = newCanvas(w, h);
   const x = c.getContext('2d');
@@ -44,11 +57,7 @@ export function applyMasks(c, L, lt, m, env) {
     ax.globalAlpha = Math.max(0, Math.min(100, valueAt(mask.opacity ?? 100, lt))) / 100;
     ax.drawImage(maskShape(mask, L, lt, m, c.width, c.height, env), 0, 0);
   }
-  const x = c.getContext('2d');
-  x.setTransform(1, 0, 0, 1, 0, 0);
-  x.globalCompositeOperation = 'destination-in';
-  x.drawImage(acc, 0, 0);
-  x.globalCompositeOperation = 'source-over';
+  cutWith(c, acc);
 }
 
 /** Applies a track matte to `c` in place. matte = {canvas, opacity} or null when the matte layer is inactive. */
@@ -70,9 +79,5 @@ export function applyMatte(c, matte, mode) {
     ix.drawImage(a, 0, 0);
     a = inv;
   }
-  const x = c.getContext('2d');
-  x.setTransform(1, 0, 0, 1, 0, 0);
-  x.globalCompositeOperation = 'destination-in';
-  x.drawImage(a, 0, 0);
-  x.globalCompositeOperation = 'source-over';
+  cutWith(c, a);
 }

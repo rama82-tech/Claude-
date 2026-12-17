@@ -52,7 +52,8 @@ server.registerTool('validate_scene', {
   const r = validateScene(raw);
   if (!r.ok) return failure(`${r.errors.length} error(s):\n${r.errors.join('\n')}`);
   const m = r.scene.compositions[r.scene.main];
-  return text(`ok: main "${r.scene.main}" ${m.width}x${m.height} @ ${m.fps}fps, ${m.duration} frames (${(m.duration / m.fps).toFixed(2)}s)`);
+  const warn = r.warnings.length ? `\n${r.warnings.length} warning(s):\n${r.warnings.join('\n')}` : '';
+  return text(`ok: main "${r.scene.main}" ${m.width}x${m.height} @ ${m.fps}fps, ${m.duration} frames (${(m.duration / m.fps).toFixed(2)}s)${warn}`);
 }));
 
 server.registerTool('preview_frames', {

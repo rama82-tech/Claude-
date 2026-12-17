@@ -56,6 +56,7 @@ async function main(argv) {
       console.error(`${file}: ${r.errors.length} error(s)\n  ${r.errors.join('\n  ')}`);
       return 1;
     }
+    for (const w of r.warnings) console.error(`warning: ${w}`);
     const m = r.scene.compositions[r.scene.main];
     console.log(`ok: ${Object.keys(r.scene.compositions).length} composition(s); main "${r.scene.main}" ${m.width}x${m.height} @ ${m.fps}fps, ${m.duration} frames (${(m.duration / m.fps).toFixed(2)}s)`);
     return 0;

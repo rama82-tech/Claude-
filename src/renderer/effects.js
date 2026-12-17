@@ -45,6 +45,8 @@ const EFFECTS = {
       x.globalAlpha = Math.min(1, intensity - k);
       x.drawImage(halo, 0, 0);
     }
+    x.globalAlpha = 1;
+    x.globalCompositeOperation = 'source-over';
     return out;
   },
   adjust(c, e, lt) {

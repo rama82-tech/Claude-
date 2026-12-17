@@ -85,3 +85,11 @@ test('glow brightens around the shape', async () => {
   const p = await frame(scene([box({ fill: '#ff0000', effects: [{ type: 'glow', radius: 8, color: '#ff0000', intensity: 2 }] })]));
   assert.ok(pixel(p, 32, 18)[0] > 40, `${pixel(p, 32, 18)}`);
 });
+
+test('glow followed by a matte keeps the layer fully opaque', async () => {
+  const p = await frame(scene([
+    { id: 'red', type: 'solid', color: '#ff0000', effects: [{ type: 'glow', radius: 4, intensity: 0.15 }], matte: { layer: 'm', mode: 'alpha' } },
+    { id: 'm', type: 'shape', shape: { kind: 'rect', size: [40, 40] }, fill: '#ffffff' },
+  ]));
+  assert.ok(near(pixel(p, 32, 32), [255, 0, 0, 255]), `${pixel(p, 32, 32)}`);
+});

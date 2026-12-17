@@ -117,7 +117,8 @@ function fillDefaults(scene) {
       const t = (l.transform ??= {});
       // null anchor = "center of the content box" (resolved at render time, when image sizes are known).
       t.anchor ??= CONTENT_BOX.has(l.type) ? null : [0, 0];
-      t.position ??= [comp.width / 2, comp.height / 2];
+      // A parented layer starts on its parent's origin; a free layer at the comp center.
+      t.position ??= l.parent !== undefined ? [0, 0] : [comp.width / 2, comp.height / 2];
       t.scale ??= [100, 100];
       t.rotation ??= 0;
       t.opacity ??= 100;
@@ -138,18 +139,47 @@ function fillDefaults(scene) {
   return s;
 }
 
-/** @returns {{ok: boolean, errors: string[], scene: object|null}} scene has defaults filled when ok. */
+// Keyframes use layer time (comp frame - startOffset). Warn when a property's
+// keyframes all sit outside the time the layer is visible: a common slip is
+// writing comp frames on a layer that has a startOffset.
+function keyframeWarnings(scene) {
+  const warnings = [];
+  for (const [cid, comp] of Object.entries(scene.compositions)) {
+    comp.layers.forEach((l, i) => {
+      const lo = (l.in ?? 0) - (l.startOffset ?? 0);
+      const hi = (l.out ?? comp.duration) - (l.startOffset ?? 0);
+      const walk = (node, path) => {
+        if (Array.isArray(node)) return node.forEach((x, j) => walk(x, [...path, j]));
+        if (!node || typeof node !== 'object') return;
+        if (isAnimated(node)) {
+          const first = node.keyframes[0].t, last = node.keyframes[node.keyframes.length - 1].t;
+          if (node.keyframes.length > 1 && (last <= lo || first >= hi)) {
+            const so = l.startOffset ?? 0;
+            warnings.push(`${formatPath(path)}: keyframes at t=${first}..${last} never play; this layer's time runs ${lo}..${hi}`
+              + (so ? ` (keyframe t is comp frame minus startOffset ${so})` : ''));
+          }
+          return;
+        }
+        for (const [k, v] of Object.entries(node)) walk(v, [...path, k]);
+      };
+      walk(l, ['compositions', cid, 'layers', i]);
+    });
+  }
+  return warnings;
+}
+
+/** @returns {{ok: boolean, errors: string[], warnings: string[], scene: object|null}} scene has defaults filled when ok. */
 export function validateScene(raw) {
   const parsed = sceneSchema.safeParse(raw);
   if (!parsed.success) {
     const errors = [...new Set(parsed.error.issues.flatMap((i) => flattenIssue(i)))];
-    return { ok: false, errors, scene: null };
+    return { ok: false, errors, warnings: [], scene: null };
   }
   const errors = [];
   checkKeyframes(parsed.data, [], errors);
   checkReferences(parsed.data, errors);
-  if (errors.length) return { ok: false, errors, scene: null };
-  return { ok: true, errors: [], scene: fillDefaults(parsed.data) };
+  if (errors.length) return { ok: false, errors, warnings: [], scene: null };
+  return { ok: true, errors: [], warnings: keyframeWarnings(parsed.data), scene: fillDefaults(parsed.data) };
 }
 
 export function sceneJsonSchema() {

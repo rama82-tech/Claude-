@@ -97,3 +97,23 @@ test('json schema is exported', () => {
   assert.equal(typeof js, 'object');
   assert.ok(JSON.stringify(js).includes('compositions'));
 });
+
+test('parented layers default to the parent origin', () => {
+  const s = base();
+  s.compositions.main.layers.push({ id: 'n', type: 'null' }, { id: 'kid', type: 'shape', parent: 'n', shape: { kind: 'rect', size: [4, 4] } });
+  const r = validateScene(s);
+  assert.deepEqual(r.scene.compositions.main.layers[3].transform.position, [0, 0]);
+  assert.deepEqual(r.scene.compositions.main.layers[2].transform.position, [320, 180]);
+});
+
+test('warns about keyframes that never play in layer time', () => {
+  const s = base();
+  s.compositions.main.layers[0].startOffset = 30;
+  s.compositions.main.layers[0].in = 30;
+  s.compositions.main.layers[0].transform = { opacity: { keyframes: [{ t: 30, v: 0 }, { t: 40, v: 100 }] } };
+  const r = validateScene(s);
+  assert.equal(r.ok, true);
+  assert.equal(r.warnings.length, 1);
+  assert.match(r.warnings[0], /^compositions\.main\.layers\[0\]\.transform\.opacity: keyframes at t=30\.\.40 never play; this layer's time runs 0\.\.30 \(keyframe t is comp frame minus startOffset 30\)/);
+  assert.deepEqual(validateScene(base()).warnings, []);
+});
