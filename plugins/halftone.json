@@ -1,0 +1,35 @@
+{
+  "name": "Halftone",
+  "description": "Print-style dots: darker areas get bigger dots.",
+  "params": {
+    "size": {
+      "type": "number",
+      "default": 10,
+      "min": 2,
+      "max": 200,
+      "description": "dot grid spacing in px"
+    },
+    "angle": {
+      "type": "number",
+      "default": 45,
+      "description": "grid angle, degrees"
+    },
+    "ink": {
+      "type": "color",
+      "default": "#111111"
+    },
+    "paper": {
+      "type": "color",
+      "default": "#f4efe6"
+    },
+    "mode": {
+      "type": "choice",
+      "options": [
+        "ink on paper",
+        "keep colors"
+      ],
+      "default": "ink on paper"
+    }
+  },
+  "shader": "vec4 effect(vec2 uv) {\n  vec2 px = uv * resolution / scale;\n  float a = radians(angle);\n  mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a));\n  vec2 g = R * px / size;\n  vec2 cell = (floor(g) + 0.5);\n  vec2 centre = transpose(R) * cell * size * scale / resolution;\n  vec4 c = pixel(centre);\n  float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));\n  float r = sqrt(1.0 - lum) * 0.75;\n  float d = length(g - cell);\n  float dot = 1.0 - smoothstep(r - 0.06, r + 0.06, d);\n  if (mode < 0.5) return vec4(mix(paper.rgb, ink.rgb, dot * ink.a), pixel(uv).a);\n  return vec4(c.rgb * (0.35 + 0.65 * dot), pixel(uv).a);\n}"
+}

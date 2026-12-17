@@ -44,8 +44,8 @@ export async function closeBrowser() {
 }
 
 /** Throws SceneError if invalid; otherwise returns the scene with defaults filled. */
-export function checkScene(raw) {
-  const r = validateScene(raw);
+export function checkScene(raw, baseDir) {
+  const r = validateScene(raw, { baseDir });
   if (!r.ok) throw new SceneError(r.errors);
   return r.scene;
 }
@@ -55,7 +55,7 @@ export function checkScene(raw) {
  * @param {{baseDir?: string}} opts asset paths resolve against baseDir
  */
 export async function openEngine(rawScene, { baseDir = process.cwd() } = {}) {
-  const scene = checkScene(rawScene);
+  const scene = checkScene(rawScene, baseDir);
   const prepared = await prepareAssets(scene, baseDir, ORIGIN);
   const { files, manifest } = prepared;
 

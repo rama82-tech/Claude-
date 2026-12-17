@@ -1,0 +1,320 @@
+{
+  "version": 1,
+  "main": "main",
+  "assets": {
+    "grid": {
+      "type": "image",
+      "src": "poster-layers/grid.png"
+    },
+    "near-ridge": {
+      "type": "image",
+      "src": "poster-layers/near-ridge.png"
+    },
+    "far-ridge": {
+      "type": "image",
+      "src": "poster-layers/far-ridge.png"
+    },
+    "sun": {
+      "type": "image",
+      "src": "poster-layers/sun.png"
+    },
+    "sky": {
+      "type": "image",
+      "src": "poster-layers/sky.png"
+    },
+    "split": {
+      "type": "effect",
+      "src": "../../plugins/rgb-split.json"
+    },
+    "lines": {
+      "type": "effect",
+      "src": "../../plugins/scanlines.json"
+    }
+  },
+  "compositions": {
+    "main": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "duration": 150,
+      "layers": [
+        {
+          "id": "tagline",
+          "name": "Tagline",
+          "transform": {
+            "position": [
+              640,
+              204.9
+            ]
+          },
+          "type": "text",
+          "text": "designed in a layered file · animated in Strata",
+          "fontSize": 26,
+          "fontWeight": 400,
+          "color": "#ffbee6",
+          "align": "center",
+          "lineHeight": 1.2,
+          "fontFamily": "Arial, sans-serif",
+          "tracking": 2.08,
+          "animators": [
+            {
+              "based": "words",
+              "stagger": {
+                "from": 78,
+                "duration": 16,
+                "delay": 3
+              },
+              "position": [
+                0,
+                14
+              ],
+              "opacity": 0
+            }
+          ]
+        },
+        {
+          "id": "headline",
+          "name": "Headline",
+          "transform": {
+            "position": [
+              640,
+              126.7
+            ]
+          },
+          "type": "text",
+          "text": "NIGHT DRIVE",
+          "fontSize": 118,
+          "fontWeight": 700,
+          "color": "#fff4fc",
+          "align": "center",
+          "lineHeight": 1.2,
+          "fontFamily": "Arial, sans-serif",
+          "tracking": 9.44,
+          "animators": [
+            {
+              "stagger": {
+                "from": 40,
+                "duration": 22,
+                "delay": 3,
+                "order": "center"
+              },
+              "position": [
+                0,
+                -50
+              ],
+              "opacity": 0,
+              "blur": 12
+            }
+          ],
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "split",
+              "params": {
+                "amount": {
+                  "expr": "linear(frame, 40, 90, 60, 3) + (frame % 23 < 2 ? 14 : 0)"
+                },
+                "angle": {
+                  "expr": "wiggle(1.5, 25)",
+                  "value": 8
+                }
+              }
+            },
+            {
+              "type": "glow",
+              "radius": 18,
+              "color": "#ff4fd8",
+              "intensity": 0.6
+            }
+          ]
+        },
+        {
+          "id": "grid",
+          "name": "Grid",
+          "transform": {
+            "position": [
+              640,
+              598
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 10,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 40,
+                  "v": 100
+                }
+              ]
+            }
+          },
+          "type": "image",
+          "asset": "grid"
+        },
+        {
+          "id": "mountains",
+          "name": "Mountains",
+          "transform": {
+            "position": [
+              0,
+              0
+            ]
+          },
+          "type": "null"
+        },
+        {
+          "id": "near-ridge",
+          "name": "Near ridge",
+          "parent": "mountains",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 14,
+                  "v": [
+                    640,
+                    617.5
+                  ],
+                  "ease": [
+                    0.16,
+                    1,
+                    0.3,
+                    1
+                  ]
+                },
+                {
+                  "t": 66,
+                  "v": [
+                    640,
+                    437.5
+                  ]
+                }
+              ]
+            }
+          },
+          "type": "image",
+          "asset": "near-ridge"
+        },
+        {
+          "id": "far-ridge",
+          "name": "Far ridge",
+          "parent": "mountains",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 8,
+                  "v": [
+                    640,
+                    542.5
+                  ],
+                  "ease": [
+                    0.16,
+                    1,
+                    0.3,
+                    1
+                  ]
+                },
+                {
+                  "t": 60,
+                  "v": [
+                    640,
+                    402.5
+                  ]
+                }
+              ]
+            }
+          },
+          "type": "image",
+          "asset": "far-ridge"
+        },
+        {
+          "id": "sun",
+          "name": "Sun",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    640,
+                    610
+                  ],
+                  "ease": [
+                    0.16,
+                    1,
+                    0.3,
+                    1
+                  ]
+                },
+                {
+                  "t": 70,
+                  "v": [
+                    640,
+                    350
+                  ]
+                }
+              ]
+            }
+          },
+          "type": "image",
+          "asset": "sun",
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "lines",
+              "params": {
+                "spacing": 5,
+                "strength": 0.22,
+                "speed": 12
+              }
+            },
+            {
+              "type": "glow",
+              "radius": 40,
+              "color": "#ff4f8b",
+              "intensity": 0.8
+            }
+          ]
+        },
+        {
+          "id": "sky",
+          "name": "Sky",
+          "transform": {
+            "position": [
+              640,
+              360
+            ],
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    108,
+                    108
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 150,
+                  "v": [
+                    100,
+                    100
+                  ]
+                }
+              ]
+            }
+          },
+          "type": "image",
+          "asset": "sky"
+        }
+      ],
+      "motionBlur": {
+        "samples": 8,
+        "shutter": 180
+      }
+    }
+  }
+}

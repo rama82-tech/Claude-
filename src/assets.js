@@ -1,6 +1,7 @@
 // Resolves a scene's assets on disk and builds the manifest the browser
 // renderer loads them from. Video layers are pre-extracted to PNG frames.
 import { stat, mkdtemp, rm } from 'node:fs/promises';
+import { readPlugin } from './plugins.js';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +43,11 @@ export async function prepareAssets(scene, baseDir, origin = '') {
     for (const [id, a] of Object.entries(scene.assets)) {
       const entry = { type: a.type, url: `${origin}/asset/${encodeURIComponent(id)}` };
       if (a.type === 'font') Object.assign(entry, { family: a.family, weight: a.weight, style: a.style });
+      if (a.type === 'effect') {
+        const r = readPlugin(files[id], a.src);
+        if (r.errors.length) throw new Error(`asset "${id}": ${r.errors.join('; ')}`);
+        entry.def = r.def;
+      }
       if (a.type === 'video') {
         const n = needs[id] ?? { fps: 30, seconds: 0 };
         workDir ??= await mkdtemp(join(tmpdir(), 'strata-'));

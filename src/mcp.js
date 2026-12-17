@@ -48,8 +48,8 @@ server.registerTool('validate_scene', {
   description: 'Checks a scene and returns either a one-line summary or every error as "json.path: message".',
   inputSchema: sceneInput,
 }, guard(async (args) => {
-  const { raw } = await getScene(args);
-  const r = validateScene(raw);
+  const { raw, baseDir } = await getScene(args);
+  const r = validateScene(raw, { baseDir });
   if (!r.ok) return failure(`${r.errors.length} error(s):\n${r.errors.join('\n')}`);
   const m = r.scene.compositions[r.scene.main];
   const warn = r.warnings.length ? `\n${r.warnings.length} warning(s):\n${r.warnings.join('\n')}` : '';
@@ -112,6 +112,42 @@ server.registerTool('track_point', {
   const r = await trackInScene(scenePath, { layer, at, from, to, name, comp: composition, patch, search });
   const warn = r.lowConfidence.length ? `\nweak match on frames ${r.lowConfidence.join(', ')}: check them, or pick a more distinct point` : '';
   return text(`tracked ${r.frames} frames into null layer "${r.name}" (parented to "${layer}")${warn}\nstick a layer to it: "position": { "expr": "layer('${r.name}').toComp([0, 0])" }`);
+}));
+
+server.registerTool('import_psd', {
+  title: 'Import a Photoshop file',
+  description: 'Turns a layered .psd into a scene file: each pixel layer becomes a PNG image layer in place, text layers become editable text layers, groups become null parents, and opacity, visibility, blend modes and drop shadows carry over. Then animate the layers and render.',
+  inputSchema: {
+    psdPath: z.string().describe('Path to the .psd file.'),
+    scenePath: z.string().optional().describe('Where to write the scene (default: next to the .psd, same name, .json). Layer PNGs go in <name>-layers/ beside it.'),
+    fps: z.number().int().min(1).optional().describe('Frame rate of the new composition (default 30).'),
+    duration: z.number().int().min(1).optional().describe('Length in frames (default 90).'),
+  },
+}, guard(async ({ psdPath, scenePath, fps, duration }) => {
+  const { importPsd } = await import('./psd.js');
+  const r = importPsd(psdPath, { out: scenePath, fps, duration });
+  const c = r.scene.compositions.main;
+  const ids = c.layers.map((l) => `${l.id} (${l.type})`).join(', ');
+  const warn = r.warnings.length ? `\nwarnings:\n- ${r.warnings.join('\n- ')}` : '';
+  return text(`imported ${r.layers} layers (${c.width}x${c.height}) into ${r.file}\nlayers, top first: ${ids}${warn}`);
+}));
+
+server.registerTool('export_lottie', {
+  title: 'Export a Lottie animation',
+  description: 'Writes a scene as a Lottie JSON animation (for web, iOS and Android players). Shapes, solids, images (embedded), text, nulls, precomps, keyframes with their easing, parenting, blend modes, masks and track mattes carry over; expressions are baked per frame. Returns what could not be exported (3D, video, effects, text animators, puppet pins, motion blur).',
+  inputSchema: {
+    scenePath: z.string().describe('Path to the scene .json file.'),
+    output: z.string().optional().describe('Where to write the Lottie file (default: <scene>.lottie.json).'),
+  },
+}, guard(async ({ scenePath, output }) => {
+  const { exportLottie } = await import('./lottie.js');
+  const { writeFile } = await import('node:fs/promises');
+  const { resolve } = await import('node:path');
+  const { lottie, warnings } = exportLottie(resolve(scenePath));
+  const out = resolve(output ?? scenePath.replace(/\.json$/i, '') + '.lottie.json');
+  await writeFile(out, JSON.stringify(lottie));
+  const warn = warnings.length ? `\nnot exported:\n- ${warnings.join('\n- ')}` : '';
+  return text(`wrote ${out} (Lottie, ${lottie.w}x${lottie.h}, ${lottie.op} frames at ${lottie.fr} fps)${warn}`);
 }));
 
 const transport = new StdioServerTransport();

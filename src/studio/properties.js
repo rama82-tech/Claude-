@@ -266,13 +266,23 @@ export function createProperties(ctx, root) {
 
   function effectsSection(L) {
     const raw = ctx.rawLayer(store.raw, L.id);
+    const pluginDef = (id) => store.manifest?.assets?.[id]?.def;
+    const pluginFields = (e, i) => {
+      const def = pluginDef(e.plugin);
+      if (!def) return [h('div.hint', `plugin "${e.plugin}" is not loaded (check its asset file)`)];
+      return Object.entries(def.params ?? {}).map(([k, p]) => {
+        const path = ['effects', i, 'params', k];
+        if (p.type === 'choice') return choice(L, path, k, p.options.map((o) => [o, o]), e.params?.[k] ?? p.default);
+        return anim(L, path, k, p.type === 'number' ? 'num' : p.type, { fallback: p.default });
+      });
+    };
     const list = (raw.effects ?? []).map((e, i) => {
-      const fields = Object.keys(EFFECT_DEFAULTS[e.type]).map((k) => {
+      const fields = e.type === 'plugin' ? pluginFields(e, i) : Object.keys(EFFECT_DEFAULTS[e.type]).map((k) => {
         if (k === 'remove') return choice(L, ['effects', i, k], 'remove', ['dark', 'light'], e.remove ?? 'dark');
         const kind = Array.isArray(EFFECT_DEFAULTS[e.type][k]) ? 'vec2' : typeof EFFECT_DEFAULTS[e.type][k] === 'string' ? 'color' : 'num';
         return anim(L, ['effects', i, k], k, kind, { fallback: EFFECT_DEFAULTS[e.type][k] });
       });
-      return h('div.fx', {}, h('div.fxhead', {}, h('b', {}, e.type),
+      return h('div.fx', {}, h('div.fxhead', {}, h('b', {}, e.type === 'plugin' ? (pluginDef(e.plugin)?.name ?? e.plugin) : e.type),
         h('span.grow'),
         h('button.mini', { title: 'Move up', disabled: i === 0, on: { click: () => ctx.commit((r) => { const fx = ctx.rawLayer(r, L.id).effects; [fx[i - 1], fx[i]] = [fx[i], fx[i - 1]]; }) } }, '↑'),
         h('button.mini', { title: 'Remove effect', on: { click: () => ctx.commit((r) => {
@@ -281,8 +291,10 @@ export function createProperties(ctx, root) {
           if (!l.effects.length) delete l.effects;
         }) } }, '×')), ...fields);
     });
-    const add = select([['', '+ Add effect…'], ...Object.keys(EFFECT_DEFAULTS)], '', (t) => {
-      if (t) ctx.commit((r) => { const l = ctx.rawLayer(r, L.id); (l.effects ??= []).push({ type: t, ...structuredClone(EFFECT_DEFAULTS[t]) }); });
+    const pluginIds = Object.entries(store.manifest?.assets ?? {}).filter(([, a]) => a.type === 'effect' && a.def).map(([id]) => id);
+    const add = select([['', '+ Add effect…'], ...Object.keys(EFFECT_DEFAULTS), ...pluginIds.map((id) => [`plugin:${id}`, `plugin: ${pluginDef(id).name ?? id}`])], '', (t) => {
+      if (t.startsWith('plugin:')) ctx.commit((r) => { const l = ctx.rawLayer(r, L.id); (l.effects ??= []).push({ type: 'plugin', plugin: t.slice(7) }); });
+      else if (t) ctx.commit((r) => { const l = ctx.rawLayer(r, L.id); (l.effects ??= []).push({ type: t, ...structuredClone(EFFECT_DEFAULTS[t]) }); });
     });
     return section('Effects', ...list, add);
   }

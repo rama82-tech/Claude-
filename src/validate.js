@@ -1,6 +1,7 @@
 // Scene validation: zod structure check, then reference / keyframe checks,
 // then default filling. Every error is "<json.path>: <message>".
 import { z } from 'zod';
+import { checkScenePlugins } from './plugins.js';
 import { sceneSchema } from './schema.js';
 import { isAnimated, isExpr, isHexColor } from './interpolate.js';
 import { checkExpr } from './expr.js';
@@ -180,7 +181,11 @@ function keyframeWarnings(scene) {
 }
 
 /** @returns {{ok: boolean, errors: string[], warnings: string[], scene: object|null}} scene has defaults filled when ok. */
-export function validateScene(raw) {
+/**
+ * Checks a scene and fills its defaults. With `baseDir` (the scene file's folder) plugin files are read too,
+ * so each plugin effect's params are checked against the plugin's declarations.
+ */
+export function validateScene(raw, { baseDir } = {}) {
   const parsed = sceneSchema.safeParse(raw);
   if (!parsed.success) {
     const errors = [...new Set(parsed.error.issues.flatMap((i) => flattenIssue(i)))];
@@ -189,8 +194,23 @@ export function validateScene(raw) {
   const errors = [];
   checkKeyframes(parsed.data, [], errors);
   checkReferences(parsed.data, errors);
+  checkPluginRefs(parsed.data, errors);
+  if (!errors.length && baseDir !== undefined) checkScenePlugins(parsed.data, baseDir, errors, formatPath);
   if (errors.length) return { ok: false, errors, warnings: [], scene: null };
   return { ok: true, errors: [], warnings: keyframeWarnings(parsed.data), scene: fillDefaults(parsed.data) };
+}
+
+function checkPluginRefs(scene, errors) {
+  const assets = scene.assets ?? {};
+  for (const [cid, comp] of Object.entries(scene.compositions)) {
+    comp.layers.forEach((l, i) => (l.effects ?? []).forEach((e, j) => {
+      if (e.type !== 'plugin') return;
+      const at = formatPath(['compositions', cid, 'layers', i, 'effects', j, 'plugin']);
+      const a = assets[e.plugin];
+      if (!a) errors.push(`${at}: unknown asset "${e.plugin}"`);
+      else if (a.type !== 'effect') errors.push(`${at}: asset "${e.plugin}" is a ${a.type}, needs an effect`);
+    }));
+  }
 }
 
 export function sceneJsonSchema() {

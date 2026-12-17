@@ -9,7 +9,7 @@ import { drawMesh } from './gl.js';
 import { puppetMesh } from '../puppet.js';
 import { newCanvas } from './canvas.js';
 import { beginAccum } from './accum.js';
-import { applyEffects } from './effects.js';
+import { applyEffects, setPlugins } from './effects.js';
 import { applyMasks, applyMatte } from './masks.js';
 
 let scene = null;
@@ -76,6 +76,7 @@ export function setScene(s) {
 export async function init(s, m) {
   scene = compileScene(s, { contentSize: (L) => contentSize(L, env) });
   manifest = m;
+  setPlugins(m.assets);
   images.clear();
   videoCache.clear();
   if (three3d) (await three3d).reset();
@@ -125,7 +126,7 @@ async function renderLayer(comp, L, f, scale, byId, compId, sampled = false, inh
   if (L.puppet) await drawPuppet(L, lt, x, layerEnv, m);
   else await drawContent(L, lt, x, layerEnv);
   if (L.masks.length) applyMasks(c, L, lt, m, layerEnv);
-  const out = applyEffects(c, L.effects, lt, scale);
+  const out = applyEffects(c, L.effects, lt, scale, comp.fps);
   return { canvas: out, opacity: Math.max(0, Math.min(100, valueAt(L.transform.opacity, lt))) / 100 };
 }
 

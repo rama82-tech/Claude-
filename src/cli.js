@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // strata: validate, preview and render motion-graphics scenes.
 import { parseArgs } from 'node:util';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadScene } from './load.js';
@@ -21,6 +21,10 @@ Usage:
   strata track    <scene.json> --layer <video layer id> --at x,y [--from N] [--to N] [--name track1]
                   [--comp id] [--patch 31] [--search 40]
                   follow a point in a video; writes its path into the scene as a null layer
+  strata import-psd <design.psd> [-o scene.json] [--fps 30] [--duration 90]
+                  turn a layered Photoshop file into a scene: image and text layers, groups as nulls
+  strata export-lottie <scene.json> [-o anim.json]
+                  write a Lottie animation for web and app players (lists what Lottie cannot carry)
   strata studio   <scene.json> [--port 4173]   open the visual editor in your browser
   strata schema   [--json]     print the scene format guide (or JSON Schema)
 
@@ -47,6 +51,8 @@ async function main(argv) {
       comp: { type: 'string' },
       patch: { type: 'string' },
       search: { type: 'string' },
+      fps: { type: 'string' },
+      duration: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -64,6 +70,29 @@ async function main(argv) {
     console.log(`Strata Studio: ${s.url}  (editing ${resolve(file)}; Ctrl+C to stop)`);
     await new Promise((r) => process.once('SIGINT', r));
     await s.close();
+    return 0;
+  }
+
+  if (cmd === 'export-lottie') {
+    if (!file) throw new Error('export-lottie: missing <scene.json>');
+    const { exportLottie } = await import('./lottie.js');
+    const { lottie, warnings } = exportLottie(resolve(file));
+    const out = resolve(o.out ?? file.replace(/\.json$/i, '') + '.lottie.json');
+    const body = JSON.stringify(lottie);
+    await writeFile(out, body);
+    for (const w of warnings) console.error(`warning: ${w}`);
+    console.log(`wrote ${out} (Lottie, ${lottie.w}x${lottie.h}, ${lottie.op} frames at ${lottie.fr} fps, ${Math.round(body.length / 1024)} KB)`);
+    return 0;
+  }
+
+  if (cmd === 'import-psd') {
+    if (!file) throw new Error('import-psd: missing <design.psd>');
+    const { importPsd } = await import('./psd.js');
+    const r = importPsd(file, { out: o.out, fps: o.fps ? Number(o.fps) : 30, duration: o.duration ? Number(o.duration) : 90 });
+    for (const w of r.warnings) console.error(`warning: ${w}`);
+    const c = r.scene.compositions.main;
+    console.log(`imported ${r.layers} layers (${c.width}x${c.height}) into ${r.file}`);
+    console.log('next: animate them (keyframes, text animators), then strata preview / render');
     return 0;
   }
 
@@ -92,7 +121,7 @@ async function main(argv) {
   const { raw, baseDir } = await loadScene(file);
 
   if (cmd === 'validate') {
-    const r = validateScene(raw);
+    const r = validateScene(raw, { baseDir });
     if (!r.ok) {
       console.error(`${file}: ${r.errors.length} error(s)\n  ${r.errors.join('\n  ')}`);
       return 1;

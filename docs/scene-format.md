@@ -12,7 +12,8 @@ Read this once, write a scene, then **validate → preview → fix → render**.
     "clip":  { "type": "video", "src": "clip.mp4" },
     "inter": { "type": "font",  "src": "Inter-Bold.ttf", "family": "Inter", "weight": 700 },
     "robot": { "type": "model", "src": "robot.glb" },              // for 3D layers
-    "night": { "type": "hdr", "src": "night_1k.hdr" }              // 3D environment lighting
+    "night": { "type": "hdr", "src": "night_1k.hdr" },             // 3D environment lighting
+    "split": { "type": "effect", "src": "plugins/rgb-split.json" } // an effect plugin (see Plugins)
   },
   "compositions": {
     "main": {
@@ -222,6 +223,8 @@ Sizes are comp pixels.
 - `{ "type": "lumaKey", "remove": "dark", "threshold": 50, "softness": 10 }` removes dark (or `"light"`) areas, e.g.
   fire or sparks shot on black.
 
+- `{ "type": "plugin", "plugin": "<asset id>", "params": { ... } }` runs an effect plugin (see Plugins).
+
 Keys run on the GPU. Put them first in the list, before blur or glow.
 
 Every parameter is *(anim)*.
@@ -283,6 +286,62 @@ Masks cut the layer in layer space:
 Luma modes use the matte's brightness. The matte source layer is **hidden automatically**, and it may have its
 own animation, effects and parent. Typical use: text sliding up from behind an invisible edge.
 
+## Plugins
+A plugin is a new effect written as a small GPU shader in a JSON file. Add it as an asset of type `effect`, then use
+it like any effect. Strata ships three in `plugins/`:
+- `rgb-split.json`: `amount` (px), `angle` (degrees). A colour-fringe glitch.
+- `scanlines.json`: `spacing` (px), `strength` (0–1), `speed` (px/s). Moving CRT lines.
+- `halftone.json`: `size` (px), `angle`, `ink`, `paper`, `mode` (`"ink on paper"` or `"keep colors"`). Print dots.
+
+```jsonc
+"assets": { "split": { "type": "effect", "src": "plugins/rgb-split.json" } },
+// on a layer:
+"effects": [ { "type": "plugin", "plugin": "split", "params": { "amount": 12, "angle": { "expr": "wiggle(2, 30)", "value": 0 } } } ]
+```
+
+Every param is *(anim)*: keyframes and expressions work. Params you leave out take the plugin's default. `validate`
+checks names, types, ranges and choices against the plugin file.
+
+Writing one:
+```json
+{
+  "name": "Tint",
+  "description": "Mixes the layer toward a colour.",
+  "params": {
+    "color":  { "type": "color",  "default": "#ff00ff" },
+    "amount": { "type": "number", "default": 0.5, "min": 0, "max": 1 }
+  },
+  "shader": "vec4 effect(vec2 uv) { vec4 c = pixel(uv); return vec4(mix(c.rgb, color.rgb, amount), c.a); }"
+}
+```
+- The shader is GLSL ES 3.0 and must define `vec4 effect(vec2 uv)`. `uv` runs 0–1 with (0,0) at the **top left**.
+  Return straight (not premultiplied) colour.
+- Available: `pixel(vec2 uv)` reads the layer (straight colour), `resolution` (vec2, px), `time` (seconds), `scale`
+  (render scale; multiply pixel sizes by it so previews match), and each param as a uniform of the same name.
+- Param types: `number` → `float` (`min`, `max`), `color` → `vec4` (0–1), `vec2` → `vec2`, `choice` → `float` index
+  into `options`. Names must be valid GLSL identifiers and not clash with the built-ins.
+- No JavaScript runs: a plugin can only change pixels. A compile error is reported as `plugin "<id>": <log>`.
+
+## Photoshop import
+`strata import-psd poster.psd -o poster.json [--fps 30] [--duration 90]` turns a layered PSD into a scene you can animate:
+- Each pixel layer becomes an `image` layer (trimmed to its pixels, saved as PNG in `poster-layers/`), placed where it
+  was. Layer ids come from the layer names.
+- Groups become `null` layers that parent their children, so moving the group moves its contents. Group opacity is
+  folded into the children.
+- Text layers stay **editable** `text` layers: content, font family and weight, size, colour, leading, alignment.
+  Install or add the font as an asset if it is not on the system.
+- Opacity, hidden layers, blend modes and the drop-shadow layer style carry over.
+- Adjustment layers, layer masks and other layer styles are skipped with a warning. Flatten them in Photoshop first
+  if they matter.
+
+## Lottie export
+`strata export-lottie scene.json [-o scene.lottie.json]` writes a Lottie (bodymovin) file for the web and apps.
+Exported: solids, shapes (rect, ellipse, path, trim, stroke, fill), images (embedded), precomps, text, nulls,
+parenting, masks, track mattes, blend modes, all keyframes with their easing and holds. Expressions are baked into one
+keyframe per frame. Not exported, each with a warning: effects and plugins, puppet pins, 3D and video layers, motion
+blur, text animators (text shows in its final state), mask feather and the comp background. Check the warnings and
+keep the parts that must survive in Lottie to the supported list.
+
 ## Workflow
 0. Optional: `strata studio scene.json` opens a browser editor on the same file. You and the user can both edit,
    and each sees the other's changes.
@@ -290,6 +349,7 @@ own animation, effects and parent. Typical use: text sliding up from behind an i
 2. `strata preview scene.json --frames 0,15,30,60`: writes PNGs and a labelled `sheet.png`. Look at it.
 2b. `strata track scene.json --layer clip --at x,y` when something must follow a point in footage (see Motion tracking).
 3. `strata render scene.json -o out.mp4` (`.webm` and `.mov` keep alpha; `.gif`; `dir/` for PNG frames).
+4. Optional: `strata export-lottie scene.json` for a web/app version. Start from a design with `strata import-psd`.
 
 ## Tips
 - Ease almost everything (`easeOut` for entrances, `easeIn` for exits). Linear motion looks mechanical.

@@ -175,3 +175,24 @@ test('puppet pins: click to stick pins in, drag one in the viewer', async () => 
   assert.equal(await page.locator('.prow:has(label:text-is("pin2"))').count(), 1);
   assert.deepEqual(errors, []);
 });
+
+test('plugin effects: offered in Add effect, their params edited in the panel', async () => {
+  writeFileSync(join(file, '..', 'tint.json'), JSON.stringify({
+    name: 'Tint', params: { amount: { type: 'number', default: 0.5, min: 0, max: 1 }, mode: { type: 'choice', options: ['soft', 'hard'], default: 'soft' } },
+    shader: 'vec4 effect(vec2 uv) { vec4 c = pixel(uv); return vec4(mix(c.rgb, vec3(0.0, 0.0, 1.0), amount), c.a); }',
+  }));
+  const s = onDisk();
+  s.assets = { ...(s.assets ?? {}), tint: { type: 'effect', src: 'tint.json' } };
+  writeFileSync(file, JSON.stringify(s, null, 2));
+  await page.waitForFunction(() => document.querySelector('select option[value="plugin:tint"]') || document.querySelector('.row.layer'));
+  await page.click('.row.layer .lname:text-is("bg")');
+  const add = page.locator('select', { has: page.locator('option[value="plugin:tint"]') });
+  await add.selectOption('plugin:tint');
+  await waitFor(() => onDisk().compositions.main.layers.find((l) => l.id === 'bg').effects?.[0]?.plugin === 'tint');
+  const amount = page.locator('.fx .prow', { hasText: 'amount' }).locator('input.num');
+  await amount.fill('0.8');
+  await amount.press('Enter');
+  await waitFor(() => onDisk().compositions.main.layers.find((l) => l.id === 'bg').effects[0].params?.amount === 0.8);
+  assert.equal(await page.locator('.fx .fxhead b').first().textContent(), 'Tint');
+  assert.deepEqual(errors, []);
+});

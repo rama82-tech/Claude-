@@ -66,7 +66,45 @@ void main() {
 const rgb01 = (hex) => parseColor(hex).slice(0, 3).map((v) => v / 255);
 const pct = (v) => Math.max(0, Math.min(100, v)) / 100;
 
+// ---- plugins: GLSL effect() functions wrapped into a full shader --------------------------------------------
+let plugins = {};
+/** Called with the asset manifest: effect assets carry their parsed plugin definition. */
+export function setPlugins(assets) {
+  plugins = Object.fromEntries(Object.entries(assets).filter(([, a]) => a.type === 'effect').map(([id, a]) => [id, a.def]));
+}
+const GLSL_TYPE = { number: 'float', color: 'vec4', vec2: 'vec2', choice: 'float' };
+const pluginShaders = new Map();
+function pluginShader(id, def) {
+  if (!pluginShaders.has(id)) {
+    const decl = Object.entries(def.params ?? {}).map(([n, p]) => `uniform ${GLSL_TYPE[p.type]} ${n};`).join('\n');
+    pluginShaders.set(id, `#version 300 es
+precision highp float;
+in vec2 uv; uniform sampler2D src; uniform vec2 resolution; uniform float time; uniform float scale;
+${decl}
+out vec4 o;
+vec4 pixel(vec2 at) { return texture(src, at); }
+${def.shader}
+void main() { vec4 c = clamp(effect(uv), 0.0, 1.0); o = vec4(c.rgb * c.a, c.a); }`);
+  }
+  return pluginShaders.get(id);
+}
+
 const EFFECTS = {
+  plugin(c, e, lt, s, fps) {
+    const def = plugins[e.plugin];
+    if (!def) throw new Error(`plugin "${e.plugin}" is not loaded`);
+    const u = { resolution: [c.width, c.height], time: lt / fps, scale: s };
+    for (const [n, p] of Object.entries(def.params ?? {})) {
+      const v = valueAt(e.params?.[n] ?? p.default, lt);
+      u[n] = p.type === 'color' ? [...rgb01(v), parseColor(v)[3]] : p.type === 'choice' ? Math.max(0, p.options.indexOf(v)) : v;
+    }
+    try {
+      return shaderPass(c, pluginShader(e.plugin, def), u);
+    } catch (err) {
+      throw new Error(`plugin "${e.plugin}": ${String(err.message).trim()}`);
+    }
+  },
+
   chromaKey(c, e, lt) {
     const color = valueAt(e.color ?? '#00ff00', lt);
     const key = isHexColor(color) ? rgb01(color) : [0, 1, 0];
@@ -123,6 +161,6 @@ const EFFECTS = {
 };
 
 /** Runs effects in order; returns the resulting canvas (may be `c` itself). */
-export function applyEffects(c, effects, lt, scale) {
-  return effects.reduce((cur, e) => EFFECTS[e.type](cur, e, lt, scale), c);
+export function applyEffects(c, effects, lt, scale, fps = 30) {
+  return effects.reduce((cur, e) => EFFECTS[e.type](cur, e, lt, scale, fps), c);
 }

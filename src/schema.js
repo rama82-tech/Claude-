@@ -50,6 +50,11 @@ const effect = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('fill'), color: anim(color) }),
   z.strictObject({
+    type: z.literal('plugin'),
+    plugin: z.string().describe('id of an "effect" asset (a plugin .json file)'),
+    params: z.record(z.string(), z.unknown()).optional().describe('values for the plugin\'s parameters (animatable); unset ones use the plugin defaults'),
+  }),
+  z.strictObject({
     type: z.literal('chromaKey'),
     color: anim(color).optional().describe('screen color to remove, hex (default #00ff00)'),
     tolerance: anim(num).optional().describe('0-100: how much of the screen is removed (default 30)'),
@@ -282,6 +287,7 @@ const asset = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('image'), src: z.string() }),
   z.strictObject({ type: z.literal('video'), src: z.string() }),
   z.strictObject({ type: z.literal('model'), src: z.string().describe('.glb file') }),
+  z.strictObject({ type: z.literal('effect'), src: z.string().describe('effect plugin .json: params and a GLSL effect() function') }),
   z.strictObject({ type: z.literal('hdr'), src: z.string().describe('.hdr equirectangular panorama, for 3D environment lighting') }),
   z.strictObject({ type: z.literal('font'), src: z.string(), family: z.string(), weight: z.union([num, z.string()]).optional(), style: z.string().optional() }),
 ]);

@@ -46,7 +46,7 @@ export async function startStudio(scenePath, { port = 4173, host = '127.0.0.1' }
     try { raw = JSON.parse(text); } catch (e) {
       return { file: basename(file), text, scene: null, errors: [`invalid JSON: ${e.message}`], warnings: [], manifest: assets.manifest };
     }
-    const v = validateScene(raw);
+    const v = validateScene(raw, { baseDir });
     if (v.ok) await refreshAssets(v.scene);
     const errors = [...v.errors, ...(v.ok && assets.error ? [assets.error] : [])];
     return { file: basename(file), text, scene: raw, errors, warnings: v.warnings, manifest: assets.manifest };
@@ -100,7 +100,7 @@ export async function startStudio(scenePath, { port = 4173, host = '127.0.0.1' }
       if (url.pathname === '/api/scene' && req.method === 'GET') return json(res, 200, await snapshot(lastText));
       if (url.pathname === '/api/scene' && req.method === 'PUT') {
         const { scene } = await body(req);
-        const v = validateScene(scene);
+        const v = validateScene(scene, { baseDir });
         if (!v.ok) return json(res, 422, { errors: v.errors });
         const text = JSON.stringify(scene, null, 2) + '\n';
         lastText = text;
@@ -110,7 +110,7 @@ export async function startStudio(scenePath, { port = 4173, host = '127.0.0.1' }
       }
       if (url.pathname === '/api/validate' && req.method === 'POST') {
         const { scene } = await body(req);
-        const v = validateScene(scene);
+        const v = validateScene(scene, { baseDir });
         return json(res, 200, { ok: v.ok, errors: v.errors, warnings: v.warnings });
       }
       if (url.pathname === '/api/events') {
