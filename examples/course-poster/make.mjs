@@ -13,7 +13,7 @@
 //               and the ink digits follow six frames behind. The mark beside it pops in, bending as it overshoots.
 // Effects, as the course uses them: a vermilion band with roughened, crawling edges grows behind MOTION; a solid
 // copy of GRAPHICS sits behind the outlines and fills in with diagonal venetian blinds; the mark inflates and bends
-// with warp; an adjustment layer over everything adds grain and a fine turbulent wobble (ink spreading into paper);
+// with warp; an adjustment layer over everything adds a fine turbulent wobble (ink spreading into paper);
 // and the paper texture is three stills looped with time remapping and loopOut().
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -272,9 +272,9 @@ const loopSec = (STILLS * HOLD) / FPS;
 layers().unshift(
   { id: 'paper', type: 'precomp', composition: 'paper', blendMode: 'overlay', transform: { opacity: 55 },
     timeRemap: { keyframes: [{ t: 0, v: 0 }, { t: STILLS * HOLD, v: loopSec }], expr: 'loopOut()' } },
-  // Ink into paper: a little grain and a fine wobble on every edge, over everything below.
+  // Ink into paper: a fine wobble on every edge, over everything below (the grain comes from the paper stills).
   { id: 'press', type: 'solid', color: '#000000', size: [S, S], adjustment: true,
-    effects: [{ type: 'turbulentDisplace', amount: 2.2, size: 5, complexity: 3 }, { type: 'noise', amount: 4 }] },
+    effects: [{ type: 'turbulentDisplace', amount: 2.2, size: 5, complexity: 3 }] },
 );
 
 writeFileSync(join(HERE, 'poster.json'), JSON.stringify(scene, null, 2) + '\n');

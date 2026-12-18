@@ -72,10 +72,6 @@
               "amount": 2.2,
               "size": 5,
               "complexity": 3
-            },
-            {
-              "type": "noise",
-              "amount": 4
             }
           ]
         },
