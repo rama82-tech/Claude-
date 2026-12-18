@@ -11,6 +11,10 @@
 //   4 GRAPHICS  outline letters spin and scale in, fast to slow, then share one wiggle that settles down.
 //   5 2021      the footer rule draws across; a red outline set stands up off it, hinged at the foot (3D tilt),
 //               and the ink digits follow six frames behind. The mark beside it pops in, bending as it overshoots.
+// Effects, as the course uses them: a vermilion band with roughened, crawling edges grows behind MOTION; a solid
+// copy of GRAPHICS sits behind the outlines and fills in with diagonal venetian blinds; the mark inflates and bends
+// with warp; an adjustment layer over everything adds grain and a fine turbulent wobble (ink spreading into paper);
+// and the paper texture is three stills looped with time remapping and loopOut().
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -150,6 +154,13 @@ scene.compositions.main.layers.splice(layers().indexOf(byId('to')), 0,
     L.transform.position = k([0, [at[0], at[1] + caps[1] * 1.08], [0.15, 0.85, 0.3, 1]], [9, [at[0], at[1] - 16], 'easeInOut'], [15, at]);
   }
   scene = sequenceLayers(scene, { children: 'motion', step: 3, from: 58 });
+  // A vermilion band behind the word, growing up from the baseline with ragged, crawling edges (Roughen Edges).
+  const bw = S - M - (mx - 18) , bh = caps[1] * 0.46;
+  scene.compositions.main.layers.splice(layers().indexOf(byId('motion-clip')) + 1, 0, {
+    id: 'motion-band', type: 'shape', fill: RED, in: 74, shape: { kind: 'rect', size: [bw, bh] },
+    transform: { anchor: [0, bh / 2], position: [mx - 18 + bw / 2, base + bh * 0.18],
+      scale: k([74, [100, 0], [0.2, 0.8, 0.3, 1]], [100, [100, 100]]) },
+    effects: [{ type: 'roughenEdges', border: 12, size: 16, sharpness: 2, complexity: 4, evolution: { expr: 'time * 500' } }] });
 }
 
 // ---- 4 GRAPHICS: outline letters spin and scale in, then share a wiggle that settles --
@@ -163,6 +174,19 @@ for (const id of graphics.letters) {
   L.transform.position = { value: L.transform.position, expr: 'wiggle(linear(time, 3.6, 5.2, 9, 3), linear(time, 3.6, 5.2, 22, 1.5))' };
 }
 scene = sequenceLayers(scene, { children: 'graphics', step: 3, from: 86 });
+// A solid copy behind the outlines, offset like a print shadow, each letter riding on its outline (parented, so it
+// spins, scales and wiggles with it), filled in with diagonal blinds once the word has landed (Venetian Blinds).
+{
+  const fill = word('graphics-fill', 'GRAPHICS', { size: sGraphics, top: tops[2], tracking: 0.015 });
+  for (const [n, id] of fill.letters.entries()) {
+    const L = byId(id), outline = byId(graphics.letters[n]);
+    L.parent = outline.id;
+    L.transform = { position: [10, 10] };
+    L.in = outline.in; L.startOffset = 0;
+    L.effects = [{ type: 'venetianBlinds', direction: 45, width: 14, completion: k([128 + n * 2, 100, [0.3, 0, 0.2, 1]], [150 + n * 2, 52]) }];
+  }
+  scene.compositions.main.layers.splice(layers().indexOf(byId('graphics-fill')), 1);
+}
 
 // ---- 5 2021: the floor rule, a red outline set, the ink set six frames behind; the mark ---
 const Y0 = 112;
@@ -191,7 +215,8 @@ scene = sequenceLayers(scene, { children: 'year', step: 4, from: Y0 + 14 });
     shape: { kind: 'ellipse', size: [d, d], combine: [{ mode: 'subtract', kind: 'ellipse', size: [d * 0.5, d * 0.5], position: [d * 0.36, -d * 0.36] }] },
     transform: { anchor: [0, d / 2], position: [cx, foot],
       scale: k([Y0 + 30, [0, 0], OUT], [Y0 + 45, [112, 108], 'easeInOut'], [Y0 + 52, [97, 101], 'easeInOut'], [Y0 + 58, [100, 100]]),
-      rotation: k([Y0 + 30, -15, OUT], [Y0 + 45, 30 * 0.3, 'easeInOut'], [Y0 + 52, -10 * 0.3, 'easeInOut'], [Y0 + 58, 0]) } });
+    },
+    effects: [{ type: 'warp', style: 'inflate', bend: k([Y0 + 30, -15, OUT], [Y0 + 45, 30, 'easeInOut'], [Y0 + 52, -10, 'easeInOut'], [Y0 + 58, 0]) }] });
 }
 
 // ---- small type and rules ------------------------------------------------------------
@@ -212,23 +237,44 @@ layers().unshift(
   small('foot-4', '5  Type in 3D', col(3), BASE + 46, 'left', Y0 + 16),
 );
 
-// ---- paper grain, over everything --------------------------------------------------------
-const G = 960, png = new pngjs.PNG({ width: G, height: G });
-let seed = 7;
-const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const coarse = Array.from({ length: 33 * 33 }, rnd);
-const smooth = (x, y) => { // value noise over a 32-cell lattice, for the paper's mottling
-  const gx = (x / G) * 32, gy = (y / G) * 32, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy;
-  const v = (a, b) => coarse[b * 33 + a];
-  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-  return (v(ix, iy) * (1 - sx) + v(ix + 1, iy) * sx) * (1 - sy) + (v(ix, iy + 1) * (1 - sx) + v(ix + 1, iy + 1) * sx) * sy;
-};
-for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
-  const n = (rnd() + rnd() + rnd() - 1.5) * 34 + (smooth(x, y) - 0.5) * 26;
-  const i = (y * G + x) * 4, v = Math.max(0, Math.min(255, Math.round(128 + n)));
-  png.data[i] = png.data[i + 1] = png.data[i + 2] = v; png.data[i + 3] = 255;
+// ---- paper: three grain stills, looped with time remapping, over everything ------------------
+// Like a scanned texture shot three times: each still holds 4 frames inside the "paper" composition, and the layer's
+// time remap plays that 12-frame stretch and loops it (loopOut) for the whole poster.
+const G = 720, STILLS = 3, HOLD = 4;
+function grain(seed0) {
+  const png = new pngjs.PNG({ width: G, height: G });
+  let seed = seed0;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const coarse = Array.from({ length: 25 * 25 }, rnd);
+  const smooth = (x, y) => { // value noise over a 24-cell lattice, for the paper's mottling
+    const gx = (x / G) * 24, gy = (y / G) * 24, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy;
+    const v = (a, b) => coarse[b * 25 + a];
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    return (v(ix, iy) * (1 - sx) + v(ix + 1, iy) * sx) * (1 - sy) + (v(ix, iy + 1) * (1 - sx) + v(ix + 1, iy + 1) * sx) * sy;
+  };
+  for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
+    const n = (rnd() + rnd() + rnd() - 1.5) * 34 + (smooth(x, y) - 0.5) * 26;
+    const i = (y * G + x) * 4, v = Math.max(0, Math.min(255, Math.round(128 + n)));
+    png.data[i] = png.data[i + 1] = png.data[i + 2] = v; png.data[i + 3] = 255;
+  }
+  return pngjs.PNG.sync.write(png);
 }
-writeFileSync(join(HERE, 'grain.png'), pngjs.PNG.sync.write(png));
-layers().unshift({ id: 'grain', type: 'image', asset: 'grain', blendMode: 'overlay', transform: { position: [S / 2, S / 2], scale: [200, 200], opacity: 55 } });
+delete scene.assets.grain;
+const paperLayers = [];
+for (let n = 0; n < STILLS; n++) {
+  writeFileSync(join(HERE, `paper-${n + 1}.png`), grain(7 + n * 1013));
+  scene.assets[`paper${n + 1}`] = { type: 'image', src: `paper-${n + 1}.png` };
+  paperLayers.push({ id: `still-${n + 1}`, type: 'image', asset: `paper${n + 1}`, in: n * HOLD, out: (n + 1) * HOLD,
+    transform: { position: [S / 2, S / 2], scale: [S / G * 100, S / G * 100] } });
+}
+scene.compositions.paper = { width: S, height: S, fps: FPS, duration: STILLS * HOLD, layers: paperLayers };
+const loopSec = (STILLS * HOLD) / FPS;
+layers().unshift(
+  { id: 'paper', type: 'precomp', composition: 'paper', blendMode: 'overlay', transform: { opacity: 55 },
+    timeRemap: { keyframes: [{ t: 0, v: 0 }, { t: STILLS * HOLD, v: loopSec }], expr: 'loopOut()' } },
+  // Ink into paper: a little grain and a fine wobble on every edge, over everything below.
+  { id: 'press', type: 'solid', color: '#000000', size: [S, S], adjustment: true,
+    effects: [{ type: 'turbulentDisplace', amount: 2.2, size: 5, complexity: 3 }, { type: 'noise', amount: 4 }] },
+);
 
 writeFileSync(join(HERE, 'poster.json'), JSON.stringify(scene, null, 2) + '\n');
