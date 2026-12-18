@@ -273,7 +273,7 @@ export async function drawContent(L, lt, x, env) {
       break;
     case 'precomp': {
       const inner = env.comps[L.composition];
-      const innerFrame = (lt * inner.fps) / env.comp.fps;
+      const innerFrame = L.timeRemap !== undefined ? valueAt(L.timeRemap, lt) * inner.fps : (lt * inner.fps) / env.comp.fps;
       if (innerFrame < 0 || innerFrame >= inner.duration) break;
             // A layer already being sampled turns blur off inside; otherwise the precomp inherits it.
       const opts = env.sampled ? { motionBlur: false, sampled: true } : { inheritBlur: env.inheritBlur };

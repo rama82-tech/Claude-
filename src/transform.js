@@ -64,3 +64,38 @@ export function tiltPoint([x, y], { anchor, scale, rotationX, rotationY, perspec
   const k = perspective / Math.max(perspective * 0.02, perspective + pz);
   return [(px * k) / (sx || 1e-9) + anchor[0], (py * k) / (sy || 1e-9) + anchor[1]];
 }
+
+/**
+ * Where warp moves point [x, y] of a layer whose content fills box [bx, by, bw, bh]. bend is -100..100;
+ * horizontal (default) bends along the width, otherwise along the height.
+ */
+export function warpPoint([x, y], box, style, bend, horizontal = true) {
+  const [bx, by, bw, bh] = box;
+  const cx = bx + bw / 2, cy = by + bh / 2, hw = bw / 2 || 1, hh = bh / 2 || 1;
+  let u = (x - cx) / hw, v = (y - cy) / hh;
+  if (!horizontal) [u, v] = [v, u];
+  const b = Math.max(-100, Math.min(100, bend)) / 100;
+  const across = 1 - Math.min(1, u * u); // 1 in the middle of the width, 0 at the ends
+  const r = horizontal ? hw / hh : hh / hw; // bows are measured along the bent side, so a long shape bends visibly
+  let nu = u, nv = v;
+  switch (style) {
+    case 'arc': nv = v - b * 0.6 * r * across; break; // the whole shape bows
+    case 'arcLower': nv = v - b * 0.6 * r * across * (v + 1) / 2; break; // only the bottom edge bows
+    case 'arcUpper': nv = v - b * 0.6 * r * across * (1 - v) / 2; break; // only the top edge bows
+    case 'arch': nv = v - b * 0.6 * r * across; nu = u * (1 - b * 0.15 * (1 - v) / 2); break; // bows, top edge drawn in
+    case 'bulge': nv = v * (1 + b * 0.6 * across); break; // taller in the middle
+    case 'flag': nv = v + b * 0.25 * r * Math.sin(Math.PI * u); break;
+    case 'wave': nv = v + b * 0.2 * r * Math.sin(2 * Math.PI * u); nu = u + b * 0.08 * Math.sin(2 * Math.PI * v); break;
+    case 'rise': nv = v - b * 0.3 * r * u; break;
+    case 'fisheye': { const f = 1 + b * 0.5 * (1 - Math.min(1, u * u + v * v)); nu = u * f; nv = v * f; break; }
+    case 'inflate': nu = u * (1 + b * 0.5 * (1 - Math.min(1, v * v))); nv = v * (1 + b * 0.5 * across); break;
+    case 'squeeze': nu = u * (1 - b * 0.4 * (1 - Math.min(1, v * v))); nv = v * (1 + b * 0.4 * across); break;
+    case 'twist': {
+      const a = b * Math.PI * 0.5 * (1 - Math.min(1, Math.hypot(u, v)));
+      nu = u * Math.cos(a) - v * Math.sin(a); nv = u * Math.sin(a) + v * Math.cos(a); break;
+    }
+    default: break;
+  }
+  if (!horizontal) [nu, nv] = [nv, nu];
+  return [cx + nu * hw, cy + nv * hh];
+}

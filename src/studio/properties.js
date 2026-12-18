@@ -3,7 +3,7 @@
 // previous / add-remove / next keyframe buttons.
 import { isAnimated, isExpr, valueAt } from '../interpolate.js';
 import { transformAt } from '../transform.js';
-import { BLEND_MODES as BLEND_MODES_LIST, EFFECT_DEFAULTS, EASE_CHOICES } from '../catalog.js';
+import { BLEND_MODES as BLEND_MODES_LIST, EFFECT_DEFAULTS, EASE_CHOICES, WARP_STYLES } from '../catalog.js';
 import * as M from './model.js';
 import { h, scrubNumber, colorInput, select } from './ui.js';
 import { sequenceLayers } from '../sequence.js';
@@ -159,9 +159,11 @@ export function createProperties(ctx, root) {
       case 'video': return section('Video', choice(L, ['asset'], 'Asset', assets('video'), L.asset),
         row('Motion tracking', h('button', { title: 'Click a point in the picture; it is followed from this frame to the end of the layer', on: { click: () => ctx.pick('track') } }, '⌖ Track a point…')),
         row('AI matte', h('button', { title: 'Click an object in the picture; it is selected on every frame from this one to the end of the layer', on: { click: () => ctx.pick('matte') } }, '◐ Select an object…')),
-        row('Content-aware fill', h('button', { title: 'Removes the object selected with "Select an object" from every frame', on: { click: () => ctx.fill(L) } }, '✕ Remove object')));
+        row('Content-aware fill', h('button', { title: 'Removes the object selected with "Select an object" from every frame', on: { click: () => ctx.fill(L) } }, '✕ Remove object')),
+        ...timeRemapRow(L));
       case 'precomp': return section('Precomp', choice(L, ['composition'], 'Composition', comps, L.composition),
-        row('', h('button', { on: { click: () => ctx.openComp(L.composition) } }, 'Open composition')));
+        row('', h('button', { on: { click: () => ctx.openComp(L.composition) } }, 'Open composition')),
+        ...timeRemapRow(L));
       case 'scene3d': return scene3dSections(L);
       default: return null;
     }
@@ -417,6 +419,15 @@ export function createProperties(ctx, root) {
     const list = (raw.effects ?? []).map((e, i) => {
       const fields = e.type === 'plugin' ? pluginFields(e, i) : Object.keys(EFFECT_DEFAULTS[e.type]).map((k) => {
         if (k === 'remove') return choice(L, ['effects', i, k], 'remove', ['dark', 'light'], e.remove ?? 'dark');
+        if (k === 'style') return choice(L, ['effects', i, k], 'style', WARP_STYLES, e.style ?? 'arc');
+        if (typeof EFFECT_DEFAULTS[e.type][k] === 'boolean') {
+          const def = EFFECT_DEFAULTS[e.type][k];
+          return row(k, (() => {
+            const c = h('input', { type: 'checkbox', checked: e[k] ?? def });
+            c.addEventListener('change', () => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), ['effects', i, k], c.checked === def ? undefined : c.checked)));
+            return c;
+          })());
+        }
         const kind = Array.isArray(EFFECT_DEFAULTS[e.type][k]) ? 'vec2' : typeof EFFECT_DEFAULTS[e.type][k] === 'string' ? 'color' : 'num';
         return anim(L, ['effects', i, k], k, kind, { fallback: EFFECT_DEFAULTS[e.type][k] });
       });
@@ -499,11 +510,25 @@ export function createProperties(ctx, root) {
             r.compositions[store.compId].layers = sequenceLayers(r, { comp: store.compId, children: L.id, step }).compositions[store.compId].layers;
           }) } }, 'Sequence'));
       })(),
+      L.type !== 'null' && toggle(L, ['adjustment'], 'Adjustment layer', L.adjustment, true),
       store.rawComp.motionBlur && row('Motion blur', (() => {
         const c = h('input', { type: 'checkbox', checked: L.motionBlur !== false });
         c.addEventListener('change', () => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), ['motionBlur'], c.checked ? undefined : false)));
         return c;
       })()));
+  }
+
+  /** Time remap for precomp and video layers: off, or keyed seconds of the source (starts as the natural timing). */
+  function timeRemapRow(L) {
+    if (L.timeRemap !== undefined) {
+      return [anim(L, ['timeRemap'], 'Time remap s', 'num', { step: 0.01 }),
+        row('', h('button.mini', { title: 'Back to the natural timing', on: { click: () => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), ['timeRemap'], undefined)) } }, 'Remove time remap'))];
+    }
+    const fps = store.ncomp.fps;
+    return [row('Time remap', h('button.mini', { title: 'Key the source time at the layer\'s start and end; then change, add keys or loop them', on: { click: () => ctx.commit((r) => {
+      const t0 = L.in - L.startOffset, t1 = L.out - 1 - L.startOffset;
+      M.setPath(ctx.rawLayer(r, L.id), ['timeRemap'], { keyframes: [{ t: t0, v: +(t0 / fps).toFixed(4) }, { t: t1, v: +(t1 / fps).toFixed(4) }] });
+    }) } }, 'Enable'))];
   }
 
   function compSection() {

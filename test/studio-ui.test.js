@@ -271,3 +271,18 @@ test('motion path and tilt from the transform section', async () => {
   await waitFor(() => !bg().transform.motionPath && Array.isArray(bg().transform.position));
   assert.deepEqual(errors, []);
 });
+
+test('effects round 3 in the panel: warp style, a noise checkbox, an adjustment layer', async () => {
+  await page.locator('.row.layer .lname:text-is("bg")').click();
+  const bg = () => onDisk().compositions.main.layers.find((l) => l.id === 'bg');
+  await page.locator('select:has(option:text-is("+ Add effect…"))').selectOption('warp');
+  await waitFor(() => bg().effects?.some((e) => e.type === 'warp'));
+  await page.locator('.fx:has(b:text-is("warp")) .prow:has(label:text-is("style")) select').selectOption('bulge');
+  await waitFor(() => bg().effects.find((e) => e.type === 'warp').style === 'bulge');
+  await page.locator('select:has(option:text-is("+ Add effect…"))').selectOption('noise');
+  await page.locator('.fx:has(b:text-is("noise")) .prow:has(label:text-is("colored")) input').check();
+  await waitFor(() => bg().effects.find((e) => e.type === 'noise')?.colored === true);
+  await page.locator('.prow:has(label:text-is("Adjustment layer")) input').check();
+  await waitFor(() => bg().adjustment === true);
+  assert.deepEqual(errors, []);
+});

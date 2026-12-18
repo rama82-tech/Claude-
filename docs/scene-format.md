@@ -160,8 +160,8 @@ highlight sweep (`range` with `start: 0, end: 25, shape: "smooth"` and `offset` 
   `stroke` `{ color, width }`, `animators` (per-letter/word/line animation, see [Text animators](#text-animators)).
   The text block is vertically centered on the origin; `align` sets which edge sits at x = 0.
 - **`image`** — `asset`. Content box is the image's pixel size.
-- **`video`** — `asset`, `loop` (default false; otherwise holds the last frame). No audio.
-- **`precomp`** — `composition`: id of another composition, rendered as one layer (nesting, reuse, grouping).
+- **`video`** — `asset`, `loop` (default false; otherwise holds the last frame), `timeRemap` (see [Time remapping](#time-remapping)). No audio.
+- **`precomp`** — `composition`: id of another composition, rendered as one layer (nesting, reuse, grouping); `timeRemap` retimes it.
   Its time runs from the layer's `startOffset`; it is converted when fps differs.
 - **`null`** — invisible; use as a `parent` to move a group of layers together.
 - **`scene3d`** — a real 3D scene (see [3D layers](#3d-layers)), rendered to a `size` box (default comp size, anchor
@@ -314,12 +314,43 @@ Sizes are comp pixels.
   edge stops looking cut out.
 - `{ "type": "lumaKey", "remove": "dark", "threshold": 50, "softness": 10 }` removes dark (or `"light"`) areas, e.g.
   fire or sparks shot on black.
+- `{ "type": "noise", "amount": 10, "colored": false }` film grain: each pixel pushed lighter or darker by up to
+  `amount` percent, new every frame; `colored` gives each channel its own grain.
+- `{ "type": "turbulentDisplace", "amount": 50, "size": 100, "complexity": 1, "evolution": 0 }` pushes the picture
+  around by fractal turbulence: `amount` px at most, `size` px per swirl (small = fine ripples), `complexity` 1–10 layers
+  of detail. Turning `evolution` (degrees) changes the swirls smoothly; `{ "expr": "time * 360" }` makes them boil.
+- `{ "type": "roughenEdges", "border": 8, "sharpness": 1, "size": 30, "complexity": 3, "evolution": 0 }` eats into and
+  out of the layer's edges, like torn paper or worn print: `border` px deep, `size` px per bump (small = grit),
+  `sharpness` 0–10 from soft to crisp. Animate `evolution` to make the edges crawl.
+- `{ "type": "venetianBlinds", "completion": 50, "direction": 0, "width": 20, "feather": 0 }` cuts the layer into
+  stripes `width` px apart and cuts away `completion` percent of each (0 none, 100 all); `direction` 0 is horizontal
+  stripes, 90 vertical, 45 diagonal. Key `completion` 100 to 0 to wipe a layer on in slats.
+- `{ "type": "warp", "style": "arc", "bend": 50, "horizontal": true }` bends the layer's content: `arc`, `arcLower`,
+  `arcUpper`, `arch`, `bulge` (taller in the middle), `flag`, `wave`, `rise`, `fisheye`, `inflate`, `squeeze`,
+  `twist`. `bend` −100..100 sets how far and which way; `horizontal: false` bends along the height. Warp moves the
+  picture itself on a mesh (sharp at any bend) before masks and the other effects, whatever its place in the list. Keyed
+  `bend` that swings −15, +30, −10, 0 as a layer pops in gives it a rubbery landing.
 
 - `{ "type": "plugin", "plugin": "<asset id>", "params": { ... } }` runs an effect plugin (see Plugins).
 
 Keys run on the GPU. Put them first in the list, before blur or glow.
 
-Every parameter is *(anim)*.
+Every parameter is *(anim)*, except `colored`, `style` and `horizontal`.
+
+### Adjustment layers
+`"adjustment": true` on a layer runs its effects over everything below it in the stack, instead of over its own
+picture. The layer's content (a solid the size of the comp covers everything; a smaller shape or a mask limits the
+area), its opacity and its matte say where, and how strongly, the result replaces what is below. Layers above it are not
+touched. Typical: a full-frame solid with `noise` and `turbulentDisplace` over a finished poster, or `adjust` to grade
+one area. Its own colour never shows. (Warp is ignored on an adjustment layer.)
+
+### Time remapping
+`"timeRemap"` on a `precomp` or `video` layer says which second of the source shows at each layer frame, replacing the
+natural timing: keys from `{t: 0, v: 0}` to `{t: 30, v: 2}` play two seconds in one (at 30 fps), a constant freezes
+a frame, falling values play it backwards. With `"expr": "loopOut()"` the keyed stretch repeats for as long as the
+layer lasts, e.g. three texture stills keyed over 9 frames, looping:
+`"timeRemap": { "keyframes": [ { "t": 0, "v": 0 }, { "t": 9, "v": 0.3 } ], "expr": "loopOut()" }`.
+Lottie export carries it on precomps.
 
 ## Puppet pins
 Bends any layer (shape, text, image, video, precomp; not `null`) like a sheet of rubber. Pins stick into the layer at
@@ -489,7 +520,7 @@ grain pattern. Output: `.png`, `.jpg` or `.webp`.
 Exported: solids, shapes (rect, ellipse, path, star, polygon, trim, stroke, dashes, fill, gradients, round corners,
 repeat; cut and wiggled outlines as their worked-out paths), images (embedded), precomps, text, nulls,
 parenting, masks, track mattes, blend modes, all keyframes with their easing and holds. Expressions are baked into one
-keyframe per frame. Not exported, each with a warning: effects and plugins, puppet pins, 3D tilt, 3D and video layers, motion
+keyframe per frame. Not exported, each with a warning: effects and plugins, adjustment layers, puppet pins, 3D tilt, 3D and video layers, motion
 blur, text animators (text shows in its final state), mask feather and the comp background. Check the warnings and
 keep the parts that must survive in Lottie to the supported list.
 

@@ -118,7 +118,115 @@ void main() { vec4 c = clamp(effect(uv), 0.0, 1.0); o = vec4(c.rgb * c.a, c.a); 
   return pluginShaders.get(id);
 }
 
+
+// ---- texture and edge effects ---------------------------------------------
+// All work in comp pixels (p = pixel / scale), so a preview at any scale shows the same pattern.
+const NOISE_LIB = `
+float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vnoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+// Fractal noise in 0..1: octaves of value noise, each twice as fine and half as strong.
+float fbm(vec3 p, float octaves) {
+  float sum = 0.0, amp = 0.5, norm = 0.0;
+  for (int i = 0; i < 10; i++) {
+    if (float(i) >= octaves) break;
+    sum += vnoise(p) * amp; norm += amp; amp *= 0.5; p = p * 2.03 + vec3(11.7, 5.3, 0.0);
+  }
+  return sum / norm;
+}`;
+const HEAD = `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D src; uniform vec2 resolution; uniform float scale; out vec4 o;`;
+
+const NOISE = `${HEAD}
+uniform float amount; uniform float colored; uniform float seed;
+${NOISE_LIB}
+void main() {
+  vec4 c = texture(src, uv);
+  vec2 px = floor(uv * resolution);
+  vec3 n = vec3(hash3(vec3(px, seed)), hash3(vec3(px + 37.0, seed + 3.1)), hash3(vec3(px + 71.0, seed + 7.7)));
+  if (colored < 0.5) n = vec3(n.x);
+  vec3 col = clamp(c.rgb + (n - 0.5) * amount, 0.0, 1.0);
+  o = vec4(col * c.a, c.a);
+}`;
+
+const TURBULENT = `${HEAD}
+uniform float amount; uniform float size; uniform float complexity; uniform float evolution;
+${NOISE_LIB}
+void main() {
+  vec2 p = uv * resolution / scale;
+  vec3 q = vec3(p / max(size, 1.0), evolution);
+  vec2 d = vec2(fbm(q, complexity), fbm(q + vec3(19.1, 7.3, 0.0), complexity)) - 0.5;
+  vec2 at = (p + d * 2.0 * amount) * scale / resolution;
+  vec4 c = texture(src, at);
+  o = vec4(c.rgb * c.a, c.a);
+}`;
+
+const ROUGHEN = `${HEAD}
+uniform float border; uniform float sharpness; uniform float size; uniform float complexity; uniform float evolution;
+${NOISE_LIB}
+void main() {
+  vec2 p = uv * resolution / scale;
+  vec4 c = texture(src, uv);
+  // How much of the neighbourhood is solid: about 0.5 on an edge, 1 inside, 0 outside.
+  float sum = c.a, n = 1.0, best = c.a; vec4 bestC = c;
+  for (int ring = 1; ring <= 2; ring++) {
+    float r = border * float(ring) * 0.5;
+    for (int k = 0; k < 10; k++) {
+      float a = 6.2831853 * (float(k) + 0.5 * float(ring)) / 10.0;
+      vec4 s = texture(src, (p + r * vec2(cos(a), sin(a))) * scale / resolution);
+      sum += s.a; n += 1.0;
+      if (s.a > best) { best = s.a; bestC = s; }
+    }
+  }
+  float cover = sum / n;
+  float nz = fbm(vec3(p / max(size, 1.0), evolution), complexity);
+  float v = cover + (nz - 0.5) * 1.3 * (1.0 - abs(cover * 2.0 - 1.0));
+  float w = 0.5 / (1.0 + sharpness * 3.0);
+  float a = smoothstep(0.5 - w, 0.5 + w, v) * max(c.a, best);
+  vec3 col = c.a > 0.01 ? c.rgb : bestC.rgb;
+  o = vec4(col * a, a);
+}`;
+
+const BLINDS = `${HEAD}
+uniform float completion; uniform float direction; uniform float width; uniform float feather;
+void main() {
+  vec2 p = uv * resolution / scale;
+  float a = radians(direction);
+  float s = dot(p, vec2(-sin(a), cos(a)));
+  float t = fract(s / max(width, 0.5));
+  float f = max(feather / max(width, 0.5), 0.5 / max(width * scale, 1.0));
+  float keep = smoothstep(completion - f, completion + f, t);
+  if (completion <= 0.0) keep = 1.0;
+  if (completion >= 1.0) keep = 0.0;
+  vec4 c = texture(src, uv);
+  float al = c.a * keep;
+  o = vec4(c.rgb * al, al);
+}`;
+
 const EFFECTS = {
+  noise(c, e, lt, s) {
+    const amount = pct(valueAt(e.amount ?? 10, lt));
+    return amount > 0 ? shaderPass(c, NOISE, { resolution: [c.width, c.height], scale: s, amount, colored: e.colored ? 1 : 0, seed: Math.round(lt) % 9973 }) : c;
+  },
+  turbulentDisplace(c, e, lt, s) {
+    const v = (k, d) => valueAt(e[k] ?? d, lt);
+    return shaderPass(c, TURBULENT, { resolution: [c.width, c.height], scale: s, amount: v('amount', 50), size: v('size', 100),
+      complexity: Math.max(1, Math.min(10, v('complexity', 1))), evolution: v('evolution', 0) / 90 });
+  },
+  roughenEdges(c, e, lt, s) {
+    const v = (k, d) => valueAt(e[k] ?? d, lt);
+    return shaderPass(c, ROUGHEN, { resolution: [c.width, c.height], scale: s, border: Math.max(0.5, v('border', 8)), sharpness: Math.max(0, v('sharpness', 1)),
+      size: v('size', 30), complexity: Math.max(1, Math.min(10, v('complexity', 3))), evolution: v('evolution', 0) / 90 });
+  },
+  venetianBlinds(c, e, lt, s) {
+    const v = (k, d) => valueAt(e[k] ?? d, lt);
+    const completion = pct(v('completion', 0));
+    if (completion <= 0) return c;
+    return shaderPass(c, BLINDS, { resolution: [c.width, c.height], scale: s, completion, direction: v('direction', 0), width: v('width', 20), feather: v('feather', 0) });
+  },
   plugin(c, e, lt, s, fps) {
     const def = plugins[e.plugin];
     if (!def) throw new Error(`plugin "${e.plugin}" is not loaded`);

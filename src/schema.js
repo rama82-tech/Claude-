@@ -1,7 +1,7 @@
 // Zod schema for Strata scene files. Structure only; references, keyframe
 // order and value shapes are checked in validate.js.
 import { z } from 'zod';
-import { BLEND_MODES, EASES } from './catalog.js';
+import { BLEND_MODES, EASES, WARP_STYLES } from './catalog.js';
 
 export { BLEND_MODES, EASES };
 
@@ -57,6 +57,39 @@ const effect = z.discriminatedUnion('type', [
     hueRotate: anim(num).optional().describe('degrees'),
   }),
   z.strictObject({ type: z.literal('fill'), color: anim(color) }),
+  z.strictObject({
+    type: z.literal('noise'),
+    amount: anim(num).optional().describe('0-100: how far each pixel is pushed lighter or darker (default 10); new grain every frame'),
+    colored: z.boolean().optional().describe('separate grain per colour channel (default false: grey grain)'),
+  }),
+  z.strictObject({
+    type: z.literal('turbulentDisplace'),
+    amount: anim(num).optional().describe('px the picture is pushed around, at most about this far (default 50)'),
+    size: anim(num).optional().describe('px across one swirl of the turbulence (default 100); small = fine ripples'),
+    complexity: anim(num).optional().describe('1-10 layers of detail (default 1)'),
+    evolution: anim(num).optional().describe('degrees: turning it changes the turbulence smoothly; animate it (e.g. { "expr": "time * 360" }) to make it boil'),
+  }),
+  z.strictObject({
+    type: z.literal('roughenEdges'),
+    border: anim(num).optional().describe('px: how deep into and out of the edge the roughness reaches (default 8)'),
+    sharpness: anim(num).optional().describe('0-10: soft to crisp ragged edges (default 1)'),
+    size: anim(num).optional().describe('px across one bump of the edge (default 30); small = fine, gritty edges'),
+    complexity: anim(num).optional().describe('1-10 layers of detail (default 3)'),
+    evolution: anim(num).optional().describe('degrees; animate it to make the edges crawl'),
+  }),
+  z.strictObject({
+    type: z.literal('warp'),
+    style: z.enum(WARP_STYLES).optional().describe('shape of the bend (default arc)'),
+    bend: anim(num).optional().describe('-100..100: how far, and which way (default 50)'),
+    horizontal: z.boolean().optional().describe('bend along the width (default true) or, false, along the height'),
+  }),
+  z.strictObject({
+    type: z.literal('venetianBlinds'),
+    completion: anim(num).optional().describe('0-100: how much of each stripe is cut away (0 = none, 100 = all)'),
+    direction: anim(num).optional().describe('degrees: 0 cuts horizontal stripes, 90 vertical, 45 diagonal'),
+    width: anim(num).optional().describe('px per stripe (default 20)'),
+    feather: anim(num).optional().describe('px of soft edge on each cut (default 0)'),
+  }),
   z.strictObject({
     type: z.literal('plugin'),
     plugin: z.string().describe('id of an "effect" asset (a plugin .json file)'),
@@ -190,6 +223,8 @@ const textAnimator = z.strictObject({
   blur: anim(num).optional().describe('px at full selection'),
 });
 
+const timeRemap = anim(num).describe('seconds of the footage or composition shown at each layer frame: keyframe it to slow, speed up, freeze or reverse; { "keyframes": [...], "expr": "loopOut()" } loops it');
+
 const common = {
   id: z.string().min(1),
   name: z.string().optional(),
@@ -203,6 +238,7 @@ const common = {
   effects: z.array(effect).optional(),
   masks: z.array(mask).optional(),
   matte: z.strictObject({ layer: z.string(), mode: z.enum(['alpha', 'alphaInverted', 'luma', 'lumaInverted']) }).optional(),
+  adjustment: z.boolean().optional().describe('adjustment layer: its effects apply to everything below it, where the layer has content (a full-frame solid covers all)'),
   motionBlur: z.boolean().optional().describe('when the composition has motionBlur: false opts this layer out (default true)'),
   puppet: z.strictObject({
     pins: z.array(z.strictObject({
@@ -327,8 +363,8 @@ export const layerSchema = z.discriminatedUnion('type', [
     animators: z.array(textAnimator).optional().describe('per-character/word/line animation, applied in order'),
   }),
   z.strictObject({ ...common, type: z.literal('image'), asset: z.string() }),
-  z.strictObject({ ...common, type: z.literal('video'), asset: z.string(), loop: z.boolean().optional() }),
-  z.strictObject({ ...common, type: z.literal('precomp'), composition: z.string() }),
+  z.strictObject({ ...common, type: z.literal('video'), asset: z.string(), loop: z.boolean().optional(), timeRemap: timeRemap.optional() }),
+  z.strictObject({ ...common, type: z.literal('precomp'), composition: z.string(), timeRemap: timeRemap.optional() }),
   z.strictObject({ ...common, type: z.literal('scene3d'), ...scene3dFields }),
 ]);
 

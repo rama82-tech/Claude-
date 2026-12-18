@@ -230,6 +230,10 @@ export function exportLottie(input, { baseDir } = {}) {
 
   function layer(L, where, comp, ind) {
     const span = [L.in - L.startOffset, L.out - 1 - L.startOffset];
+    if (L.adjustment) {
+      warn(`${where}: adjustment layers are not part of Lottie; left out`);
+      return null;
+    }
     switch (L.type) {
       case 'null': return { ...base(L, comp, ind, where), ty: 3 };
       case 'solid': {
@@ -330,7 +334,9 @@ export function exportLottie(input, { baseDir } = {}) {
         const inner = scene.compositions[L.composition];
         if (inner.fps !== comp.fps) warn(`${where}: composition "${L.composition}" runs at ${inner.fps} fps inside ${comp.fps} fps; Lottie plays it at ${comp.fps}`);
         if (!usedComps.has(id)) { usedComps.add(id); assets.push({ id, nm: L.composition, fr: inner.fps, layers: layersOf(L.composition) }); }
-        return { ...base(L, comp, ind, where), ty: 0, refId: id, w: inner.width, h: inner.height };
+        const pre = { ...base(L, comp, ind, where), ty: 0, refId: id, w: inner.width, h: inner.height };
+        if (L.timeRemap !== undefined) pre.tm = prop(L.timeRemap, { span: [L.in - L.startOffset, L.out - 1 - L.startOffset], scalar: true });
+        return pre;
       }
       case 'text': return textLayer(L, where, comp, ind, span);
       default:

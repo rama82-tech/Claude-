@@ -3,6 +3,9 @@
 export const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'colorDodge', 'colorBurn',
   'hardLight', 'softLight', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'add'];
 
+/** Shapes of the warp effect's bend. */
+export const WARP_STYLES = ['arc', 'arcLower', 'arcUpper', 'arch', 'bulge', 'flag', 'wave', 'rise', 'fisheye', 'inflate', 'squeeze', 'twist'];
+
 export const EASES = ['linear', 'hold', 'easeIn', 'easeOut', 'easeInOut'];
 
 /** Parameters (and starting values) of each effect type. */
@@ -14,6 +17,11 @@ export const EFFECT_DEFAULTS = {
   fill: { color: '#ffffff' },
   chromaKey: { color: '#00ff00', tolerance: 30, softness: 20, spill: 50 },
   lumaKey: { remove: 'dark', threshold: 50, softness: 10 },
+  noise: { amount: 10, colored: false },
+  turbulentDisplace: { amount: 50, size: 100, complexity: 1, evolution: 0 },
+  roughenEdges: { border: 8, sharpness: 1, size: 30, complexity: 3, evolution: 0 },
+  warp: { style: 'arc', bend: 50, horizontal: true },
+  venetianBlinds: { completion: 50, direction: 0, width: 20, feather: 0 },
 };
 
 /** Named easing choices offered in the Studio: [label, value written to the keyframe]. */

@@ -229,6 +229,23 @@ test('Lottie export: structure, easing handles, baked expressions, warnings for 
   assert.ok(warnings.some((w) => /motion blur/.test(w)));
 });
 
+test('Lottie export: precomp time remap becomes tm; adjustment layers are left out with a warning', () => {
+  const sc = {
+    version: 1, main: 'main', assets: {},
+    compositions: {
+      main: { width: 100, height: 100, fps: 30, duration: 30, layers: [
+        { id: 'adj', type: 'solid', color: '#ffffff', size: [100, 100], adjustment: true, effects: [{ type: 'noise' }] },
+        { id: 'pc', type: 'precomp', composition: 'inner', timeRemap: { keyframes: [{ t: 0, v: 0 }, { t: 29, v: 0.5 }] } },
+      ] },
+      inner: { width: 100, height: 100, fps: 30, duration: 30, layers: [{ id: 's', type: 'solid', color: '#ff0000', size: [10, 10] }] },
+    },
+  };
+  const { lottie, warnings } = exportLottie(sc);
+  assert.equal(lottie.layers.length, 1);
+  assert.deepEqual(lottie.layers[0].tm.k.map((key) => key.s?.[0] ?? key.s), [0, 0.5]);
+  assert.ok(warnings.some((w) => /adjustment layers/.test(w)));
+});
+
 test('SVG path data becomes Lottie bezier shapes', () => {
   const [s] = svgToShapes('M0,0 L10,0 C10,5 5,10 0,10 Z');
   assert.equal(s.c, true);

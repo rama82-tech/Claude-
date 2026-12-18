@@ -3,7 +3,7 @@
 import { valueAt, cssColor, isExpr } from '../interpolate.js';
 import { compileScene } from '../expr.js';
 import { unitsOf, staggerWindow } from '../textanim.js';
-import { layerMatrix, multiply, transformAt, tiltPoint } from '../transform.js';
+import { layerMatrix, multiply, transformAt, tiltPoint, warpPoint } from '../transform.js';
 import { drawContent, contentSize, contentBounds } from './layers.js';
 import { drawMesh } from './gl.js';
 import { puppetMesh } from '../puppet.js';
@@ -43,7 +43,8 @@ const env = {
     const m = manifest.assets[L.asset];
     const comp = this.comp;
     // Footage carries its own blur: every motion-blur sample of a frame shows that frame's picture (never a blend of two).
-    let n = Math.floor((Math.round(lt) / comp.fps) * m.fps + 1e-6);
+    const sec = L.timeRemap !== undefined ? valueAt(L.timeRemap, Math.round(lt)) : Math.round(lt) / comp.fps;
+    let n = Math.floor(sec * m.fps + 1e-6);
     if (n < 0) return null;
     n = L.loop ? n % m.count : Math.min(n, m.count - 1);
     const url = `${m.url}${n}.png`;
@@ -135,10 +136,13 @@ async function renderLayer(comp, L, f, scale, byId, compId, sampled = false, inh
   x.setTransform(...m);
   const layerEnv = { ...env, comp, compId, scale, f, sampled, inheritBlur, times3d };
   const tilt = L.type !== 'null' && tiltOf(L, lt, comp);
-  if (L.puppet || tilt) await drawPuppet(L, lt, x, layerEnv, m, tilt);
+  // Warp bends the content itself (on the mesh, before masks and the other effects).
+  const warps = L.effects.filter((e) => e.type === 'warp').map((e) => ({ style: e.style ?? 'arc', bend: valueAt(e.bend ?? 50, lt), horizontal: e.horizontal !== false }))
+    .filter((w) => w.bend !== 0);
+  if (L.puppet || tilt || warps.length) await drawPuppet(L, lt, x, layerEnv, m, tilt, warps);
   else await drawContent(L, lt, x, layerEnv);
   if (L.masks.length) applyMasks(c, L, lt, m, layerEnv);
-  const out = applyEffects(c, L.effects, lt, scale, comp.fps);
+  const out = applyEffects(c, L.effects.filter((e) => e.type !== 'warp'), lt, scale, comp.fps);
   return { canvas: out, opacity: Math.max(0, Math.min(100, valueAt(L.transform.opacity, lt))) / 100 };
 }
 
@@ -146,7 +150,7 @@ async function renderLayer(comp, L, f, scale, byId, compId, sampled = false, inh
  * Draws the layer's content bent by its puppet pins and/or tilted in 3D: the content is drawn into its own canvas,
  * laid on a mesh, and the mesh is moved by the pins, then turned and seen in perspective.
  */
-async function drawPuppet(L, lt, x, layerEnv, m, tilt = null) {
+async function drawPuppet(L, lt, x, layerEnv, m, tilt = null, warps = []) {
   const box = contentBounds(L, lt, layerEnv);
   if (!box || box[2] <= 0 || box[3] <= 0) return;
   // Device pixels per layer unit, so the bent picture is as sharp as an unbent one.
@@ -157,11 +161,17 @@ async function drawPuppet(L, lt, x, layerEnv, m, tilt = null) {
   await drawContent(L, lt, sx, layerEnv);
   const pins = L.puppet ? L.puppet.pins.map((p) => ({ from: p.at, to: valueAt(p.position, lt) })) : [];
   const mesh = puppetMesh(box, pins, L.puppet ? { cell: L.puppet.mesh, rigidity: L.puppet.rigidity } : { cell: Math.max(box[2], box[3]) / 24 });
-  if (tilt) {
+  for (const w of warps) {
+    for (let n = 0; n < mesh.moved.length; n += 2) {
+      const [px, py] = warpPoint([mesh.moved[n], mesh.moved[n + 1]], box, w.style, w.bend, w.horizontal);
+      mesh.moved[n] = px; mesh.moved[n + 1] = py;
+    }
+  }
+  if (tilt || warps.length) {
     // Turn each mesh point in 3D and see it in perspective; the picture is drawn across the moved mesh.
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (let n = 0; n < mesh.moved.length; n += 2) {
-      const [px, py] = tiltPoint([mesh.moved[n], mesh.moved[n + 1]], tilt);
+      const [px, py] = tilt ? tiltPoint([mesh.moved[n], mesh.moved[n + 1]], tilt) : [mesh.moved[n], mesh.moved[n + 1]];
       mesh.moved[n] = px; mesh.moved[n + 1] = py;
       minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py);
     }
@@ -326,6 +336,10 @@ export async function renderComp(compId, f, scale = 1, opts = {}) {
   for (let i = comp.layers.length - 1; i >= 0; i--) {
     const L = comp.layers[i];
     if (!L.visible || L.type === 'null' || matteSources.has(L.id) || !active(L, f)) continue;
+    if (L.adjustment) {
+      await adjustBelow(out, comp, L, f, scale, byId, compId, opts);
+      continue;
+    }
     let res;
     if (mb && L.motionBlur) {
       const times = shutterTimes(mb, L, f);
@@ -343,6 +357,34 @@ export async function renderComp(compId, f, scale = 1, opts = {}) {
     ctx.globalCompositeOperation = 'source-over';
   }
   return out;
+}
+
+/**
+ * An adjustment layer: its effects run over everything drawn so far (`out`), and the result replaces it where the
+ * layer has content (with its masks, matte and opacity), so a full-frame solid adjusts the whole picture below.
+ */
+async function adjustBelow(out, comp, L, f, scale, byId, compId, opts) {
+  const effects = L.effects.filter((e) => e.type !== 'warp');
+  if (!effects.length) return;
+  const cover = await layerWithMatte(comp, { ...L, effects: [] }, f, scale, byId, compId, opts.sampled ?? false);
+  const below = newCanvas(out.width, out.height);
+  below.getContext('2d').drawImage(out, 0, 0);
+  const adjusted = applyEffects(below, effects, f - L.startOffset, scale, comp.fps);
+  // adjusted, kept where the layer covers; the picture below, kept where it does not.
+  const keep = newCanvas(out.width, out.height);
+  const k = keep.getContext('2d');
+  k.drawImage(adjusted, 0, 0);
+  k.globalCompositeOperation = 'destination-in';
+  k.globalAlpha = cover.opacity;
+  k.drawImage(cover.canvas, 0, 0);
+  const x = out.getContext('2d');
+  x.globalAlpha = cover.opacity;
+  x.globalCompositeOperation = 'destination-out';
+  x.drawImage(cover.canvas, 0, 0);
+  x.globalAlpha = 1;
+  x.globalCompositeOperation = 'lighter';
+  x.drawImage(keep, 0, 0);
+  x.globalCompositeOperation = 'source-over';
 }
 
 /**
