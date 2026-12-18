@@ -1,0 +1,901 @@
+{
+  "version": 1,
+  "main": "main",
+  "assets": {
+    "sans": {
+      "type": "font",
+      "src": "../step6/fonts/DMSans-Regular.ttf",
+      "family": "DM Sans",
+      "weight": 400
+    },
+    "sansMed": {
+      "type": "font",
+      "src": "../step6/fonts/DMSans-Medium.ttf",
+      "family": "DM Sans",
+      "weight": 500
+    }
+  },
+  "compositions": {
+    "main": {
+      "width": 1080,
+      "height": 1350,
+      "fps": 30,
+      "duration": 180,
+      "background": "#f0eee6",
+      "layers": [
+        {
+          "id": "kicker",
+          "type": "text",
+          "text": "Saturday, 7:42",
+          "fontFamily": "DM Sans",
+          "fontSize": 30,
+          "color": "#87867f",
+          "align": "center",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    540,
+                    168
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": [
+                    540,
+                    150
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 14,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "title",
+          "type": "text",
+          "text": "Morning run",
+          "fontFamily": "DM Sans",
+          "fontSize": 58,
+          "color": "#141413",
+          "align": "center",
+          "fontWeight": 500,
+          "tracking": -1,
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 4,
+                  "v": [
+                    540,
+                    226
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 22,
+                  "v": [
+                    540,
+                    208
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 4,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "note2",
+          "type": "text",
+          "text": "1:12 faster than your last 10K, on 14 September",
+          "fontFamily": "DM Sans",
+          "fontSize": 27,
+          "color": "#87867f",
+          "align": "left",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 104,
+                  "v": [
+                    330,
+                    1180
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 122,
+                  "v": [
+                    330,
+                    1162
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 104,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 118,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "note1",
+          "type": "text",
+          "text": "New personal best",
+          "fontFamily": "DM Sans",
+          "fontSize": 40,
+          "color": "#141413",
+          "align": "left",
+          "fontWeight": 500,
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 98,
+                  "v": [
+                    330,
+                    1124
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 116,
+                  "v": [
+                    330,
+                    1106
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 98,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 112,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "burstA",
+          "type": "shape",
+          "shape": {
+            "kind": "polygon",
+            "points": 3,
+            "outerRadius": 7,
+            "roundCorners": 1.5
+          },
+          "fill": "#d97757",
+          "repeat": {
+            "copies": 10,
+            "transform": {
+              "anchor": [
+                0,
+                64
+              ],
+              "rotation": 36
+            }
+          },
+          "in": 84,
+          "transform": {
+            "anchor": [
+              0,
+              64
+            ],
+            "position": [
+              214,
+              1130
+            ],
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 84,
+                  "v": [
+                    70,
+                    70
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 112,
+                  "v": [
+                    205,
+                    205
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 84,
+                  "v": 100
+                },
+                {
+                  "t": 100,
+                  "v": 100,
+                  "ease": "easeIn"
+                },
+                {
+                  "t": 116,
+                  "v": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "burstB",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              6,
+              6
+            ]
+          },
+          "fill": "#141413",
+          "repeat": {
+            "copies": 10,
+            "transform": {
+              "anchor": [
+                0,
+                56
+              ],
+              "rotation": 36
+            }
+          },
+          "in": 86,
+          "transform": {
+            "anchor": [
+              0,
+              56
+            ],
+            "position": [
+              214,
+              1130
+            ],
+            "rotation": 18,
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 86,
+                  "v": [
+                    80,
+                    80
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 112,
+                  "v": [
+                    175,
+                    175
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 86,
+                  "v": 100
+                },
+                {
+                  "t": 100,
+                  "v": 100,
+                  "ease": "easeIn"
+                },
+                {
+                  "t": 114,
+                  "v": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "sealStar",
+          "type": "shape",
+          "shape": {
+            "kind": "star",
+            "points": 5,
+            "outerRadius": 25,
+            "innerRadius": 11,
+            "roundCorners": 3
+          },
+          "fill": "#f0eee6",
+          "transform": {
+            "position": [
+              214,
+              1130
+            ],
+            "rotation": {
+              "keyframes": [
+                {
+                  "t": 80,
+                  "v": -40,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 98,
+                  "v": 0
+                }
+              ]
+            },
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 80,
+                  "v": [
+                    0,
+                    0
+                  ],
+                  "ease": [
+                    0.2,
+                    1.5,
+                    0.4,
+                    1
+                  ]
+                },
+                {
+                  "t": 96,
+                  "v": [
+                    100,
+                    100
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "seal",
+          "type": "shape",
+          "fill": "#d97757",
+          "shape": {
+            "kind": "star",
+            "points": 16,
+            "outerRadius": 76,
+            "innerRadius": 67,
+            "roundCorners": 7,
+            "combine": [
+              {
+                "mode": "subtract",
+                "kind": "ellipse",
+                "size": [
+                  110,
+                  110
+                ]
+              },
+              {
+                "mode": "add",
+                "kind": "ellipse",
+                "size": [
+                  100,
+                  100
+                ]
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              214,
+              1130
+            ],
+            "rotation": {
+              "keyframes": [
+                {
+                  "t": 80,
+                  "v": -40,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 98,
+                  "v": 0
+                }
+              ]
+            },
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 80,
+                  "v": [
+                    0,
+                    0
+                  ],
+                  "ease": [
+                    0.2,
+                    1.5,
+                    0.4,
+                    1
+                  ]
+                },
+                {
+                  "t": 96,
+                  "v": [
+                    100,
+                    100
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "blob",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              196,
+              184
+            ],
+            "wiggle": {
+              "amount": 8,
+              "speed": 0.7,
+              "detail": 3,
+              "seed": 4
+            }
+          },
+          "fill": "#f2d8cb",
+          "transform": {
+            "position": [
+              220,
+              1134
+            ],
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 84,
+                  "v": [
+                    40,
+                    40
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 104,
+                  "v": [
+                    100,
+                    100
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 84,
+                  "v": 0
+                },
+                {
+                  "t": 96,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "card",
+          "type": "shape",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              920,
+              250
+            ],
+            "radius": 30
+          },
+          "fill": "#faf9f5",
+          "stroke": {
+            "color": "#e3dfd4",
+            "width": 2
+          },
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 76,
+                  "v": [
+                    540,
+                    1148
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 94,
+                  "v": [
+                    540,
+                    1130
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 76,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 90,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "pace",
+          "type": "text",
+          "text": "48:31  ·  4:51 /km",
+          "fontFamily": "DM Sans",
+          "fontSize": 32,
+          "color": "#141413",
+          "align": "center",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 30,
+                  "v": [
+                    540,
+                    778
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 48,
+                  "v": [
+                    540,
+                    760
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 30,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 44,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "unit",
+          "type": "text",
+          "text": "kilometres",
+          "fontFamily": "DM Sans",
+          "fontSize": 30,
+          "color": "#87867f",
+          "align": "center",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 26,
+                  "v": [
+                    540,
+                    724
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 44,
+                  "v": [
+                    540,
+                    706
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 26,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 40,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "dist",
+          "type": "text",
+          "text": {
+            "expr": "fixed(easeOut(time, 0.4, 2.4, 0, 10.02), 2)"
+          },
+          "fontFamily": "DM Sans",
+          "fontSize": 156,
+          "color": "#141413",
+          "align": "center",
+          "fontWeight": 500,
+          "tracking": -4,
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 10,
+                  "v": [
+                    540,
+                    628
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 28,
+                  "v": [
+                    540,
+                    610
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 10,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 24,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "progress",
+          "type": "shape",
+          "shape": {
+            "kind": "path",
+            "d": "M0,-282 A282,282 0 1 1 0,282 A282,282 0 1 1 0,-282"
+          },
+          "stroke": {
+            "color": "#d97757",
+            "width": 18,
+            "cap": "round",
+            "trimEnd": {
+              "keyframes": [
+                {
+                  "t": 12,
+                  "v": 0,
+                  "ease": [
+                    0.5,
+                    0,
+                    0.2,
+                    1
+                  ]
+                },
+                {
+                  "t": 74,
+                  "v": 100
+                }
+              ]
+            }
+          },
+          "transform": {
+            "position": [
+              540,
+              640
+            ]
+          }
+        },
+        {
+          "id": "track",
+          "type": "shape",
+          "shape": {
+            "kind": "path",
+            "d": "M0,-282 A282,282 0 1 1 0,282 A282,282 0 1 1 0,-282"
+          },
+          "stroke": {
+            "color": "#e3dfd4",
+            "width": 18
+          },
+          "transform": {
+            "position": [
+              540,
+              640
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 12,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "dots",
+          "type": "shape",
+          "shape": {
+            "kind": "path",
+            "d": "M0,-242 A242,242 0 1 1 0,242 A242,242 0 1 1 0,-242"
+          },
+          "stroke": {
+            "color": "#c3bfb2",
+            "width": 4,
+            "cap": "round",
+            "dash": [
+              0.1,
+              11.9
+            ],
+            "dashOffset": {
+              "expr": "time * -14"
+            }
+          },
+          "transform": {
+            "position": [
+              540,
+              640
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 16,
+                  "v": 0
+                },
+                {
+                  "t": 34,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "majorTicks",
+          "type": "shape",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              4,
+              26
+            ],
+            "roundCorners": 2
+          },
+          "fill": "#141413",
+          "repeat": {
+            "copies": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 1
+                },
+                {
+                  "t": 40,
+                  "v": 12
+                }
+              ]
+            },
+            "transform": {
+              "anchor": [
+                0,
+                326
+              ],
+              "rotation": 30
+            }
+          },
+          "transform": {
+            "anchor": [
+              0,
+              326
+            ],
+            "position": [
+              540,
+              640
+            ]
+          }
+        },
+        {
+          "id": "ticks",
+          "type": "shape",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              2.5,
+              14
+            ]
+          },
+          "fill": "#b5b1a4",
+          "repeat": {
+            "copies": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 1
+                },
+                {
+                  "t": 40,
+                  "v": 60
+                }
+              ]
+            },
+            "transform": {
+              "anchor": [
+                0,
+                320
+              ],
+              "rotation": 6
+            }
+          },
+          "transform": {
+            "anchor": [
+              0,
+              320
+            ],
+            "position": [
+              540,
+              640
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
