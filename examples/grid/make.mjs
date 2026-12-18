@@ -28,8 +28,9 @@ function squiggle(wave, b, from, to) {
 const squiggleLayers = (w, h, wave, b, rot, speedPerLoop) => {
   const d = squiggle(wave, b, -2 * wave, w + 3 * wave);
   // Scroll by exactly one wavelength every `speedPerLoop` frames (a divisor of 240): the loop is seamless.
-  const pos = { expr: `[${w / 2 - wave / 2} - (frame % ${speedPerLoop}) / ${speedPerLoop} * ${wave}, ${h / 2}]`, value: [0, 0] };
-  const base = { type: 'shape', shape: { kind: 'path', d }, transform: { position: pos, rotation: rot, anchor: [w / 2, 0] } };
+  // Scrolling the anchor moves the squiggle along its own (tilted) direction, so it never leaves the tile.
+  const anchor = { expr: `[${w / 2} + (frame % ${speedPerLoop}) / ${speedPerLoop} * ${wave}, 0]`, value: [0, 0] };
+  const base = { type: 'shape', shape: { kind: 'path', d }, transform: { position: [w / 2, h / 2], rotation: rot, anchor } };
   return [
     { ...base, id: 'line', stroke: { color: C.deep, width: 7, cap: 'round', join: 'round' } },
     { ...base, id: 'band', stroke: { color: C.violet, width: b * 0.58, cap: 'round', join: 'round' } },
