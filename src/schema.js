@@ -69,11 +69,47 @@ const effect = z.discriminatedUnion('type', [
   }),
 ]);
 
-const shapeGeom = z.strictObject({
-  kind: z.enum(['rect', 'ellipse', 'path']),
+// The outline of a shape layer, and of each shape that cuts it.
+const geomFields = {
+  kind: z.enum(['rect', 'ellipse', 'path', 'star', 'polygon']),
   size: anim(vec2).optional().describe('rect/ellipse width,height; centered on layer origin'),
   radius: anim(num).optional().describe('rect corner radius'),
   d: anim(z.string()).optional().describe('SVG path data, for kind "path"'),
+  points: anim(z.number().min(2)).optional().describe('star: number of points (default 5); polygon: number of corners (min 3)'),
+  outerRadius: anim(z.number().min(0)).optional().describe('star/polygon: px from the centre to each point or corner (default 50)'),
+  innerRadius: anim(z.number().min(0)).optional().describe('star: px from the centre to the dips between points (default 40% of outerRadius)'),
+  roundness: anim(num).optional().describe('star/polygon: 0-100, bows the outline through the points into curves'),
+  innerRoundness: anim(num).optional().describe('star: 0-100, the same for the inner dips'),
+};
+const cutter = z.strictObject({
+  mode: z.enum(['add', 'subtract', 'intersect', 'exclude']).optional().describe('default subtract'),
+  ...geomFields,
+  position: anim(vec2).optional().describe('centre of this shape in the layer, px'),
+  rotation: anim(num).optional().describe('degrees, clockwise'),
+  scale: anim(vec2).optional().describe('percent'),
+});
+const shapeGeom = z.strictObject({
+  ...geomFields,
+  combine: z.array(cutter).min(1).optional().describe('shapes that add to, cut away from, intersect or exclude this one, in order'),
+  roundCorners: anim(z.number().min(0)).optional().describe('px: rounds every sharp corner'),
+  wiggle: z.strictObject({
+    amount: anim(num).optional().describe('px the outline moves in and out (default 10)'),
+    detail: z.number().positive().optional().describe('wiggle points per 100 px of outline (default 6)'),
+    speed: anim(z.number().min(0)).optional().describe('wiggles per second (default 2; 0 holds still)'),
+    seed: z.int().optional(),
+  }).optional().describe('a hand-drawn, moving outline'),
+});
+const repeat = z.strictObject({
+  copies: anim(z.number().min(1)).describe('how many copies, the first in front'),
+  offset: anim(num).optional().describe('shifts which step the first copy is at (default 0)'),
+  transform: z.strictObject({
+    anchor: anim(vec2).optional().describe('point copies turn and scale about, layer px (default 0,0)'),
+    position: anim(vec2).optional().describe('px each copy moves from the one before'),
+    scale: anim(vec2).optional().describe('percent each copy scales from the one before'),
+    rotation: anim(num).optional().describe('degrees each copy turns from the one before'),
+  }).optional(),
+  startOpacity: anim(num).optional().describe('0-100, the first copy (default 100)'),
+  endOpacity: anim(num).optional().describe('0-100, the last copy (default 100)'),
 });
 
 const mask = z.strictObject({
@@ -110,6 +146,8 @@ const stroke = z.strictObject({
   width: anim(num).optional(),
   trimStart: anim(num).optional().describe('0-100 percent of path length'),
   trimEnd: anim(num).optional().describe('0-100 percent of path length'),
+  dash: z.array(z.number().min(0)).min(1).optional().describe('px on, px off, ... repeating along the stroke'),
+  dashOffset: anim(num).optional().describe('px the dashes slide along the stroke'),
   cap: z.enum(['butt', 'round', 'square']).optional(),
   join: z.enum(['miter', 'round', 'bevel']).optional(),
 });
@@ -263,7 +301,7 @@ const scene3dFields = {
 export const layerSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...common, type: z.literal('null') }),
   z.strictObject({ ...common, type: z.literal('solid'), color: paint, size: vec2.optional() }),
-  z.strictObject({ ...common, type: z.literal('shape'), shape: shapeGeom, fill: paint.optional(), stroke: stroke.optional() }),
+  z.strictObject({ ...common, type: z.literal('shape'), shape: shapeGeom, fill: paint.optional(), stroke: stroke.optional(), repeat: repeat.optional().describe('copies of the shape, each stepped by the transform') }),
   z.strictObject({
     ...common,
     type: z.literal('text'),

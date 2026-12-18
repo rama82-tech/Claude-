@@ -1,5 +1,6 @@
 // Lottie export: writes a scene as a Lottie (bodymovin) JSON animation for web and app players.
-// Covered: solid, shape (rect, ellipse, SVG path; fill, stroke, trim), image (embedded), text, null and precomp
+// Covered: solid, shape (rect, ellipse, SVG path, star, polygon; fill, stroke, trim, dashes, round corners, repeat;
+// cut and wiggled outlines baked to paths), image (embedded), text, null and precomp
 // layers; transforms, parenting, in/out/startOffset, keyframes with their easing, blend modes, masks and track
 // mattes. Expressions are baked into one keyframe per frame. What Lottie cannot carry (3D, video, effects,
 // text animators, puppet pins, motion blur) is left out and listed in `warnings`.
@@ -9,6 +10,11 @@ import { validateScene } from './validate.js';
 import { compileScene } from './expr.js';
 import { EASE_PRESETS, isAnimated, isExpr, isHexColor, parseColor, valueAt } from './interpolate.js';
 import { isGradient, paintAt } from './renderer/paint.js';
+import polygonClipping from 'polygon-clipping';
+import { svgToShapes, boxShape, setClipper, outlineAt, isFancy, shapesBox } from './pathops.js';
+setClipper(polygonClipping);
+
+export { svgToShapes };
 
 const BLEND = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'colorDodge', 'colorBurn', 'hardLight',
   'softLight', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'add'];
@@ -65,106 +71,6 @@ function mapProp(p, fn, span) {
   }
   if (isAnimated(p)) return { keyframes: p.keyframes.map((k) => ({ ...k, v: fn(k.v) })) };
   return fn(p);
-}
-
-// ---- SVG path -> Lottie bezier shapes ---------------------------------------------------------------------
-/** Parses SVG path data into Lottie shapes: [{ c, v, i, o }] with in/out tangents relative to each vertex. */
-export function svgToShapes(d) {
-  const tokens = String(d).match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:e[-+]?\d+)?/g) ?? [];
-  const shapes = [];
-  let cur = null, x = 0, y = 0, sx = 0, sy = 0, cmd = '', lastCtrl = null, i = 0;
-  const num = () => Number(tokens[i++]);
-  const start = (nx, ny) => { if (cur) shapes.push(cur); cur = { c: false, v: [[nx, ny]], i: [[0, 0]], o: [[0, 0]] }; sx = nx; sy = ny; };
-  const curve = (c1x, c1y, c2x, c2y, nx, ny) => {
-    if (!cur) start(x, y);
-    cur.o[cur.o.length - 1] = [c1x - x, c1y - y];
-    cur.v.push([nx, ny]); cur.i.push([c2x - nx, c2y - ny]); cur.o.push([0, 0]);
-    x = nx; y = ny;
-  };
-  const line = (nx, ny) => curve(x, y, nx, ny, nx, ny);
-  while (i < tokens.length) {
-    if (/[a-zA-Z]/.test(tokens[i])) cmd = tokens[i++];
-    const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
-    const ox = rel ? x : 0, oy = rel ? y : 0;
-    let ctrl = null;
-    if (C === 'M') { start(ox + num(), oy + num()); x = sx; y = sy; cmd = rel ? 'l' : 'L'; }
-    else if (C === 'L') line(ox + num(), oy + num());
-    else if (C === 'H') line((rel ? x : 0) + num(), y);
-    else if (C === 'V') line(x, (rel ? y : 0) + num());
-    else if (C === 'C') { const a = [ox + num(), oy + num(), ox + num(), oy + num(), ox + num(), oy + num()]; ctrl = [a[2], a[3]]; curve(...a); }
-    else if (C === 'S') {
-      const [c1x, c1y] = lastCtrl ? [2 * x - lastCtrl[0], 2 * y - lastCtrl[1]] : [x, y];
-      const a = [ox + num(), oy + num(), ox + num(), oy + num()]; ctrl = [a[0], a[1]]; curve(c1x, c1y, ...a);
-    } else if (C === 'Q' || C === 'T') {
-      const [qx, qy] = C === 'Q' ? [ox + num(), oy + num()] : lastCtrl ? [2 * x - lastCtrl[0], 2 * y - lastCtrl[1]] : [x, y];
-      const nx = ox + num(), ny = oy + num();
-      ctrl = [qx, qy];
-      curve(x + (2 / 3) * (qx - x), y + (2 / 3) * (qy - y), nx + (2 / 3) * (qx - nx), ny + (2 / 3) * (qy - ny), nx, ny);
-      ctrl.quad = true;
-    } else if (C === 'A') {
-      const [rx, ry, rot, large, sweep] = [num(), num(), num(), num(), num()];
-      const nx = ox + num(), ny = oy + num();
-      for (const seg of arcToCubics(x, y, rx, ry, rot, large, sweep, nx, ny)) curve(...seg);
-    } else if (C === 'Z') {
-      if (cur) {
-        // A closing point on the start vertex merges into it.
-        const last = cur.v.length - 1;
-        if (last > 0 && Math.hypot(cur.v[last][0] - sx, cur.v[last][1] - sy) < 1e-6) { cur.i[0] = cur.i[last]; cur.v.pop(); cur.i.pop(); cur.o.pop(); }
-        cur.c = true; shapes.push(cur); cur = null;
-      }
-      x = sx; y = sy;
-    } else { i++; continue; }
-    lastCtrl = ctrl && (C === 'C' || C === 'S' || ((C === 'Q' || C === 'T') && ctrl)) ? ctrl : null;
-  }
-  if (cur) shapes.push(cur);
-  const r = (p) => p.map(([a, b]) => [r4(a), r4(b)]);
-  return shapes.map((s) => ({ c: s.c, v: r(s.v), i: r(s.i), o: r(s.o) }));
-}
-/** SVG elliptical arc as cubic bezier segments [c1x, c1y, c2x, c2y, x, y]. */
-function arcToCubics(x1, y1, rx, ry, rotDeg, large, sweep, x2, y2) {
-  if (!rx || !ry) return [[x1, y1, x2, y2, x2, y2]];
-  const phi = (rotDeg * Math.PI) / 180, cos = Math.cos(phi), sin = Math.sin(phi);
-  const dx = (x1 - x2) / 2, dy = (y1 - y2) / 2;
-  const xp = cos * dx + sin * dy, yp = -sin * dx + cos * dy;
-  rx = Math.abs(rx); ry = Math.abs(ry);
-  const lam = (xp * xp) / (rx * rx) + (yp * yp) / (ry * ry);
-  if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
-  const sign = large === sweep ? -1 : 1;
-  const sq = Math.max(0, (rx * rx * ry * ry - rx * rx * yp * yp - ry * ry * xp * xp) / (rx * rx * yp * yp + ry * ry * xp * xp));
-  const co = sign * Math.sqrt(sq);
-  const cxp = (co * rx * yp) / ry, cyp = (-co * ry * xp) / rx;
-  const cx = cos * cxp - sin * cyp + (x1 + x2) / 2, cy = sin * cxp + cos * cyp + (y1 + y2) / 2;
-  const ang = (ux, uy, vx, vy) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
-  const t1 = ang(1, 0, (xp - cxp) / rx, (yp - cyp) / ry);
-  let dt = ang((xp - cxp) / rx, (yp - cyp) / ry, (-xp - cxp) / rx, (-yp - cyp) / ry);
-  if (!sweep && dt > 0) dt -= 2 * Math.PI; else if (sweep && dt < 0) dt += 2 * Math.PI;
-  const n = Math.ceil(Math.abs(dt) / (Math.PI / 2)), h = dt / n, k = (4 / 3) * Math.tan(h / 4);
-  const pt = (t) => [cx + rx * Math.cos(t) * cos - ry * Math.sin(t) * sin, cy + rx * Math.cos(t) * sin + ry * Math.sin(t) * cos];
-  const dpt = (t) => [-rx * Math.sin(t) * cos - ry * Math.cos(t) * sin, -rx * Math.sin(t) * sin + ry * Math.cos(t) * cos];
-  const out = [];
-  for (let j = 0; j < n; j++) {
-    const a = t1 + j * h, b = a + h, [ax, ay] = pt(a), [bx, by] = pt(b), [dax, day] = dpt(a), [dbx, dby] = dpt(b);
-    out.push([ax + k * dax, ay + k * day, bx - k * dbx, by - k * dby, bx, by]);
-  }
-  return out;
-}
-const K = 0.5522847498;
-/** Rect (with corner radius) or ellipse centered at (cx, cy), as one closed Lottie shape. */
-function boxShape(kind, [w, h], [cx, cy] = [0, 0], radius = 0) {
-  const x0 = cx - w / 2, y0 = cy - h / 2, x1 = cx + w / 2, y1 = cy + h / 2;
-  if (kind === 'ellipse') {
-    const rx = w / 2, ry = h / 2;
-    return { c: true, v: [[cx, y0], [x1, cy], [cx, y1], [x0, cy]], i: [[-rx * K, 0], [0, -ry * K], [rx * K, 0], [0, ry * K]], o: [[rx * K, 0], [0, ry * K], [-rx * K, 0], [0, -ry * K]] };
-  }
-  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
-  if (!r) return { c: true, v: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], i: [[0, 0], [0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0], [0, 0]] };
-  const q = r * K;
-  return {
-    c: true,
-    v: [[x0 + r, y0], [x1 - r, y0], [x1, y0 + r], [x1, y1 - r], [x1 - r, y1], [x0 + r, y1], [x0, y1 - r], [x0, y0 + r]],
-    i: [[-q, 0], [0, 0], [0, -q], [0, 0], [q, 0], [0, 0], [0, q], [0, 0]],
-    o: [[0, 0], [q, 0], [0, 0], [0, q], [0, 0], [-q, 0], [0, 0], [0, -q]],
-  };
 }
 
 // ---- images -------------------------------------------------------------------------------------------------
@@ -324,7 +230,27 @@ export function exportLottie(input, { baseDir } = {}) {
       case 'shape': {
         const l = { ...base(L, comp, ind, where), ty: 4 };
         const g = L.shape, items = [];
-        if (g.kind === 'rect') items.push({ ty: 'rc', d: 1, s: prop(g.size, { span }), p: { a: 0, k: [0, 0] }, r: prop(g.radius ?? 0, { span, scalar: true }) });
+        const fps = comp.fps;
+        if (g.combine || g.wiggle) {
+          // Cut and wiggled outlines are worked out here and exported as plain paths, one key per frame if they move.
+          const outs = [];
+          if (hasMotion(g) || (g.wiggle && valueAt(g.wiggle.speed ?? 2, span[0]) !== 0)) for (let f = Math.floor(span[0]); f <= Math.ceil(span[1]); f++) outs.push({ t: f, v: outlineAt(g, f, fps) });
+          else outs.push({ t: span[0], v: outlineAt(g, span[0], fps) });
+          const sig = (o) => o.v.map((sh) => `${sh.c}:${sh.v.length}`).join();
+          let keys = outs;
+          if (outs.some((o) => sig(o) !== sig(outs[0]))) {
+            warn(`${where}: the cut outline changes its number of points as it moves, which Lottie cannot morph; exported as its first frame`);
+            keys = outs.slice(0, 1);
+          }
+          keys[0].v.forEach((_, si) => items.push({ ty: 'sh', ks: keys.length === 1 ? { a: 0, k: keys[0].v[si] } : prop({ keyframes: keys.map((k) => ({ t: k.t, v: k.v[si], ease: 'linear' })) }, { conv: (x) => [x], scalar: true }) }));
+        } else if (g.kind === 'star' || g.kind === 'polygon') {
+          const star = g.kind === 'star', outer = g.outerRadius ?? 50;
+          items.push({
+            ty: 'sr', sy: star ? 1 : 2, d: 1, p: { a: 0, k: [0, 0] }, r: { a: 0, k: 0 },
+            pt: prop(g.points ?? (star ? 5 : 6), { span, scalar: true }), or: prop(outer, { span, scalar: true }), os: prop(g.roundness ?? 0, { span, scalar: true }),
+            ...(star ? { ir: prop(g.innerRadius ?? mapProp(outer, (v) => v * 0.4, span), { span, scalar: true }), is: prop(g.innerRoundness ?? 0, { span, scalar: true }) } : {}),
+          });
+        } else if (g.kind === 'rect') items.push({ ty: 'rc', d: 1, s: prop(g.size, { span }), p: { a: 0, k: [0, 0] }, r: prop(g.radius ?? 0, { span, scalar: true }) });
         else if (g.kind === 'ellipse') items.push({ ty: 'el', d: 1, s: prop(g.size, { span }), p: { a: 0, k: [0, 0] } });
         else {
           const anim = isAnimated(g.d) || isExpr(g.d);
@@ -336,11 +262,13 @@ export function exportLottie(input, { baseDir } = {}) {
             for (let s = 0; s < count; s++) items.push({ ty: 'sh', ks: prop({ keyframes: per.keyframes.map((k) => ({ ...k, v: k.v[s] })) }, { conv: (x) => [x], scalar: true }) });
           }
         }
+        if (g.roundCorners !== undefined && !(g.combine || g.wiggle)) items.push({ ty: 'rd', nm: 'round corners', r: prop(g.roundCorners, { span, scalar: true }) });
         const st = L.stroke;
         if (st && (st.trimStart !== undefined || st.trimEnd !== undefined)) {
           items.push({ ty: 'tm', s: prop(st.trimStart ?? 0, { span, scalar: true }), e: prop(st.trimEnd ?? 100, { span, scalar: true }), o: { a: 0, k: 0 }, m: 1 });
         }
         const box = () => {
+          if (isFancy(g)) return shapesBox(outlineAt(g, span[0], fps));
           if (g.kind !== 'path') { const [w, h] = valueAt(g.size, span[0]); return [-w / 2, -h / 2, w, h]; }
           const pts = svgToShapes(valueAt(g.d, span[0])).flatMap((sh) => sh.v);
           const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
@@ -348,9 +276,21 @@ export function exportLottie(input, { baseDir } = {}) {
         };
         if (st) {
           const line = { w: prop(st.width ?? 2, { span, scalar: true }), lc: { butt: 1, round: 2, square: 3 }[st.cap ?? 'butt'], lj: { miter: 1, round: 2, bevel: 3 }[st.join ?? 'miter'], ml: 4 };
+          if (st.dash) {
+            const dash = st.dash.length % 2 ? [...st.dash, ...st.dash] : st.dash;
+            line.d = [...dash.map((v, j) => ({ n: j % 2 ? 'g' : 'd', nm: j % 2 ? 'gap' : 'dash', v: { a: 0, k: v } })), { n: 'o', nm: 'offset', v: prop(st.dashOffset ?? 0, { span, scalar: true }) }];
+          }
           items.push(isGradient(st.color) ? gradient('gs', st.color, box(), span, line) : { ty: 'st', c: prop(st.color, { conv: colorOf, span }), o: alphaOf(st.color, span), ...line });
         }
         if (L.fill !== undefined) items.push(isGradient(L.fill) ? gradient('gf', L.fill, box(), span, { r: 1 }) : fill(L.fill, span));
+        if (L.repeat) {
+          const r = L.repeat, t = r.transform ?? {}, sc = { span, scalar: true };
+          items.push({
+            ty: 'rp', nm: 'repeat', m: 1, c: prop(r.copies, sc), o: prop(r.offset ?? 0, sc),
+            tr: { ty: 'tr', a: prop(t.anchor ?? [0, 0], { span }), p: prop(t.position ?? [0, 0], { span }), s: prop(t.scale ?? [100, 100], { span }), r: prop(t.rotation ?? 0, sc),
+              so: prop(r.startOpacity ?? 100, sc), eo: prop(r.endOpacity ?? 100, sc), sk: { a: 0, k: 0 }, sa: { a: 0, k: 0 } },
+          });
+        }
         l.shapes = [group(items)];
         return l;
       }
@@ -411,7 +351,7 @@ export function exportLottie(input, { baseDir } = {}) {
     it: [...items.slice().reverse().sort((a, b) => order(a) - order(b)), { ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 }, sk: { a: 0, k: 0 }, sa: { a: 0, k: 0 } }],
   });
   // Lottie draws group items top to bottom with later geometry under earlier paint: paths, then trim, then stroke over fill.
-  const order = (it) => ({ rc: 0, el: 0, sh: 0, tm: 1, st: 2, gs: 2, fl: 3, gf: 3 })[it.ty] ?? 4;
+  const order = (it) => ({ rc: 0, el: 0, sh: 0, sr: 0, rd: 0.5, tm: 1, st: 2, gs: 2, fl: 3, gf: 3, rp: 5 })[it.ty] ?? 4;
 
   function textLayer(L, where, comp, ind, span) {
     const l = { ...base(L, comp, ind, where), ty: 5 };
@@ -458,4 +398,11 @@ export function exportLottie(input, { baseDir } = {}) {
   if (fonts.size) lottie.fonts = { list: [...fonts.values()] };
   if (main.background) warn(`${scene.main}: the background color is not part of Lottie (players show their own); add a solid layer to keep it`);
   return { lottie, warnings };
+}
+
+/** Whether anything in `o` is keyframed or an expression. */
+function hasMotion(o) {
+  if (isAnimated(o) || isExpr(o)) return true;
+  if (Array.isArray(o)) return o.some(hasMotion);
+  return !!o && typeof o === 'object' && Object.values(o).some(hasMotion);
 }

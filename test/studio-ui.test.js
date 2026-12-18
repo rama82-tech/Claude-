@@ -169,6 +169,30 @@ test('a fill becomes a gradient, then radial with a third stop', async () => {
   assert.deepEqual(errors, []);
 });
 
+test('shape tools: star, dashes, a cut, wiggle and repeat from the panel', async () => {
+  const s = onDisk();
+  s.compositions.main.layers.unshift({ id: 'badge', type: 'shape', shape: { kind: 'rect', size: [40, 40] }, fill: '#ffffff', stroke: { color: '#ff0000', width: 2 } });
+  writeFileSync(file, JSON.stringify(s, null, 2));
+  await page.waitForSelector('.row.layer .lname:text-is("badge")');
+  await page.locator('.row.layer .lname:text-is("badge")').click();
+  const L = () => onDisk().compositions.main.layers.find((l) => l.id === 'badge');
+  await page.locator('.prow:has(label:text-is("Kind")) select').first().selectOption('star');
+  await waitFor(() => L().shape.kind === 'star');
+  assert.equal(await page.locator('.prow:has(label:text-is("Inner radius"))').count(), 1);
+  await page.locator('input.dash').fill('8, 4');
+  await page.locator('input.dash').press('Enter');
+  await waitFor(() => JSON.stringify(L().stroke.dash) === '[8,4]');
+  await page.locator('.btnrow button:text-is("Cut")').click();
+  await waitFor(() => L().shape.combine?.[0]?.kind === 'ellipse');
+  await page.locator('.btnrow button:text-is("Wiggle")').click();
+  await waitFor(() => L().shape.wiggle?.amount === 8);
+  await page.locator('.btnrow button:text-is("Repeat")').click();
+  await waitFor(() => L().repeat?.copies === 5);
+  await page.locator('button:text-is("Remove repeat")').click();
+  await waitFor(() => L().repeat === undefined);
+  assert.deepEqual(errors, []);
+});
+
 test('puppet pins: click to stick pins in, drag one in the viewer', async () => {
   await page.locator('.row.layer .lname:text-is("bg")').click();
   const frameBox = await page.locator('canvas.overlay').boundingBox();

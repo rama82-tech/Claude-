@@ -95,7 +95,7 @@ export async function startStudio(scenePath, { port = 4173, host = '127.0.0.1' }
         const f = resolve(SRC_DIR, ...parts.slice(1));
         return serveFile(res, f.startsWith(SRC_DIR + sep) ? f : null);
       }
-      if (parts[0] === 'asset' || parts[0] === 'video' || parts[0] === 'three') return serveFile(res, assetFile(assets.files, parts));
+      if (parts[0] === 'asset' || parts[0] === 'video' || parts[0] === 'three' || parts[0] === 'vendor') return serveFile(res, assetFile(assets.files, parts));
 
       if (url.pathname === '/api/scene' && req.method === 'GET') return json(res, 200, await snapshot(lastText));
       if (url.pathname === '/api/scene' && req.method === 'PUT') {

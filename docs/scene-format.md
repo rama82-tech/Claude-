@@ -146,9 +146,11 @@ highlight sweep (`range` with `start: 0, end: 25, shape: "smooth"` and `offset` 
 ## Layer types
 - **`solid`** — `color` *(anim, or a [gradient](#gradients))*, `size` (default comp size). Content box `[0,0]–size`.
 - **`shape`** — drawn centered on the layer origin.
-  - `shape`: `{ "kind": "rect" | "ellipse" | "path", "size": [w,h] (anim), "radius": n (anim, rect corners), "d": "<SVG path>" (for path) }`
-  - `fill` *(anim)* color or [gradient](#gradients); `stroke`: `{ color (anim, or a gradient), width (anim, default 2), trimStart, trimEnd (anim, 0–100 % of length), cap, join }`.
+  - `shape`: `{ "kind": "rect" | "ellipse" | "path" | "star" | "polygon", "size": [w,h] (anim), "radius": n (anim, rect corners), "d": "<SVG path>" (for path) }`;
+    stars and polygons, round corners, wiggle and cutting are in [Shape tools](#shape-tools).
+  - `fill` *(anim)* color or [gradient](#gradients); `stroke`: `{ color (anim, or a gradient), width (anim, default 2), trimStart, trimEnd (anim, 0–100 % of length), cap, join, dash, dashOffset }`.
     Animate `trimEnd` 0→100 to "draw on" a line.
+  - `repeat`: copies of the shape, see [Shape tools](#shape-tools).
 - **`text`** — `text` (`\n` for new lines), `fontFamily` (default `sans-serif`; use a `font` asset's family for custom fonts),
   `fontSize` *(anim, 64)*, `fontWeight` (400), `fontStyle`, `color` *(anim, white; or a gradient)*, `align` (`center` | `left` | `right`),
   `tracking` *(anim, px between letters)*, `lineHeight` (1.2 × size), `reveal` *(anim, 0–100 % of characters: typewriter)*,
@@ -185,6 +187,29 @@ Wherever a fill or stroke takes a colour (shape `fill` and `stroke.color`, solid
 - Text animators that recolour letters (`color`) blend every stop toward their colour.
 - Lottie export carries gradient fills and strokes (baked to a key per frame when stops animate); text in Lottie
   has one colour, so it takes the first stop, with a warning.
+
+## Shape tools
+All on `shape` layers. The order is fixed: the outline is built, cut, its corners rounded, then wiggled; the stroke
+is trimmed, then dashed; then the whole shape is repeated.
+
+| Field | What it does |
+|---|---|
+| `shape.kind: "star"` | `points` *(anim, 5)*, `outerRadius` *(anim, 50)*, `innerRadius` *(anim, 40 % of outer)*, `roundness`, `innerRoundness` *(anim, 0–100)*. First point straight up |
+| `shape.kind: "polygon"` | `points` *(anim, 6; corners, at least 3)*, `outerRadius` *(anim, 50)*, `roundness` *(anim, 0–100)* |
+| `shape.roundCorners` | *(anim)* px: every sharp corner becomes a curve starting up to that far along each side. Curves already in the outline are kept |
+| `shape.wiggle` | `{ amount (anim, px, 10), speed (anim, per second, 2; 0 holds still), detail (points per 100 px of outline, 6), seed }`: a hand-drawn outline that moves |
+| `shape.combine` | `[{ mode, kind, …geometry, position, rotation, scale }]`: each shape in turn is `subtract`ed (default), `add`ed, `intersect`ed or `exclude`d (either but not both). Geometry fields as above; `position` is its centre in the layer. All animatable |
+| `stroke.dash` | `[on, off, …]` px, repeating along the stroke; `stroke.dashOffset` *(anim)* slides them (animate it for marching ants) |
+| `repeat` | `{ copies (anim), offset (anim), transform: { position, rotation, scale, anchor }, startOpacity, endOpacity }`. Copy *k* is turned by `rotation`×*k* and scaled by `scale`^*k* about `anchor`, then moved by `position`×*k*. The first copy is in front; opacity runs from `startOpacity` to `endOpacity` across the copies |
+
+```json
+{ "id": "badge", "type": "shape", "transform": { "position": [960, 540] },
+  "shape": { "kind": "star", "points": 12, "outerRadius": 120, "innerRadius": 104, "roundCorners": 6,
+             "combine": [{ "mode": "subtract", "kind": "ellipse", "size": [120, 120] }] },
+  "fill": "#e8b04a" }
+```
+A dial's tick marks: a thin rect at `[0, -200]` with `repeat: { copies: 60, transform: { rotation: 6 } }` (copies
+turn about the layer origin).
 
 ## 3D layers
 World units are arbitrary, with y up. Rotations are degrees (XYZ order). Every number, vector and colour below is
@@ -419,7 +444,8 @@ grain pattern. Output: `.png`, `.jpg` or `.webp`.
 
 ## Lottie export
 `strata export-lottie scene.json [-o scene.lottie.json]` writes a Lottie (bodymovin) file for the web and apps.
-Exported: solids, shapes (rect, ellipse, path, trim, stroke, fill, gradients), images (embedded), precomps, text, nulls,
+Exported: solids, shapes (rect, ellipse, path, star, polygon, trim, stroke, dashes, fill, gradients, round corners,
+repeat; cut and wiggled outlines as their worked-out paths), images (embedded), precomps, text, nulls,
 parenting, masks, track mattes, blend modes, all keyframes with their easing and holds. Expressions are baked into one
 keyframe per frame. Not exported, each with a warning: effects and plugins, puppet pins, 3D and video layers, motion
 blur, text animators (text shows in its final state), mask feather and the comp background. Check the warnings and

@@ -97,7 +97,8 @@ export function createProperties(ctx, root) {
           gradient: 'linear', stops: [{ at: 0, color: typeof c === 'string' ? c : ctx.currentValue(L, path) ?? '#ffffff' }, { at: 100, color: '#000000' }] })) } }, 'Make gradient'))];
     }
     // Default points span the layer's own box, as the renderer does when they are left out.
-    const [w, hgt] = L.type === 'solid' ? L.size : L.type === 'shape' && L.shape.kind !== 'path' ? ctx.currentValue(L, ['shape', 'size']) : [200, 100];
+    const ro = L.type === 'shape' && (L.shape.kind === 'star' || L.shape.kind === 'polygon') ? 2 * (ctx.currentValue(L, ['shape', 'outerRadius']) ?? 50) : null;
+    const [w, hgt] = L.type === 'solid' ? L.size : ro ? [ro, ro] : L.type === 'shape' && L.shape.kind !== 'path' ? ctx.currentValue(L, ['shape', 'size']) : [200, 100];
     const [ox, oy] = L.type === 'solid' ? [0, 0] : [-w / 2, -hgt / 2];
     const linear = value.gradient === 'linear';
     const n = value.stops.length;
@@ -149,17 +150,7 @@ export function createProperties(ctx, root) {
     const assets = (type) => Object.entries(store.raw.assets ?? {}).filter(([, a]) => a.type === type).map(([id]) => id);
     switch (L.type) {
       case 'solid': return section('Solid', paint(L, ['color'], 'Color'), plain(L, ['size'], 'Size', 'vec2', L.size));
-      case 'shape': return section('Shape',
-        choice(L, ['shape', 'kind'], 'Kind', ['rect', 'ellipse', 'path'], L.shape.kind),
-        L.shape.kind !== 'path' && anim(L, ['shape', 'size'], 'Size', 'vec2'),
-        L.shape.kind === 'rect' && anim(L, ['shape', 'radius'], 'Corner radius', 'num', { min: 0 }),
-        L.shape.kind === 'path' && anim(L, ['shape', 'd'], 'SVG path', 'text'),
-        L.fill !== undefined ? paint(L, ['fill'], 'Fill')
-          : row('Fill', h('button', { on: { click: () => ctx.commit((r) => { ctx.rawLayer(r, L.id).fill = '#ffffff'; }) } }, '+ Add fill')),
-        ...(L.stroke ? [paint(L, ['stroke', 'color'], 'Stroke'), anim(L, ['stroke', 'width'], 'Stroke width', 'num', { min: 0 }),
-          anim(L, ['stroke', 'trimStart'], 'Trim start %', 'num', { min: 0, max: 100 }), anim(L, ['stroke', 'trimEnd'], 'Trim end %', 'num', { min: 0, max: 100 }),
-          choice(L, ['stroke', 'cap'], 'Cap', ['butt', 'round', 'square'], L.stroke.cap ?? 'butt')]
-          : [row('Stroke', h('button', { on: { click: () => ctx.commit((r) => { ctx.rawLayer(r, L.id).stroke = { color: '#ffffff', width: 4 }; }) } }, '+ Add stroke'))]));
+      case 'shape': return shapeSections(L);
       case 'text': return [textSection(L), animatorsSection(L)];
 
       case 'image': return section('Image', choice(L, ['asset'], 'Asset', assets('image'), L.asset));
@@ -172,6 +163,83 @@ export function createProperties(ctx, root) {
       case 'scene3d': return scene3dSections(L);
       default: return null;
     }
+  }
+
+  function shapeSections(L) {
+    const g = L.shape, edit = (fn) => ctx.commit((r) => fn(ctx.rawLayer(r, L.id)));
+    const btn = (label, title, fn) => h('button.mini', { title, on: { click: () => edit(fn) } }, label);
+    const geomRows = (base, G) => [
+      (G.kind === 'rect' || G.kind === 'ellipse') && anim(L, [...base, 'size'], 'Size', 'vec2', { fallback: [100, 100] }),
+      G.kind === 'rect' && anim(L, [...base, 'radius'], 'Corner radius', 'num', { min: 0, fallback: 0 }),
+      G.kind === 'path' && anim(L, [...base, 'd'], 'SVG path', 'text', { fallback: '' }),
+      ...(G.kind === 'star' || G.kind === 'polygon' ? [
+        anim(L, [...base, 'points'], G.kind === 'star' ? 'Points' : 'Corners', 'num', { min: G.kind === 'star' ? 2 : 3, step: 1, fallback: G.kind === 'star' ? 5 : 6 }),
+        anim(L, [...base, 'outerRadius'], G.kind === 'star' ? 'Outer radius' : 'Radius', 'num', { min: 0, fallback: 50 }),
+        G.kind === 'star' && anim(L, [...base, 'innerRadius'], 'Inner radius', 'num', { min: 0, fallback: 20 }),
+        anim(L, [...base, 'roundness'], 'Roundness %', 'num', { fallback: 0 }),
+        G.kind === 'star' && anim(L, [...base, 'innerRoundness'], 'Inner roundness %', 'num', { fallback: 0 })] : []),
+    ];
+    const KINDS = ['rect', 'ellipse', 'star', 'polygon', 'path'];
+    const shape = section('Shape',
+      choice(L, ['shape', 'kind'], 'Kind', KINDS, g.kind),
+      ...geomRows(['shape'], g),
+      anim(L, ['shape', 'roundCorners'], 'Round corners', 'num', { min: 0, fallback: 0 }),
+      L.fill !== undefined ? paint(L, ['fill'], 'Fill')
+        : row('Fill', btn('+ Add fill', 'Fill the shape with a colour', (l) => { l.fill = '#ffffff'; })),
+      ...(L.stroke ? [paint(L, ['stroke', 'color'], 'Stroke'), anim(L, ['stroke', 'width'], 'Stroke width', 'num', { min: 0 }),
+        anim(L, ['stroke', 'trimStart'], 'Trim start %', 'num', { min: 0, max: 100 }), anim(L, ['stroke', 'trimEnd'], 'Trim end %', 'num', { min: 0, max: 100 }),
+        choice(L, ['stroke', 'cap'], 'Cap', ['butt', 'round', 'square'], L.stroke.cap ?? 'butt'),
+        row('Dashes', (() => {
+          const i = h('input.dash', { type: 'text', value: (L.stroke.dash ?? []).join(', '), placeholder: 'e.g. 12, 6 (px on, px off)' });
+          i.addEventListener('keydown', (e) => e.stopPropagation());
+          i.addEventListener('change', () => {
+            const v = i.value.split(/[\s,]+/).filter(Boolean).map(Number).filter((n) => Number.isFinite(n) && n >= 0);
+            edit((l) => { if (v.length) l.stroke.dash = v; else { delete l.stroke.dash; delete l.stroke.dashOffset; } });
+          });
+          return i;
+        })()),
+        L.stroke.dash && anim(L, ['stroke', 'dashOffset'], 'Dash offset', 'num', { fallback: 0 })]
+        : [row('Stroke', btn('+ Add stroke', 'Draw the outline', (l) => { l.stroke = { color: '#ffffff', width: 4 }; }))]));
+
+    const w = g.wiggle;
+    const wiggle = w ? section('Wiggle outline',
+      anim(L, ['shape', 'wiggle', 'amount'], 'Amount (px)', 'num', { fallback: 10 }),
+      anim(L, ['shape', 'wiggle', 'speed'], 'Speed (per s)', 'num', { min: 0, fallback: 2 }),
+      plain(L, ['shape', 'wiggle', 'detail'], 'Detail', 'num', w.detail ?? 6, { min: 0.5, step: 0.5 }),
+      plain(L, ['shape', 'wiggle', 'seed'], 'Seed', 'num', w.seed ?? 0, { step: 1 }),
+      row('', btn('Remove wiggle', 'Back to a still outline', (l) => { delete l.shape.wiggle; })))
+      : null;
+
+    const cuts = (g.combine ?? []).map((c, j) => {
+      const base = ['shape', 'combine', j];
+      return section(`Cut ${j + 1}`,
+        choice(L, [...base, 'mode'], 'Mode', ['subtract', 'add', 'intersect', 'exclude'], c.mode ?? 'subtract'),
+        choice(L, [...base, 'kind'], 'Kind', KINDS, c.kind),
+        ...geomRows(base, c),
+        anim(L, [...base, 'position'], 'Position', 'vec2', { fallback: [0, 0] }),
+        anim(L, [...base, 'rotation'], 'Rotation', 'num', { fallback: 0 }),
+        anim(L, [...base, 'scale'], 'Scale %', 'vec2', { fallback: [100, 100] }),
+        row('', btn('Remove', 'Take this cut away', (l) => { l.shape.combine.splice(j, 1); if (!l.shape.combine.length) delete l.shape.combine; })));
+    });
+
+    const r = L.repeat;
+    const repeat = r ? section('Repeat',
+      anim(L, ['repeat', 'copies'], 'Copies', 'num', { min: 1, step: 1, fallback: 3 }),
+      anim(L, ['repeat', 'offset'], 'Offset', 'num', { fallback: 0 }),
+      anim(L, ['repeat', 'transform', 'position'], 'Step position', 'vec2', { fallback: [0, 0] }),
+      anim(L, ['repeat', 'transform', 'rotation'], 'Step rotation', 'num', { fallback: 0 }),
+      anim(L, ['repeat', 'transform', 'scale'], 'Step scale %', 'vec2', { fallback: [100, 100] }),
+      anim(L, ['repeat', 'transform', 'anchor'], 'Turn about', 'vec2', { fallback: [0, 0] }),
+      anim(L, ['repeat', 'startOpacity'], 'First opacity %', 'num', { min: 0, max: 100, fallback: 100 }),
+      anim(L, ['repeat', 'endOpacity'], 'Last opacity %', 'num', { min: 0, max: 100, fallback: 100 }),
+      row('', btn('Remove repeat', 'Back to one shape', (l) => { delete l.repeat; })))
+      : null;
+
+    const extras = row('Add', h('div.btnrow', {},
+      !w && btn('Wiggle', 'A hand-drawn outline that moves', (l) => { l.shape.wiggle = { amount: 8 }; }),
+      btn('Cut', 'Cut a shape out of this one (or add, intersect, exclude)', (l) => { (l.shape.combine ??= []).push({ mode: 'subtract', kind: 'ellipse', size: [60, 60] }); }),
+      !r && btn('Repeat', 'Copies of the shape, each one stepped along', (l) => { l.repeat = { copies: 5, transform: { position: [60, 0] } }; })));
+    return [shape, section('Shape tools', extras), wiggle, ...cuts, repeat];
   }
 
   function textSection(L) {

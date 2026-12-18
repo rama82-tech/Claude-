@@ -70,8 +70,12 @@ export async function prepareAssets(scene, baseDir, origin = '') {
 // three.js package root, served to the renderer page at /three/ (see the import map in index.html).
 export const THREE_DIR = dirname(dirname(fileURLToPath(import.meta.resolve('three'))));
 
+// polygon-clipping (cutting shapes), served to the renderer page as a classic script at /vendor/.
+export const CLIPPER_FILE = fileURLToPath(import.meta.resolve('polygon-clipping').replace(/[^/]*$/, 'polygon-clipping.umd.min.js'));
+
 /** Maps a request path split into parts (['asset', id], ['video', id, 'N.png'] or ['three', ...path]) to a file, or null. */
 export function assetFile(files, parts) {
+  if (parts[0] === 'vendor' && parts[1] === 'polygon-clipping.js') return CLIPPER_FILE;
   if (parts[0] === 'three') {
     const f = resolve(THREE_DIR, ...parts.slice(1));
     return f.startsWith(THREE_DIR + sep) ? f : null;

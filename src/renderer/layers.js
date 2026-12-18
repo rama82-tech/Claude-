@@ -4,6 +4,7 @@ import { valueAt, cssColor } from '../interpolate.js';
 import { unitStyles } from '../textanim.js';
 import { newCanvas } from './canvas.js';
 import { paintAt, mixPaint, canvasPaint, isGradient } from './paint.js';
+import { isFancy, outlineAt, shapesToD, shapesBox, trimShapes, svgToShapes } from '../pathops.js';
 
 const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
 
@@ -39,34 +40,63 @@ function fontString(L, lt) {
   return `${L.fontStyle} ${L.fontWeight} ${valueAt(L.fontSize, lt)}px ${fam}`;
 }
 
-function drawShape(L, lt, x) {
+function drawShape(L, lt, x, fps = 30) {
   const g = L.shape;
-  const d = geomD(g.kind, valueAt(g.size, lt), valueAt(g.radius ?? 0, lt), valueAt(g.d, lt));
+  const outline = isFancy(g) ? outlineAt(g, lt, fps) : null;
+  const d = outline ? shapesToD(outline) : geomD(g.kind, valueAt(g.size, lt), valueAt(g.radius ?? 0, lt), valueAt(g.d, lt));
   const path = new Path2D(d);
   let box;
-  const boxOf = () => (box ??= g.kind === 'path' ? pathBox(d) : (([w, h]) => [-w / 2, -h / 2, w, h])(valueAt(g.size, lt)));
-  if (L.fill !== undefined) {
-    const p = paintAt(L.fill, lt);
-    x.fillStyle = canvasPaint(x, p, isGradient(p) ? boxOf() : null);
-    x.fill(path);
-  }
+  const boxOf = () => (box ??= outline ? shapesBox(outline) : g.kind === 'path' ? pathBox(d) : (([w, h]) => [-w / 2, -h / 2, w, h])(valueAt(g.size, lt)));
+  const fill = L.fill !== undefined && ((p) => canvasPaint(x, p, isGradient(p) ? boxOf() : null))(paintAt(L.fill, lt));
+  let stroke = null;
   if (L.stroke) {
-    const s = L.stroke;
-    const ts = valueAt(s.trimStart ?? 0, lt), te = valueAt(s.trimEnd ?? 100, lt);
-    const sp = paintAt(s.color, lt);
-    x.strokeStyle = canvasPaint(x, sp, isGradient(sp) ? boxOf() : null);
-    x.lineWidth = valueAt(s.width ?? 2, lt);
-    x.lineCap = s.cap ?? 'butt';
-    x.lineJoin = s.join ?? 'miter';
-    if (ts > 0 || te < 100) {
+    const s = L.stroke, sp = paintAt(s.color, lt);
+    stroke = { style: canvasPaint(x, sp, isGradient(sp) ? boxOf() : null), width: valueAt(s.width ?? 2, lt), path };
+    const ts = valueAt(s.trimStart ?? 0, lt), te = valueAt(s.trimEnd ?? 100, lt), trimmed = ts > 0 || te < 100;
+    if (s.dash) {
+      // Trim first (each subpath, as Lottie does), then dash what is left.
+      if (trimmed) stroke.path = new Path2D(shapesToD(trimShapes(outline ?? svgToShapes(d), ts, te)));
+      stroke.dash = s.dash;
+      stroke.offset = valueAt(s.dashOffset ?? 0, lt);
+    } else if (trimmed) {
       const len = pathLength(d);
       const start = (Math.max(0, ts) / 100) * len, end = (Math.min(100, te) / 100) * len;
-      if (end <= start) return;
-      x.setLineDash([end - start, len + 1]);
-      x.lineDashOffset = -start;
+      if (end <= start) stroke = null;
+      else { stroke.dash = [end - start, len + 1]; stroke.offset = -start; }
     }
-    x.stroke(path);
-    x.setLineDash([]);
+  }
+  const once = () => {
+    if (fill) { x.fillStyle = fill; x.fill(path); }
+    if (stroke) {
+      x.strokeStyle = stroke.style;
+      x.lineWidth = stroke.width;
+      x.lineCap = L.stroke.cap ?? 'butt';
+      x.lineJoin = L.stroke.join ?? 'miter';
+      x.setLineDash(stroke.dash ?? []);
+      x.lineDashOffset = stroke.offset ?? 0;
+      x.stroke(stroke.path);
+      x.setLineDash([]);
+    }
+  };
+  if (!L.repeat) return once();
+  // Copies, last (furthest along) first so the first copy is in front.
+  const r = L.repeat, t = r.transform ?? {};
+  const copies = Math.ceil(valueAt(r.copies, lt)), offset = valueAt(r.offset ?? 0, lt);
+  const [ax, ay] = valueAt(t.anchor ?? [0, 0], lt), [px, py] = valueAt(t.position ?? [0, 0], lt);
+  const [sx, sy] = valueAt(t.scale ?? [100, 100], lt).map((v) => v / 100), rot = (valueAt(t.rotation ?? 0, lt) * Math.PI) / 180;
+  const so = valueAt(r.startOpacity ?? 100, lt) / 100, eo = valueAt(r.endOpacity ?? 100, lt) / 100;
+  const alpha = x.globalAlpha;
+  for (let i = copies - 1; i >= 0; i--) {
+    const k = i + offset;
+    x.save();
+    x.translate(px * k, py * k);
+    x.translate(ax, ay);
+    x.scale(Math.sign(sx) * Math.abs(sx) ** k, Math.sign(sy) * Math.abs(sy) ** k);
+    x.rotate(rot * k);
+    x.translate(-ax, -ay);
+    x.globalAlpha = alpha * (copies === 1 ? so : so + ((eo - so) * i) / (copies - 1));
+    once();
+    x.restore();
   }
 }
 
@@ -225,7 +255,7 @@ export async function drawContent(L, lt, x, env) {
       x.fillRect(0, 0, L.size[0], L.size[1]);
       break;
     case 'shape':
-      drawShape(L, lt, x);
+      drawShape(L, lt, x, env?.comp?.fps);
       break;
     case 'text':
       drawText(L, lt, x);

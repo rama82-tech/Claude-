@@ -102,6 +102,14 @@ function checkReferences(scene, errors) {
         const g = path.reduce((o, k) => o?.[k], l);
         if (g?.gradient !== undefined) checkGradient(g, (...rest) => p(i, ...path, ...rest), errors);
       }
+      if (l.type === 'shape') {
+        [[l.shape, ['shape']], ...(l.shape.combine ?? []).map((c, j) => [c, ['shape', 'combine', j]])].forEach(([g, at]) => {
+          const pts = g.points;
+          const vals = pts === undefined ? [] : typeof pts === 'number' ? [pts] : (pts.keyframes ?? []).map((k) => k.v);
+          if (g.kind === 'polygon' && vals.some((v) => v < 3)) errors.push(`${p(i, ...at, 'points')}: a polygon needs at least 3 corners`);
+          if (g.kind === 'path' && g.d === undefined) errors.push(`${p(i, ...at, 'd')}: a path shape needs d (SVG path data)`);
+        });
+      }
       if (l.type === 'scene3d') check3d(l, (...rest) => p(i, ...rest), assets, errors);
       if (l.type === 'precomp' && !comps[l.composition]) errors.push(`${p(i, 'composition')}: unknown composition "${l.composition}"`);
       if (l.in !== undefined && l.out !== undefined && l.out <= l.in) errors.push(`${p(i, 'out')}: out (${l.out}) must be greater than in (${l.in})`);

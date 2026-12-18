@@ -16,6 +16,8 @@ renders preview stills the agent can look at, and renders the final video.
   camera with depth of field. A 3D scene is a layer, so 2D effects, masks and mattes apply to it.
 - **Strata Studio**, a browser editor on the same JSON file: viewer, timeline with keyframes, a graph editor for
   speed curves (with one-click ease), properties panel and a JSON tab. It saves as you edit and reloads when an agent changes the file.
+- **Shape tools**: stars and polygons, rounded corners, a wiggled hand-drawn outline, cutting shapes (subtract, add,
+  intersect, exclude), dashed strokes and a repeater for copies; all animatable and exported to Lottie.
 - **Gradients**: linear and radial, on shape fills and strokes, solids and text, with animated stops, points and radius.
 - Keyframes on any property, with `linear`, `hold`, `easeIn`, `easeOut`, `easeInOut` or cubic-bezier easing.
 - Motion blur (shutter angle and samples per composition), so fast moves stay smooth.
