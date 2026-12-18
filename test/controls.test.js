@@ -59,3 +59,11 @@ test('controls: render uses the values; CLI template lists and --set fills', asy
   assert.match(execFileSync('node', [CLI, 'validate', file, '--set', 'size=12'], { encoding: 'utf8' }), /^ok:/);
   assert.throws(() => execFileSync('node', [CLI, 'validate', file, '--set', 'size=2'], { stdio: 'pipe' }), /below the minimum 4/);
 });
+
+test('a scene without controls keeps {{...}} in its text', () => {
+  const raw = { version: 1, main: 'm', compositions: { m: { width: 10, height: 10, fps: 30, duration: 1, layers: [{ id: 't', type: 'text', text: 'strata batch -o "{{name}}.mp4"' }] } } };
+  const r = resolveControls(raw);
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.scene.compositions.m.layers[0].text, 'strata batch -o "{{name}}.mp4"');
+  assert.ok(validateScene(raw).ok);
+});

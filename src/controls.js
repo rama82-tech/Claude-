@@ -69,6 +69,7 @@ export function resolveControls(raw, given = {}) {
     const bad = problem(c, val);
     if (bad) errors.push(`--set ${name}: ${bad}`); else values[name] = val;
   }
+  const hasControls = raw.controls !== undefined;
   const used = new Set();
   const walk = (v, path) => {
     if (isRef(v)) {
@@ -77,7 +78,7 @@ export function resolveControls(raw, given = {}) {
       used.add(name);
       return values[name];
     }
-    if (typeof v === 'string' && v.includes('{{')) {
+    if (typeof v === 'string' && hasControls && v.includes('{{')) { // only templates fill {{...}}; other text keeps it
       return v.replace(/\{\{\s*([\w-]+)\s*\}\}/g, (m, name) => {
         if (!(name in defs)) { errors.push(`${path}: unknown control "{{${name}}}"`); return m; }
         if (!['text', 'number', 'choice'].includes(defs[name].type)) { errors.push(`${path}: {{${name}}} is a ${defs[name].type}; use { "control": "${name}" } as the whole value`); return m; }

@@ -7,4 +7,4 @@ node_modules/
 *.mov
 *.gif
 examples/cleanup/*-first.png
-examples/step6/edit-graphics.mov
+examples/step6/*.mov

@@ -2,107 +2,226 @@
   "version": 1,
   "main": "sky",
   "compositions": {
-    "sky": {
-      "width": 960,
-      "height": 540,
+    "light": {
+      "width": 1280,
+      "height": 720,
       "fps": 30,
-      "duration": 150,
+      "duration": 240,
+      "background": "#04061a",
       "layers": [
         {
-          "id": "light",
-          "type": "precomp",
-          "composition": "light",
+          "id": "hill",
+          "type": "shape",
+          "shape": {
+            "kind": "path",
+            "d": "M0 720 L0 640 C 180 610 330 618 470 632 C 640 650 760 600 930 596 C 1080 592 1190 620 1280 612 L1280 720 Z"
+          },
+          "fill": "#0b0a10",
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "horizon",
+          "type": "shape",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              2200,
+              160
+            ]
+          },
+          "fill": "#6b4426",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    640,
+                    700
+                  ]
+                },
+                {
+                  "t": 239,
+                  "v": [
+                    640,
+                    690
+                  ]
+                }
+              ]
+            }
+          },
           "effects": [
             {
-              "type": "adjust",
-              "brightness": 380,
-              "contrast": 115,
-              "saturation": 130
+              "type": "blur",
+              "radius": 150
+            }
+          ]
+        },
+        {
+          "id": "rose",
+          "type": "shape",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              2200,
+              260
+            ]
+          },
+          "fill": "#4b2a33",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    640,
+                    600
+                  ]
+                },
+                {
+                  "t": 239,
+                  "v": [
+                    640,
+                    584
+                  ]
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "type": "blur",
+              "radius": 150
+            }
+          ]
+        },
+        {
+          "id": "violet",
+          "type": "shape",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              2200,
+              360
+            ]
+          },
+          "fill": "#1f1a37",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    640,
+                    430
+                  ]
+                },
+                {
+                  "t": 239,
+                  "v": [
+                    640,
+                    408
+                  ]
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "type": "blur",
+              "radius": 150
+            }
+          ]
+        },
+        {
+          "id": "blue",
+          "type": "shape",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              2200,
+              420
+            ]
+          },
+          "fill": "#0c1132",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    640,
+                    210
+                  ]
+                },
+                {
+                  "t": 239,
+                  "v": [
+                    640,
+                    184
+                  ]
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "type": "blur",
+              "radius": 150
             }
           ]
         }
       ]
     },
-    "light": {
-      "width": 960,
-      "height": 540,
+    "sky": {
+      "width": 1280,
+      "height": 720,
       "fps": 30,
-      "duration": 150,
-      "background": "#07090f",
+      "duration": 240,
       "layers": [
         {
-          "id": "sun",
-          "type": "shape",
-          "shape": {
-            "kind": "ellipse",
-            "size": [
-              520,
-              520
-            ]
-          },
-          "fill": "#2b2433",
-          "transform": {
-            "position": {
-              "keyframes": [
-                {
-                  "t": 0,
-                  "v": [
-                    520,
-                    560
-                  ]
-                },
-                {
-                  "t": 149,
-                  "v": [
-                    440,
-                    520
-                  ]
-                }
-              ]
-            }
-          },
+          "id": "graded",
+          "type": "precomp",
+          "composition": "light",
           "effects": [
             {
-              "type": "blur",
-              "radius": 190
-            }
-          ]
-        },
-        {
-          "id": "haze",
-          "type": "shape",
-          "shape": {
-            "kind": "ellipse",
-            "size": [
-              900,
-              300
-            ]
-          },
-          "fill": "#141c2c",
-          "transform": {
-            "position": {
-              "keyframes": [
-                {
-                  "t": 0,
-                  "v": [
-                    380,
-                    160
-                  ]
-                },
-                {
-                  "t": 149,
-                  "v": [
-                    460,
-                    190
-                  ]
-                }
-              ]
-            }
-          },
-          "effects": [
-            {
-              "type": "blur",
-              "radius": 160
+              "type": "adjust",
+              "brightness": {
+                "keyframes": [
+                  {
+                    "t": 60,
+                    "v": 100,
+                    "ease": "easeInOut"
+                  },
+                  {
+                    "t": 130,
+                    "v": 255
+                  }
+                ]
+              },
+              "contrast": {
+                "keyframes": [
+                  {
+                    "t": 60,
+                    "v": 100,
+                    "ease": "easeInOut"
+                  },
+                  {
+                    "t": 130,
+                    "v": 112
+                  }
+                ]
+              },
+              "saturation": 115
             }
           ]
         }

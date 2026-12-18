@@ -2,17 +2,11 @@
   "version": 1,
   "main": "edit",
   "assets": {
-    "anton": {
+    "abril": {
       "type": "font",
-      "src": "fonts/Anton.ttf",
-      "family": "Anton",
+      "src": "fonts/AbrilFatface.ttf",
+      "family": "Abril Fatface",
       "weight": 400
-    },
-    "oswald": {
-      "type": "font",
-      "src": "fonts/Oswald-Bold.ttf",
-      "family": "Oswald",
-      "weight": 700
     },
     "shot": {
       "type": "video",
@@ -34,17 +28,18 @@
         {
           "id": "title",
           "type": "text",
-          "text": "PLAZA · TAKE 3",
-          "fontFamily": "Anton",
-          "fontSize": 60,
-          "color": "#ffffff",
+          "text": "Last Bus",
+          "fontFamily": "Abril Fatface",
+          "fontSize": 64,
+          "color": "#efe9de",
+          "align": "left",
           "in": 20,
           "out": 130,
           "startOffset": 20,
           "transform": {
             "position": [
-              480,
-              470
+              56,
+              480
             ],
             "opacity": {
               "keyframes": [
@@ -53,11 +48,11 @@
                   "v": 0
                 },
                 {
-                  "t": 12,
+                  "t": 10,
                   "v": 100
                 },
                 {
-                  "t": 98,
+                  "t": 100,
                   "v": 100
                 },
                 {
@@ -66,21 +61,7 @@
                 }
               ]
             }
-          },
-          "animators": [
-            {
-              "stagger": {
-                "duration": 10,
-                "delay": 1.5,
-                "ease": "easeOut"
-              },
-              "opacity": 0,
-              "position": [
-                0,
-                30
-              ]
-            }
-          ]
+          }
         },
         {
           "id": "clean",
