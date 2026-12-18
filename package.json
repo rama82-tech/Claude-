@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "A JSON-driven motion-graphics compositor built for AI agents: layers, keyframes, effects, masks, mattes, precomps -> video.",
   "type": "module",
+  "exports": {
+    ".": "./src/api.js"
+  },
   "bin": {
     "strata": "src/cli.js",
     "strata-mcp": "src/mcp.js"

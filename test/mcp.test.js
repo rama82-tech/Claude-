@@ -17,7 +17,7 @@ const good = () => scene([{ id: 'r', type: 'solid', color: '#ff0000' }]);
 
 test('lists the tools', async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ['export_lottie', 'fill_object', 'import_psd', 'matte_object', 'preview_frames', 'render_video', 'scene_format', 'track_point', 'validate_scene']);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ['export_lottie', 'fill_object', 'import_psd', 'matte_object', 'preview_frames', 'render_batch', 'render_video', 'scene_format', 'track_point', 'validate_scene']);
 });
 
 test('validate_scene returns errors for a bad scene', async () => {

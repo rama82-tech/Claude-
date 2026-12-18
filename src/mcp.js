@@ -103,6 +103,24 @@ server.registerTool('render_video', {
   return text(`wrote ${r.output} (${r.format}, ${r.frames} frames, ${((Date.now() - started) / 1000).toFixed(1)}s)`);
 }));
 
+server.registerTool('render_batch', {
+  title: 'Render versions of a template',
+  description: 'Renders one output per row from a template scene (a scene with "controls"): e.g. the same lower third for 40 names, or an ad in 6 colours. Give rows inline (objects of control name -> value) or a .csv/.json data file whose columns are control names; columns starting with "_" are ignored by the scene but usable in the output pattern. The output pattern names each file with {{column}} or {{#}} (row number); a .png pattern renders one still per row. Every row is checked first: if any is wrong nothing renders and every problem is listed.',
+  inputSchema: {
+    scenePath: z.string().describe('Path to the template scene .json file.'),
+    output: z.string().describe('Output path pattern, e.g. "out/{{name}}.mp4" or "thumbs/{{#}}.png".'),
+    rows: z.array(z.record(z.string(), z.any())).optional().describe('One object per version, e.g. [{"name": "Ada", "accent": "#ff3366"}]. Give this or data.'),
+    data: z.string().optional().describe('A .csv or .json file of rows; image paths in it resolve relative to it.'),
+    frame: z.number().int().optional().describe('For .png patterns: which frame to render, default 0.'),
+    scale: z.number().positive().optional().describe('Render scale, default 1.'),
+  },
+}, guard(async ({ scenePath, output, rows, data, frame, scale }) => {
+  const { renderBatch } = await import('./batch.js');
+  const started = Date.now();
+  const r = await renderBatch(scenePath, { output, rows, data, frame, scale });
+  return text(`rendered ${r.outputs.length} version(s) in ${((Date.now() - started) / 1000).toFixed(1)}s:\n${r.outputs.map((x) => `row ${x.row}: ${x.output}`).join('\n')}`);
+}));
+
 server.registerTool('matte_object', {
   title: 'AI matte (select an object in a video)',
   description: 'Selects an object in a video layer by a point on it (AI object selection, like a magic wand that understands objects) and follows it through the clip. Writes a greyscale matte video next to the scene (white = the object) and adds it as a hidden layer, e.g. "matte1". Use it on any layer with "matte": {"layer": "matte1", "mode": "luma"} to keep only the object, or "lumaInverted" to cut it out; or pass cutout. Look at a preview frame first to pick the point, in video pixels. The model (about 6 MB) downloads on first use.',

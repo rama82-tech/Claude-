@@ -37,6 +37,11 @@ Usage:
   strata restyle <photo> --look film[,flash,...] [--set name=value ...] [-o out.png|.jpg] [--frame N]
                   apply looks to a photo, like a filter: film, flash, cinematic, mono-grid, halftone, print,
                   or any plugin file. With several looks, --set look.name=value picks which one a setting is for
+  strata batch   <template.json> --data rows.csv|rows.json -o "out/{{name}}.mp4" [--frame N] [--scale 1]
+                  one version per row: columns are control names; {{column}} and {{#}} (row number) name the
+                  files; a .png pattern renders one still per row. Every row is checked before anything renders
+  strata run     <script.mjs> [args...]   run a JavaScript file that drives Strata: it exports
+                  default async ({ strata, args }) => { ... }  (scripts run with your full permissions)
   strata template <scene.json>   list a template's controls; fill them with --set name=value on preview/render
   strata studio   <scene.json> [--port 4173]   open the visual editor in your browser
   strata schema   [--json]     print the scene format guide (or JSON Schema)
@@ -56,6 +61,16 @@ function fillTemplate(raw, sets) {
 const nums = (s) => s.split(',').map((x) => Number(x.trim()));
 
 async function main(argv) {
+  if (argv[0] === 'run') {
+    const script = argv[1];
+    if (!script) throw new Error('run: missing <script.mjs>');
+    const { pathToFileURL } = await import('node:url');
+    const mod = await import(pathToFileURL(resolve(script)).href);
+    if (typeof mod.default !== 'function') throw new Error(`run: ${script} must export a default function, like: export default async ({ strata, args }) => { ... }`);
+    const strata = await import('./api.js');
+    const r = await mod.default({ strata, args: argv.slice(2) });
+    return typeof r === 'number' ? r : 0;
+  }
   const { values: o, positionals: [cmd, file] } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -88,6 +103,7 @@ async function main(argv) {
       exr: { type: 'boolean' },
       matte: { type: 'string' },
       grow: { type: 'string' },
+      data: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -205,6 +221,24 @@ async function main(argv) {
     console.log(`tracked ${r.frames} frames into null layer "${r.name}" (parented to "${o.layer}")`);
     if (r.lowConfidence.length) console.error(`warning: weak match on frames ${r.lowConfidence.join(', ')}; check them, or pick a more distinct point`);
     console.log(`attach a layer: "position": { "expr": "layer('${r.name}').toComp([0, 0])" }`);
+    return 0;
+  }
+
+  if (cmd === 'batch') {
+    if (!file) throw new Error('batch: missing <template.json>');
+    if (!o.data) throw new Error('batch: missing --data rows.csv (or rows.json): one row per version, columns named after controls');
+    if (!o.out) throw new Error('batch: missing -o "out/{{name}}.mp4" (an output pattern with {{column}} or {{#}})');
+    const { renderBatch } = await import('./batch.js');
+    const started = Date.now();
+    const tty = process.stderr.isTTY;
+    const r = await renderBatch(file, {
+      data: o.data, output: o.out, frame: o.frame ? Number(o.frame) : 0, scale: o.scale ? Number(o.scale) : 1,
+      from: o.from !== undefined ? Number(o.from) : undefined, to: o.to !== undefined ? Number(o.to) : undefined,
+      onProgress: tty ? (i, n, d, t) => process.stderr.write(`\rversion ${i}/${n}: frame ${d}/${t}   `) : undefined,
+    });
+    if (tty) process.stderr.write('\n');
+    for (const x of r.outputs) console.log(`row ${x.row}: ${x.output}`);
+    console.log(`rendered ${r.outputs.length} version(s) in ${((Date.now() - started) / 1000).toFixed(1)}s`);
     return 0;
   }
 
