@@ -36,7 +36,7 @@ renders preview stills the agent can look at, and renders the final video.
   editable, ready to animate.
 - **Lottie export**: `strata export-lottie` writes a Lottie file for web and apps (checked against lottie-web in the tests).
 - **Plugins**: new effects as small GPU shaders in a JSON file, with typed, animatable parameters. Three ship in
-  `plugins/` (RGB split, scanlines, halftone).
+  `plugins/` (RGB split, scanlines, halftone, print: paper grain, missed ink and folds).
 - An MCP server, so Claude and other agents can call it as tools.
 
 ## Install
@@ -96,6 +96,8 @@ panorama of the same location) is keyed onto a night backplate, a spec callout i
 `examples/vfx/build.sh` renders the plate, tracks it and renders the result. (Backplate photo and HDR: Poly Haven, CC0.)
 `examples/poster/` starts from a layered PSD (a synthwave poster made by `make-poster.mjs`), imports it, animates it
 with the RGB-split and scanlines plugins, renders it and exports a Lottie file: run `examples/poster/build.sh`.
+`examples/print/` has three animated print-style posters (overprinted inks, a halftone sticker collage, optical
+rings) made by `make.mjs`, using the halftone and print plugins and open-licence fonts (SIL OFL, in `fonts/`).
 
 ## How it works
 Each frame is drawn with Canvas 2D in headless Chromium. 3D layers are rendered with three.js (WebGL) in the

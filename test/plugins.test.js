@@ -96,3 +96,24 @@ test('strata validate checks plugin params', () => {
   try { execFileSync('node', [join(import.meta.dirname, '..', 'src', 'cli.js'), 'validate', file], { encoding: 'utf8', stdio: 'pipe' }); } catch (err) { out = err.stdout + err.stderr; }
   assert.match(out, /params\.amount: -1 is below the minimum 0/);
 });
+
+test('shipped plugins compile; print is neutral at zero and fixed in time unless it boils', async () => {
+  const root = join(import.meta.dirname, '..');
+  const assets = Object.fromEntries(['rgb-split', 'scanlines', 'halftone', 'print'].map((id) => [id, { type: 'effect', src: `plugins/${id}.json` }]));
+  for (const id of ['rgb-split', 'scanlines', 'halftone']) {
+    const e = await openEngine(sceneWith([{ type: 'plugin', plugin: id }], assets), { baseDir: root });
+    try { await e.renderPng(0); } finally { await e.close(); }
+  }
+  const flat = { paper: '#000000', grain: 0, speckle: 0, wear: 0, folds: 0 };
+  let e = await openEngine(sceneWith([{ type: 'plugin', plugin: 'print', params: flat }], assets), { baseDir: root });
+  try {
+    assert.ok(near(pixel(decode(await e.renderPng(0)), 20, 20), [255, 0, 0, 255], 2), 'all settings at zero: untouched');
+  } finally { await e.close(); }
+  e = await openEngine(sceneWith([{ type: 'plugin', plugin: 'print', params: { grain: 1, speckle: 1 } }], assets), { baseDir: root });
+  try {
+    const a = decode(await e.renderPng(0)), b = decode(await e.renderPng(20));
+    assert.deepEqual(a.data, b.data, 'boil 0: the paper does not change between frames');
+    const vals = new Set(); for (let x = 0; x < 40; x++) vals.add(pixel(a, x, 20)[0]);
+    assert.ok(vals.size > 4, 'grain varies across the sheet');
+  } finally { await e.close(); }
+});

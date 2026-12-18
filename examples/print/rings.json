@@ -1,0 +1,595 @@
+{
+  "version": 1,
+  "main": "main",
+  "assets": {
+    "anton": {
+      "type": "font",
+      "src": "fonts/Anton.ttf",
+      "family": "Anton",
+      "weight": 400
+    },
+    "abril": {
+      "type": "font",
+      "src": "fonts/AbrilFatface.ttf",
+      "family": "Abril Fatface",
+      "weight": 400
+    },
+    "shrikhand": {
+      "type": "font",
+      "src": "fonts/Shrikhand.ttf",
+      "family": "Shrikhand",
+      "weight": 400
+    },
+    "oswald": {
+      "type": "font",
+      "src": "fonts/Oswald-Bold.ttf",
+      "family": "Oswald",
+      "weight": 700
+    },
+    "print": {
+      "type": "effect",
+      "src": "../../plugins/print.json"
+    },
+    "halftone": {
+      "type": "effect",
+      "src": "../../plugins/halftone.json"
+    }
+  },
+  "compositions": {
+    "art": {
+      "width": 1080,
+      "height": 1350,
+      "fps": 30,
+      "duration": 180,
+      "background": "#e3271d",
+      "motionBlur": {
+        "samples": 8,
+        "shutter": 180
+      },
+      "layers": [
+        {
+          "id": "info",
+          "type": "text",
+          "text": "DOORS 22:00 — 04:00   ·   HALL 3   ·   BY INVITATION",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 24,
+          "color": "#f3e9d6",
+          "align": "right",
+          "tracking": 3,
+          "effects": [
+            {
+              "type": "dropShadow",
+              "offset": [
+                3,
+                3
+              ],
+              "blur": 0,
+              "color": "#163a2b"
+            }
+          ],
+          "reveal": {
+            "keyframes": [
+              {
+                "t": 90,
+                "v": 0
+              },
+              {
+                "t": 130,
+                "v": 100
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              1020,
+              1300
+            ]
+          }
+        },
+        {
+          "id": "year",
+          "type": "text",
+          "text": "2026",
+          "fontFamily": "Abril Fatface",
+          "fontWeight": 400,
+          "fontSize": 120,
+          "color": "#d9b04a",
+          "align": "right",
+          "transform": {
+            "position": [
+              1020,
+              1160
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 80,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 100,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "show",
+          "type": "text",
+          "text": "LATE SHOW",
+          "fontFamily": "Anton",
+          "fontWeight": 400,
+          "fontSize": 165,
+          "color": "#f3e9d6",
+          "align": "right",
+          "tracking": 2,
+          "animators": [
+            {
+              "stagger": {
+                "from": 50,
+                "duration": 18,
+                "delay": 3,
+                "ease": [
+                  0.16,
+                  1,
+                  0.3,
+                  1
+                ]
+              },
+              "position": [
+                0,
+                90
+              ],
+              "opacity": 0
+            }
+          ],
+          "transform": {
+            "position": [
+              1030,
+              1010
+            ]
+          }
+        },
+        {
+          "id": "date",
+          "type": "text",
+          "text": {
+            "expr": "pad(round(linear(frame, 10, 64, 1, 31)), 2)"
+          },
+          "fontFamily": "Abril Fatface",
+          "fontWeight": 400,
+          "fontSize": 430,
+          "color": "#f3e9d6",
+          "effects": [
+            {
+              "type": "dropShadow",
+              "offset": [
+                10,
+                10
+              ],
+              "blur": 0,
+              "color": "#d9b04a"
+            }
+          ],
+          "transform": {
+            "position": [
+              800,
+              250
+            ]
+          }
+        },
+        {
+          "id": "month",
+          "type": "text",
+          "text": "MIDNIGHT",
+          "fontFamily": "Abril Fatface",
+          "fontWeight": 400,
+          "fontSize": 210,
+          "color": "#f3e9d6",
+          "effects": [
+            {
+              "type": "dropShadow",
+              "offset": [
+                8,
+                8
+              ],
+              "blur": 0,
+              "color": "#163a2b"
+            }
+          ],
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    140,
+                    1300
+                  ],
+                  "ease": [
+                    0.16,
+                    1,
+                    0.3,
+                    1
+                  ]
+                },
+                {
+                  "t": 40,
+                  "v": [
+                    140,
+                    690
+                  ]
+                }
+              ]
+            },
+            "rotation": -90
+          }
+        },
+        {
+          "id": "dots",
+          "type": "precomp",
+          "composition": "shade",
+          "blendMode": "multiply",
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "halftone",
+              "params": {
+                "size": 12,
+                "angle": 30,
+                "ink": "#3a0907",
+                "paper": "#ffffff"
+              }
+            }
+          ],
+          "transform": {
+            "opacity": 80
+          }
+        },
+        {
+          "id": "ring0",
+          "type": "shape",
+          "parent": "origin",
+          "shape": {
+            "kind": "ellipse",
+            "size": {
+              "expr": "let r = ((0 + frame * 2.4) % 1080) + 60\n[r * 2, r * 2]",
+              "value": [
+                100,
+                100
+              ]
+            }
+          },
+          "stroke": {
+            "color": "#163a2b",
+            "width": {
+              "expr": "let r = ((0 + frame * 2.4) % 1080) + 60\n12 + r * 0.06",
+              "value": 30
+            }
+          },
+          "transform": {
+            "opacity": {
+              "expr": "let r = ((0 + frame * 2.4) % 1080) + 60\nlinear(r, 60, 140, 0, 100) * linear(frame, 0, 24, 0, 1)",
+              "value": 100
+            }
+          }
+        },
+        {
+          "id": "ring1",
+          "type": "shape",
+          "parent": "origin",
+          "shape": {
+            "kind": "ellipse",
+            "size": {
+              "expr": "let r = ((120 + frame * 2.4) % 1080) + 60\n[r * 2, r * 2]",
+              "value": [
+                100,
+                100
+              ]
+            }
+          },
+          "stroke": {
+            "color": "#f3e9d6",
+            "width": {
+              "expr": "let r = ((120 + frame * 2.4) % 1080) + 60\n12 + r * 0.06",
+              "value": 30
+            }
+          },
+          "transform": {
+            "opacity": {
+              "expr": "let r = ((120 + frame * 2.4) % 1080) + 60\nlinear(r, 60, 140, 0, 100) * linear(frame, 0, 24, 0, 1)",
+              "value": 100
+            }
+          }
+        },
+        {
+          "id": "ring2",
+          "type": "shape",
+          "parent": "origin",
+          "shape": {
+            "kind": "ellipse",
+            "size": {
+              "expr": "let r = ((240 + frame * 2.4) % 1080) + 60\n[r * 2, r * 2]",
+              "value": [
+                100,
+                100
+              ]
+            }
+          },
+          "stroke": {
+            "color": "#163a2b",
+            "width": {
+              "expr": "let r = ((240 + frame * 2.4) % 1080) + 60\n12 + r * 0.06",
+              "value": 30
+            }
+          },
+          "transform": {
+            "opacity": {
+              "expr": "let r = ((240 + frame * 2.4) % 1080) + 60\nlinear(r, 60, 140, 0, 100) * linear(frame, 0, 24, 0, 1)",
+              "value": 100
+            }
+          }
+        },
+        {
+          "id": "ring3",
+          "type": "shape",
+          "parent": "origin",
+          "shape": {
+            "kind": "ellipse",
+            "size": {
+              "expr": "let r = ((360 + frame * 2.4) % 1080) + 60\n[r * 2, r * 2]",
+              "value": [
+                100,
+                100
+              ]
+            }
+          },
+          "stroke": {
+            "color": "#f3e9d6",
+            "width": {
+              "expr": "let r = ((360 + frame * 2.4) % 1080) + 60\n12 + r * 0.06",
+              "value": 30
+            }
+          },
+          "transform": {
+            "opacity": {
+              "expr": "let r = ((360 + frame * 2.4) % 1080) + 60\nlinear(r, 60, 140, 0, 100) * linear(frame, 0, 24, 0, 1)",
+              "value": 100
+            }
+          }
+        },
+        {
+          "id": "ring4",
+          "type": "shape",
+          "parent": "origin",
+          "shape": {
+            "kind": "ellipse",
+            "size": {
+              "expr": "let r = ((480 + frame * 2.4) % 1080) + 60\n[r * 2, r * 2]",
+              "value": [
+                100,
+                100
+              ]
+            }
+          },
+          "stroke": {
+            "color": "#163a2b",
+            "width": {
+              "expr": "let r = ((480 + frame * 2.4) % 1080) + 60\n12 + r * 0.06",
+              "value": 30
+            }
+          },
+          "transform": {
+            "opacity": {
+              "expr": "let r = ((480 + frame * 2.4) % 1080) + 60\nlinear(r, 60, 140, 0, 100) * linear(frame, 0, 24, 0, 1)",
+              "value": 100
+            }
+          }
+        },
+        {
+          "id": "ring5",
+          "type": "shape",
+          "parent": "origin",
+          "shape": {
+            "kind": "ellipse",
+            "size": {
+              "expr": "let r = ((600 + frame * 2.4) % 1080) + 60\n[r * 2, r * 2]",
+              "value": [
+                100,
+                100
+              ]
+            }
+          },
+          "stroke": {
+            "color": "#f3e9d6",
+            "width": {
+              "expr": "let r = ((600 + frame * 2.4) % 1080) + 60\n12 + r * 0.06",
+              "value": 30
+            }
+          },
+          "transform": {
+            "opacity": {
+              "expr": "let r = ((600 + frame * 2.4) % 1080) + 60\nlinear(r, 60, 140, 0, 100) * linear(frame, 0, 24, 0, 1)",
+              "value": 100
+            }
+          }
+        },
+        {
+          "id": "ring6",
+          "type": "shape",
+          "parent": "origin",
+          "shape": {
+            "kind": "ellipse",
+            "size": {
+              "expr": "let r = ((720 + frame * 2.4) % 1080) + 60\n[r * 2, r * 2]",
+              "value": [
+                100,
+                100
+              ]
+            }
+          },
+          "stroke": {
+            "color": "#163a2b",
+            "width": {
+              "expr": "let r = ((720 + frame * 2.4) % 1080) + 60\n12 + r * 0.06",
+              "value": 30
+            }
+          },
+          "transform": {
+            "opacity": {
+              "expr": "let r = ((720 + frame * 2.4) % 1080) + 60\nlinear(r, 60, 140, 0, 100) * linear(frame, 0, 24, 0, 1)",
+              "value": 100
+            }
+          }
+        },
+        {
+          "id": "ring7",
+          "type": "shape",
+          "parent": "origin",
+          "shape": {
+            "kind": "ellipse",
+            "size": {
+              "expr": "let r = ((840 + frame * 2.4) % 1080) + 60\n[r * 2, r * 2]",
+              "value": [
+                100,
+                100
+              ]
+            }
+          },
+          "stroke": {
+            "color": "#f3e9d6",
+            "width": {
+              "expr": "let r = ((840 + frame * 2.4) % 1080) + 60\n12 + r * 0.06",
+              "value": 30
+            }
+          },
+          "transform": {
+            "opacity": {
+              "expr": "let r = ((840 + frame * 2.4) % 1080) + 60\nlinear(r, 60, 140, 0, 100) * linear(frame, 0, 24, 0, 1)",
+              "value": 100
+            }
+          }
+        },
+        {
+          "id": "ring8",
+          "type": "shape",
+          "parent": "origin",
+          "shape": {
+            "kind": "ellipse",
+            "size": {
+              "expr": "let r = ((960 + frame * 2.4) % 1080) + 60\n[r * 2, r * 2]",
+              "value": [
+                100,
+                100
+              ]
+            }
+          },
+          "stroke": {
+            "color": "#163a2b",
+            "width": {
+              "expr": "let r = ((960 + frame * 2.4) % 1080) + 60\n12 + r * 0.06",
+              "value": 30
+            }
+          },
+          "transform": {
+            "opacity": {
+              "expr": "let r = ((960 + frame * 2.4) % 1080) + 60\nlinear(r, 60, 140, 0, 100) * linear(frame, 0, 24, 0, 1)",
+              "value": 100
+            }
+          }
+        },
+        {
+          "id": "origin",
+          "type": "null",
+          "transform": {
+            "position": [
+              820,
+              1080
+            ]
+          }
+        }
+      ]
+    },
+    "shade": {
+      "width": 1080,
+      "height": 1350,
+      "fps": 30,
+      "duration": 180,
+      "background": "#ffffff",
+      "layers": [
+        {
+          "id": "blob",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1300,
+              1300
+            ]
+          },
+          "fill": "#000000",
+          "transform": {
+            "position": [
+              820,
+              1080
+            ],
+            "opacity": 85
+          },
+          "effects": [
+            {
+              "type": "blur",
+              "radius": 220
+            }
+          ],
+          "masks": [
+            {
+              "path": {
+                "kind": "ellipse",
+                "size": [
+                  700,
+                  700
+                ],
+                "position": [
+                  0,
+                  0
+                ]
+              },
+              "mode": "add",
+              "inverted": true,
+              "feather": 160
+            }
+          ]
+        }
+      ]
+    },
+    "main": {
+      "width": 1080,
+      "height": 1350,
+      "fps": 30,
+      "duration": 180,
+      "background": "#e3271d",
+      "layers": [
+        {
+          "id": "poster",
+          "type": "precomp",
+          "composition": "art",
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "print",
+              "params": {
+                "paper": "#e3271d",
+                "grain": 0.45,
+                "speckle": 0.4,
+                "wear": 0.4
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

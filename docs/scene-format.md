@@ -292,6 +292,9 @@ it like any effect. Strata ships three in `plugins/`:
 - `rgb-split.json`: `amount` (px), `angle` (degrees). A colour-fringe glitch.
 - `scanlines.json`: `spacing` (px), `strength` (0–1), `speed` (px/s). Moving CRT lines.
 - `halftone.json`: `size` (px), `angle`, `ink`, `paper`, `mode` (`"ink on paper"` or `"keep colors"`). Print dots.
+- `print.json`: `paper`, `grain`, `speckle`, `folds`, `wear` (0–1), `boil` (changes per second; 0 = fixed). Makes the
+  whole design look printed: paper fibres, ink that did not take, fold lines, worn edges. Put the design in a precomp and
+  give the precomp layer this effect.
 
 ```jsonc
 "assets": { "split": { "type": "effect", "src": "plugins/rgb-split.json" } },
