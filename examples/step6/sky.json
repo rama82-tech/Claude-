@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "main": "sky",
+  "compositions": {
+    "sky": {
+      "width": 960,
+      "height": 540,
+      "fps": 30,
+      "duration": 150,
+      "layers": [
+        {
+          "id": "light",
+          "type": "precomp",
+          "composition": "light",
+          "effects": [
+            {
+              "type": "adjust",
+              "brightness": 380,
+              "contrast": 115,
+              "saturation": 130
+            }
+          ]
+        }
+      ]
+    },
+    "light": {
+      "width": 960,
+      "height": 540,
+      "fps": 30,
+      "duration": 150,
+      "background": "#07090f",
+      "layers": [
+        {
+          "id": "sun",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              520,
+              520
+            ]
+          },
+          "fill": "#2b2433",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    520,
+                    560
+                  ]
+                },
+                {
+                  "t": 149,
+                  "v": [
+                    440,
+                    520
+                  ]
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "type": "blur",
+              "radius": 190
+            }
+          ]
+        },
+        {
+          "id": "haze",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              900,
+              300
+            ]
+          },
+          "fill": "#141c2c",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    380,
+                    160
+                  ]
+                },
+                {
+                  "t": 149,
+                  "v": [
+                    460,
+                    190
+                  ]
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "type": "blur",
+              "radius": 160
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

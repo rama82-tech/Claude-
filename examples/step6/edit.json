@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "main": "edit",
+  "assets": {
+    "anton": {
+      "type": "font",
+      "src": "fonts/Anton.ttf",
+      "family": "Anton",
+      "weight": 400
+    },
+    "oswald": {
+      "type": "font",
+      "src": "fonts/Oswald-Bold.ttf",
+      "family": "Oswald",
+      "weight": 700
+    },
+    "shot": {
+      "type": "video",
+      "src": "../cleanup/plate.mp4"
+    },
+    "clean": {
+      "type": "video",
+      "src": "../cleanup/plate-clean.mp4"
+    }
+  },
+  "compositions": {
+    "edit": {
+      "width": 960,
+      "height": 540,
+      "fps": 30,
+      "duration": 150,
+      "background": "#000000",
+      "layers": [
+        {
+          "id": "title",
+          "type": "text",
+          "text": "PLAZA · TAKE 3",
+          "fontFamily": "Anton",
+          "fontSize": 60,
+          "color": "#ffffff",
+          "in": 20,
+          "out": 130,
+          "startOffset": 20,
+          "transform": {
+            "position": [
+              480,
+              470
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 12,
+                  "v": 100
+                },
+                {
+                  "t": 98,
+                  "v": 100
+                },
+                {
+                  "t": 110,
+                  "v": 0
+                }
+              ]
+            }
+          },
+          "animators": [
+            {
+              "stagger": {
+                "duration": 10,
+                "delay": 1.5,
+                "ease": "easeOut"
+              },
+              "opacity": 0,
+              "position": [
+                0,
+                30
+              ]
+            }
+          ]
+        },
+        {
+          "id": "clean",
+          "name": "clean plate",
+          "type": "video",
+          "asset": "clean",
+          "in": 75,
+          "startOffset": 60
+        },
+        {
+          "id": "shot",
+          "name": "shot",
+          "type": "video",
+          "asset": "shot",
+          "out": 75,
+          "startOffset": -10
+        }
+      ]
+    }
+  }
+}

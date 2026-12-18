@@ -93,6 +93,39 @@ test('16-bit compositing looks the same as 8-bit apart from the steps: 3D, keyin
   assert.ok(px[1][c + 2] > px[1][c] + 40, `blue box at the centre: ${[...px[1].subarray(c, c + 4)]}`);
 });
 
+test('colour adjust keeps 16-bit precision and matches the 8-bit look', async () => {
+  const scene = (bitDepth) => ({
+    version: 1, main: 'm', bitDepth, compositions: { m: { width: 200, height: 100, fps: 30, duration: 1, background: '#101820', layers: [
+      { id: 'a', type: 'shape', shape: { kind: 'rect', size: [180, 80] }, fill: '#c86432', transform: { position: [100, 50], opacity: 80 },
+        effects: [{ type: 'blur', radius: 30 }, { type: 'adjust', brightness: 140, contrast: 130, saturation: 60, hueRotate: 40 }] },
+      { id: 'dim', type: 'shape', shape: { kind: 'ellipse', size: [200, 200] }, fill: '#1a2233', transform: { position: [100, 50] },
+        effects: [{ type: 'blur', radius: 60 }, { type: 'adjust', brightness: 400 }] },
+    ] } },
+  });
+  const px = [], raws = [];
+  for (const b of [8, 16]) {
+    const e = await openEngine(scene(b));
+    px.push(execFileSync('ffmpeg', ['-v', 'error', '-f', 'png_pipe', '-i', '-', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { input: await e.renderPng(0), maxBuffer: 1 << 28 }));
+    if (b === 16) raws.push(await e.renderRaw(0));
+    await e.close();
+  }
+  let s = 0;
+  for (let i = 0; i < px[0].length; i++) s += Math.abs(px[0][i] - px[1][i]);
+  assert.ok(s / px[0].length < 2, `mean difference ${(s / px[0].length).toFixed(2)} levels`);
+  // a dim sky brightened 4x as a whole (a precomp with an adjust): 16-bit keeps the fine steps through the adjust
+  const sky = { version: 1, main: 'm', bitDepth: 16, compositions: {
+    light: { width: 400, height: 50, fps: 30, duration: 1, background: '#07090f', layers: [
+      { id: 'g', type: 'shape', shape: { kind: 'ellipse', size: [300, 300] }, fill: '#2b2433', transform: { position: [200, 25] }, effects: [{ type: 'blur', radius: 120 }] }] },
+    m: { width: 400, height: 50, fps: 30, duration: 1, layers: [{ id: 'l', type: 'precomp', composition: 'light', effects: [{ type: 'adjust', brightness: 400 }] }] },
+  } };
+  const e = await openEngine(sky);
+  const raw = await e.renderRaw(0);
+  await e.close();
+  const u = new Uint16Array(raw.buffer, raw.byteOffset, raw.length / 2), seen = new Set();
+  for (let x = 0; x < 400; x++) seen.add(u[(25 * 400 + x) * 4 + 2]);
+  assert.ok(seen.size >= 15, `${seen.size} distinct values along the row (an 8-bit adjust leaves about 4)`);
+});
+
 test('dither is unbiased: averaged over frames it lands on the exact value', () => {
   const v = 0.5011; // between two 8-bit steps (127.78)
   const half = Buffer.alloc(8 * 64);

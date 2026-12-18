@@ -33,6 +33,14 @@ renders preview stills the agent can look at, and renders the final video.
   frames that show it (camera moves are lined up) and from its surroundings.
 - **Templates**: scenes declare controls (text, colour, number, image, choice, switch); `--set title="..."` fills
   them, so one scene becomes a reusable motion graphics template.
+- **Batch versions**: `strata batch` renders one version of a template per row of a CSV or JSON file, checking every
+  row before it starts. `strata run` runs a JavaScript file against Strata's API, and `import * as strata from
+  'strata'` does the same from any Node program.
+- **Editor handoff**: `strata export-timeline` writes the scene as an edit for Premiere Pro, Final Cut Pro, DaVinci
+  Resolve or any OpenTimelineIO tool: footage stays as clips with their in/out points, graphics go on a ProRes 4444
+  track with alpha.
+- **16-bit colour**: `"bitDepth": 16` composites in half float so gradients and glows do not band; 16-bit PNG or
+  OpenEXR frames, 10-bit ProRes, dithered MP4.
 - **Puppet pins**: stick pins into any layer and move them to bend it like rubber (keyframes or expressions).
 - 17 blend modes, masks (add, subtract, intersect, feather, invert) and alpha/luma track mattes.
 - Output: MP4 (H.264), WebM (VP9 with alpha), MOV (ProRes 4444 with alpha), GIF, or PNG frames.
@@ -70,6 +78,9 @@ npx strata studio   examples/product-3d.json              # editor at http://127
 npx strata import-psd poster.psd -o poster.json           # layered PSD -> scene
 npx strata export-lottie scene.json -o scene.lottie.json  # scene -> Lottie
 npx strata restyle photo.jpg --look flash,film -o out.jpg   # photo looks, like a filter
+npx strata batch    card.json --data people.csv -o "cards/{{name}}.mp4"   # one version per row
+npx strata run      script.mjs                            # a script that drives Strata
+npx strata export-timeline edit.json -o edit.otio         # .otio | .fcpxml | .xml for editing apps
 ```
 Studio and an agent can work on the same file at the same time. Studio autosaves valid edits. When the file changes
 on disk it reloads, or, if you have unsaved edits, asks which version to keep.
@@ -84,7 +95,7 @@ on disk it reloads, or, if you have unsaved edits, asks which version to keep.
 ```
 For Claude Code, run `claude mcp add strata -- node /path/to/strata/src/mcp.js`.
 
-The server has nine tools:
+The server has eleven tools:
 
 | tool | what it does |
 |---|---|
@@ -92,6 +103,8 @@ The server has nine tools:
 | `validate_scene` | `scene` or `scenePath` → `ok` summary, or every error with its path |
 | `preview_frames` | renders frames and returns a labelled contact-sheet **image** for the agent to look at |
 | `render_video` | renders to `output` (`.mp4`, `.webm`, `.mov`, `.gif`, or `dir/`) |
+| `render_batch` | renders one version of a template per row (`rows` or a `.csv`/`.json` file) |
+| `export_timeline` | writes the scene as an edit (`.otio`, `.fcpxml`, `.xml`) with footage clips and a graphics track |
 | `track_point` | tracks a point of a video layer and writes it into the scene file as a null layer |
 | `matte_object` | selects an object of a video layer from a point (AI matte) and adds its matte layer to the scene file |
 | `fill_object` | removes a matted object from a video layer (content-aware fill) and adds the clean plate to the scene file |
@@ -120,6 +133,8 @@ scikit-image's sample data (public domain and CC0).
 `examples/cleanup/` removes a rolling ball from a panning night shot: a click on the ball and one on its shadow give
 the AI matte, content-aware fill rebuilds the plaza behind it, and the reel showing it is a template (try
 `examples/cleanup/build.sh --set title="BYE BYE BALL" --set accent="#ff4f9a"`).
+`examples/step6/` shows 16-bit colour (the same dusk sky at 8 and 16 bits), six name cards batch-rendered from a
+CSV, and the step 5 footage exported as an edit; the reel itself is made by a `strata run` script reading `edit.otio`.
 `examples/grid/` is a seamless 8-second loop of flat geometric tiles (looping squiggles, sliding hatching, a
 turning letterform, a slider): every motion repeats a whole number of times in the loop, so the end joins the start.
 

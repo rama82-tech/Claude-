@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "main": "card",
+  "assets": {
+    "anton": {
+      "type": "font",
+      "src": "fonts/Anton.ttf",
+      "family": "Anton",
+      "weight": 400
+    },
+    "oswald": {
+      "type": "font",
+      "src": "fonts/Oswald-Bold.ttf",
+      "family": "Oswald",
+      "weight": 700
+    }
+  },
+  "controls": {
+    "name": {
+      "type": "text",
+      "default": "MIRA OKONJO",
+      "label": "Name"
+    },
+    "role": {
+      "type": "text",
+      "default": "DIRECTOR",
+      "label": "Role"
+    },
+    "accent": {
+      "type": "color",
+      "default": "#2de0c8"
+    }
+  },
+  "compositions": {
+    "card": {
+      "width": 640,
+      "height": 360,
+      "fps": 30,
+      "duration": 40,
+      "background": "#101318",
+      "layers": [
+        {
+          "id": "name",
+          "type": "text",
+          "text": "{{name}}",
+          "fontFamily": "Anton",
+          "fontSize": 64,
+          "color": "#ffffff",
+          "align": "left",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 4,
+                  "v": [
+                    92,
+                    196
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 20,
+                  "v": [
+                    72,
+                    196
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 4,
+                  "v": 0
+                },
+                {
+                  "t": 16,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "role",
+          "type": "text",
+          "text": "{{role}}",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 22,
+          "tracking": 4,
+          "color": {
+            "control": "accent"
+          },
+          "align": "left",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 10,
+                  "v": [
+                    92,
+                    246
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 26,
+                  "v": [
+                    74,
+                    246
+                  ]
+                }
+              ]
+            },
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 10,
+                  "v": 0
+                },
+                {
+                  "t": 22,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "bar",
+          "type": "solid",
+          "color": {
+            "control": "accent"
+          },
+          "size": [
+            8,
+            120
+          ],
+          "transform": {
+            "position": [
+              48,
+              206
+            ],
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    100,
+                    0
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 14,
+                  "v": [
+                    100,
+                    100
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "corner",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              420,
+              420
+            ]
+          },
+          "fill": {
+            "control": "accent"
+          },
+          "transform": {
+            "position": [
+              640,
+              0
+            ],
+            "opacity": 14
+          },
+          "effects": [
+            {
+              "type": "blur",
+              "radius": 90
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

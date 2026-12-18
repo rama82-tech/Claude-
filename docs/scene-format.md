@@ -23,7 +23,8 @@ Read this once, write a scene, then **validate → preview → fix → render**.
       "motionBlur": { "samples": 8, "shutter": 180 }, // optional: blur moving layers
       "layers": [ /* index 0 is the TOP layer */ ]
     }
-  }
+  },
+  "bitDepth": 16                                // optional: 8 (default) or 16 bits per channel, see 16-bit colour
 }
 ```
 
@@ -421,6 +422,52 @@ an asset's `src`, anything else). Text, number and choice controls also go insid
   defaults. Values are checked (type, range, choices) with a clear error.
 - MCP tools take `controls: { "title": "Big Sale" }` next to `scene`/`scenePath`.
 
+## Batch versions
+`strata batch template.json --data rows.csv -o "out/{{name}}.mp4"` renders one version of a template per row.
+- Columns are control names (`name,role,accent`). Columns starting with `_` are ignored by the scene but can name
+  files. JSON data is an array of objects. Image paths in the data are relative to the data file.
+- The output pattern uses `{{column}}` and `{{#}}` (the row number, zero-padded). Characters that cannot go in a
+  file name become `-`. A `.png` pattern renders one still per row (`--frame N`, default 0).
+- Every row is checked first (unknown columns, values, two rows writing the same file). If any row is wrong nothing
+  renders, and every problem is listed as `row N: ...`.
+- MCP: `render_batch` with `rows` inline or a `data` file.
+
+## Scripts
+`strata run script.mjs [args...]` runs a JavaScript module with Strata loaded:
+```js
+export default async ({ strata, args }) => {
+  const scene = await strata.readScene(args[0]);
+  scene.compositions.main.background = '#101318';
+  await strata.saveScene('dark.json', scene);
+  await strata.renderScene(scene, { baseDir: '.', output: 'dark.mp4' });
+};
+```
+`strata` has `readScene`, `saveScene`, `loadScene`, `validateScene`, `renderScene`, `previewScene`, `renderBatch`,
+`resolveControls`, `trackInScene`, `matteInScene`, `fillInScene`, `exportLottie`, `importPsd`, `restylePhoto` and
+`openEngine` (frame by frame). Other Node programs get the same with `import * as strata from 'strata'`. Scripts run
+with your full permissions, like any program: only run scripts you trust.
+
+## Editor handoff
+`strata export-timeline scene.json -o edit.otio` (or `.fcpxml`, `.xml`) writes the scene as an edit for an editing
+app rather than one flattened movie.
+- Each visible video layer of the main composition becomes a clip of its source footage on its own track, bottom
+  layer on V1. In/out points come from `in`, `out` and `startOffset`, and a clip ends where its footage does.
+- Everything else (text, shapes, effects, 3D, precomps) renders to `edit-graphics.mov`, ProRes 4444 with alpha, on
+  the top track. `--no-graphics` leaves it out.
+- `.otio`: OpenTimelineIO, for any tool that reads it. `.fcpxml`: Final Cut Pro and DaVinci Resolve. `.xml`: Premiere
+  Pro XML, also read by Resolve.
+- Not carried over, each with a warning: transforms, effects, masks and mattes on video layers (the clip is placed
+  full frame), looping, and video inside precomps (it stays in the graphics render). Keep footage at full frame on
+  the main composition when it should stay editable.
+
+## 16-bit colour
+`"bitDepth": 16` composites in half float: soft gradients, glows, dark falloffs and strong grades keep fine steps
+instead of breaking into bands. It is slower (about 3x) and only worth it when banding shows.
+- Directory output (`-o frames/`) writes 16-bit PNGs, or OpenEXR (half float) with `--exr`.
+- `.mov` is ProRes 4444 at 10 bits. `.mp4` is dithered to 8 bits so the smoothness survives; `.webm` and `.gif` are
+  dithered too.
+- This is precision, not HDR: values still stop at white.
+
 ## Workflow
 0. Optional: `strata studio scene.json` opens a browser editor on the same file. You and the user can both edit,
    and each sees the other's changes.
@@ -430,6 +477,8 @@ an asset's `src`, anything else). Text, number and choice controls also go insid
 2c. `strata matte` to select an object in footage, then `strata fill` to remove it (see AI mattes, Content-aware fill).
 3. `strata render scene.json -o out.mp4` (`.webm` and `.mov` keep alpha; `.gif`; `dir/` for PNG frames).
 4. Optional: `strata export-lottie scene.json` for a web/app version. Start from a design with `strata import-psd`.
+5. Optional: `strata batch` for many versions of a template, `strata export-timeline` to hand footage and graphics
+   to an editing app.
 
 ## Tips
 - Ease almost everything (`easeOut` for entrances, `easeIn` for exits). Linear motion looks mechanical.
