@@ -39,6 +39,38 @@
       "duration": 150,
       "layers": [
         {
+          "id": "flash",
+          "type": "solid",
+          "color": "#ffd6f2",
+          "blendMode": "add",
+          "in": 59,
+          "out": 74,
+          "transform": {
+            "position": [
+              640,
+              360
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 59,
+                  "v": 0
+                },
+                {
+                  "t": 60,
+                  "v": 42,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 73,
+                  "v": 0
+                }
+              ]
+            }
+          },
+          "parent": "cam"
+        },
+        {
           "id": "tagline",
           "name": "Tagline",
           "transform": {
@@ -60,7 +92,7 @@
             {
               "based": "words",
               "stagger": {
-                "from": 78,
+                "from": 80,
                 "duration": 16,
                 "delay": 3
               },
@@ -68,9 +100,11 @@
                 0,
                 14
               ],
-              "opacity": 0
+              "opacity": 0,
+              "blur": 6
             }
-          ]
+          ],
+          "parent": "cam"
         },
         {
           "id": "headline",
@@ -93,17 +127,47 @@
           "animators": [
             {
               "stagger": {
-                "from": 40,
-                "duration": 22,
-                "delay": 3,
-                "order": "center"
+                "from": 46,
+                "duration": 9,
+                "delay": 1,
+                "order": "center",
+                "ease": "easeIn"
               },
               "position": [
                 0,
-                -50
+                -140
+              ],
+              "scale": [
+                260,
+                260
               ],
               "opacity": 0,
-              "blur": 12
+              "blur": 16
+            },
+            {
+              "range": {
+                "start": 0,
+                "end": 30,
+                "shape": "smooth",
+                "offset": {
+                  "keyframes": [
+                    {
+                      "t": 84,
+                      "v": -30,
+                      "ease": "easeInOut"
+                    },
+                    {
+                      "t": 114,
+                      "v": 100
+                    }
+                  ]
+                }
+              },
+              "color": "#3fefff",
+              "position": [
+                0,
+                -8
+              ]
             }
           ],
           "effects": [
@@ -112,7 +176,7 @@
               "plugin": "split",
               "params": {
                 "amount": {
-                  "expr": "linear(frame, 40, 90, 60, 3) + (frame % 23 < 2 ? 14 : 0)"
+                  "expr": "linear(frame, 60, 90, 46, 3) + (frame % 29 < 2 && frame > 90 ? 12 : 0)"
                 },
                 "angle": {
                   "expr": "wiggle(1.5, 25)",
@@ -124,9 +188,954 @@
               "type": "glow",
               "radius": 18,
               "color": "#ff4fd8",
-              "intensity": 0.6
+              "intensity": 0.7
             }
-          ]
+          ],
+          "parent": "cam"
+        },
+        {
+          "id": "shooting-star",
+          "type": "shape",
+          "in": 96,
+          "out": 124,
+          "shape": {
+            "kind": "path",
+            "d": "M 0 0 L 360 120"
+          },
+          "stroke": {
+            "color": "#ffffff",
+            "width": 2.5,
+            "cap": "round",
+            "trimEnd": {
+              "keyframes": [
+                {
+                  "t": 96,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 110,
+                  "v": 100
+                }
+              ]
+            },
+            "trimStart": {
+              "keyframes": [
+                {
+                  "t": 100,
+                  "v": 0,
+                  "ease": "easeIn"
+                },
+                {
+                  "t": 122,
+                  "v": 100
+                }
+              ]
+            }
+          },
+          "transform": {
+            "position": [
+              150,
+              40
+            ]
+          },
+          "effects": [
+            {
+              "type": "glow",
+              "radius": 10,
+              "color": "#9fd3ff",
+              "intensity": 1.2
+            }
+          ],
+          "parent": "cam"
+        },
+        {
+          "id": "horizon-glow",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1500,
+              26
+            ]
+          },
+          "fill": "#ff4fd8",
+          "blendMode": "add",
+          "transform": {
+            "position": [
+              640,
+              472
+            ],
+            "opacity": {
+              "expr": "linear(frame, 20, 60, 0, 1) * (70 + 15 * sin(time * 5))",
+              "value": 70
+            }
+          },
+          "effects": [
+            {
+              "type": "blur",
+              "radius": 14
+            }
+          ],
+          "parent": "cam"
+        },
+        {
+          "id": "floor0",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((0 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((0 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((0 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((0 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor1",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((1 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((1 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((1 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((1 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor2",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((2 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((2 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((2 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((2 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor3",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((3 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((3 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((3 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((3 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor4",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((4 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((4 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((4 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((4 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor5",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((5 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((5 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((5 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((5 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor6",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((6 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((6 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((6 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((6 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor7",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((7 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((7 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((7 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((7 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor8",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((8 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((8 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((8 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((8 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor9",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((9 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((9 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((9 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((9 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor10",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((10 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((10 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((10 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((10 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor11",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((11 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((11 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((11 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((11 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor12",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((12 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((12 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((12 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((12 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor13",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((13 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((13 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((13 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((13 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor14",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((14 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((14 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((14 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((14 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor15",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((15 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((15 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((15 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((15 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor16",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((16 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((16 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((16 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((16 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor17",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((17 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((17 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((17 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((17 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor18",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((18 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((18 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((18 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((18 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor19",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((19 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((19 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((19 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((19 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor20",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((20 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((20 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((20 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((20 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor21",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((21 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((21 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((21 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((21 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor22",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((22 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((22 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((22 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((22 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor23",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((23 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((23 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((23 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((23 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor24",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((24 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((24 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((24 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((24 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "floor25",
+          "type": "solid",
+          "size": [
+            1280,
+            2
+          ],
+          "color": {
+            "expr": "let z = 0.92 + ((((25 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nlinear(d, 0, 1, '#7a3bff', '#ff4fd8')",
+            "value": "#ff4fd8"
+          },
+          "transform": {
+            "position": {
+              "expr": "let z = 0.92 + ((((25 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[640, 470 + d * 250]",
+              "value": [
+                640,
+                720
+              ]
+            },
+            "scale": {
+              "expr": "let z = 0.92 + ((((25 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\n[100, max(50, d * 150)]",
+              "value": [
+                100,
+                100
+              ]
+            },
+            "opacity": {
+              "expr": "let z = 0.92 + ((((25 - frame * 0.11) % 26) + 26) % 26) / 0.9\nlet d = 1 / z\nclamp(d * 5, 0, 1) * layer('grid').opacity",
+              "value": 100
+            }
+          },
+          "parent": "cam"
         },
         {
           "id": "grid",
@@ -139,19 +1148,20 @@
             "opacity": {
               "keyframes": [
                 {
-                  "t": 10,
+                  "t": 6,
                   "v": 0,
                   "ease": "easeOut"
                 },
                 {
-                  "t": 40,
+                  "t": 30,
                   "v": 100
                 }
               ]
             }
           },
           "type": "image",
-          "asset": "grid"
+          "asset": "grid",
+          "parent": "cam"
         },
         {
           "id": "mountains",
@@ -162,7 +1172,8 @@
               0
             ]
           },
-          "type": "null"
+          "type": "null",
+          "parent": "cam"
         },
         {
           "id": "near-ridge",
@@ -267,17 +1278,1401 @@
               "plugin": "lines",
               "params": {
                 "spacing": 5,
-                "strength": 0.22,
-                "speed": 12
+                "strength": 0.25,
+                "speed": 18
               }
             },
             {
               "type": "glow",
-              "radius": 40,
+              "radius": {
+                "expr": "40 + 8 * sin(time * 5)",
+                "value": 40
+              },
               "color": "#ff4f8b",
-              "intensity": 0.8
+              "intensity": 0.9
             }
-          ]
+          ],
+          "parent": "cam"
+        },
+        {
+          "id": "star0",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.6363219618035116,
+              1.6363219618035116
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              0,
+              267
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 0.0)) * 24",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star1",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.1719714694525916,
+              2.1719714694525916
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              270,
+              193
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 7.3)) * 45",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star2",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.6611646498838275,
+              2.6611646498838275
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              422,
+              201
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 14.6)) * 42",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star3",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.3990121298465006,
+              2.3990121298465006
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              695,
+              176
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 21.9)) * 50",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star4",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.8233091796856882,
+              1.8233091796856882
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1045,
+              41
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 29.2)) * 88",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star5",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.1185520676516705,
+              1.1185520676516705
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              906,
+              181
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 36.5)) * 48",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star6",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              3.0292840066502262,
+              3.0292840066502262
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              875,
+              104
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 43.8)) * 70",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star7",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.128722018808463,
+              2.128722018808463
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1033,
+              16
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 51.1)) * 95",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star8",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.4162593176664133,
+              2.4162593176664133
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1182,
+              178
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 58.4)) * 49",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star9",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.99833515444693,
+              2.99833515444693
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              739,
+              264
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 65.7)) * 25",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star10",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.84177610242822,
+              2.84177610242822
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              476,
+              65
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 73.0)) * 81",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star11",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.6548070824028958,
+              1.6548070824028958
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              425,
+              22
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 80.3)) * 94",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star12",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              3.061975737224322,
+              3.061975737224322
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              548,
+              54
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 87.6)) * 84",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star13",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.9312744076975035,
+              2.9312744076975035
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              713,
+              193
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 94.9)) * 45",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star14",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.2333860512047012,
+              2.2333860512047012
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              75,
+              49
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 102.2)) * 86",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star15",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.424489780061175,
+              1.424489780061175
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              651,
+              89
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 109.5)) * 74",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star16",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.8040195792932154,
+              1.8040195792932154
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1163,
+              5
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 116.8)) * 99",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star17",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              3.0335653406724172,
+              3.0335653406724172
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              440,
+              169
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 124.1)) * 52",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star18",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.8923676983883455,
+              1.8923676983883455
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              659,
+              24
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 131.4)) * 93",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star19",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.932690644232878,
+              1.932690644232878
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              363,
+              73
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 138.7)) * 79",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star20",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.3508962400960254,
+              2.3508962400960254
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              426,
+              124
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 146.0)) * 65",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star21",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.0072409487363143,
+              2.0072409487363143
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              299,
+              261
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 153.3)) * 25",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star22",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.3955694493817026,
+              2.3955694493817026
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1105,
+              159
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 160.6)) * 55",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star23",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.515789079533792,
+              2.515789079533792
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              661,
+              115
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 167.9)) * 67",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star24",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.558109862896665,
+              2.558109862896665
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1203,
+              82
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 175.2)) * 77",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star25",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.7712933491781788,
+              1.7712933491781788
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              321,
+              142
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 182.5)) * 59",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star26",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.748386423917667,
+              2.748386423917667
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              423,
+              81
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 189.8)) * 77",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star27",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.802211638354795,
+              2.802211638354795
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1123,
+              14
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 197.1)) * 96",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star28",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.33785752036509,
+              1.33785752036509
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              99,
+              85
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 204.4)) * 76",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star29",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.4840120902676193,
+              1.4840120902676193
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              100,
+              298
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 211.7)) * 15",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star30",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.005634819718839,
+              2.005634819718839
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              809,
+              20
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 219.0)) * 94",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star31",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              3.0281160256956317,
+              3.0281160256956317
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              759,
+              19
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 226.3)) * 95",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star32",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.9474859925673744,
+              2.9474859925673744
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1132,
+              255
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 233.6)) * 27",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star33",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.6059274748926646,
+              1.6059274748926646
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1162,
+              205
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 240.9)) * 42",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star34",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.1672876470569928,
+              1.1672876470569928
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              13,
+              43
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 248.2)) * 88",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star35",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.5090278174304532,
+              1.5090278174304532
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              2,
+              153
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 255.5)) * 56",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star36",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.5125557033869232,
+              2.5125557033869232
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              949,
+              110
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 262.8)) * 68",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star37",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.5173572130116435,
+              1.5173572130116435
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              305,
+              252
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 270.1)) * 28",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star38",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.2604198472855705,
+              1.2604198472855705
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              479,
+              257
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 277.4)) * 27",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star39",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              3.008579832878234,
+              3.008579832878234
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              626,
+              0
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 284.7)) * 100",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star40",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.0461938547185594,
+              1.0461938547185594
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              815,
+              268
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 292.0)) * 23",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star41",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              3.1312217301368817,
+              3.1312217301368817
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1152,
+              29
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 299.3)) * 92",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star42",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.5857969958269025,
+              1.5857969958269025
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              724,
+              175
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 306.6)) * 50",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star43",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.2417037639029807,
+              2.2417037639029807
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              285,
+              34
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 313.9)) * 90",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star44",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.5415464372101924,
+              2.5415464372101924
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              67,
+              208
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 321.2)) * 41",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star45",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.072008250966672,
+              1.072008250966672
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              914,
+              113
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 328.5)) * 68",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star46",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.2876725945098664,
+              1.2876725945098664
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              141,
+              267
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 335.8)) * 24",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star47",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.0815340571485152,
+              1.0815340571485152
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              880,
+              256
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 343.1)) * 27",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star48",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              3.184024480257195,
+              3.184024480257195
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1130,
+              243
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 350.4)) * 30",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star49",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.9231240596264247,
+              1.9231240596264247
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1221,
+              206
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 357.7)) * 41",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star50",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.9408744130939595,
+              2.9408744130939595
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              318,
+              192
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 365.0)) * 45",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star51",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.890745009058502,
+              1.890745009058502
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              510,
+              39
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 372.3)) * 89",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star52",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.7731639985801486,
+              1.7731639985801486
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1135,
+              133
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 379.6)) * 62",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star53",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.7370497672525467,
+              1.7370497672525467
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              796,
+              195
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 386.9)) * 44",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star54",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.4369777932935293,
+              1.4369777932935293
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              928,
+              90
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 394.2)) * 74",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star55",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              3.1871238945923395,
+              3.1871238945923395
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              399,
+              294
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 401.5)) * 16",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star56",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              3.020303384596623,
+              3.020303384596623
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              809,
+              248
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 408.8)) * 29",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star57",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.2978577008926577,
+              1.2978577008926577
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              255,
+              162
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 416.1)) * 54",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star58",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              2.697083398838101,
+              2.697083398838101
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              637,
+              132
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 423.4)) * 62",
+              "value": 100
+            }
+          },
+          "parent": "cam"
+        },
+        {
+          "id": "star59",
+          "type": "shape",
+          "shape": {
+            "kind": "ellipse",
+            "size": [
+              1.4117321753929053,
+              1.4117321753929053
+            ]
+          },
+          "fill": "#fff4fb",
+          "transform": {
+            "position": [
+              1211,
+              108
+            ],
+            "opacity": {
+              "expr": "linear(frame, 0, 30, 0, 1) * (0.55 + 0.45 * noise(time * 2.5 + 430.7)) * 69",
+              "value": 100
+            }
+          },
+          "parent": "cam"
         },
         {
           "id": "sky",
@@ -308,11 +2703,48 @@
             }
           },
           "type": "image",
-          "asset": "sky"
+          "asset": "sky",
+          "parent": "cam"
+        },
+        {
+          "id": "cam",
+          "type": "null",
+          "transform": {
+            "anchor": [
+              640,
+              360
+            ],
+            "position": {
+              "expr": "let k = frame - 60\nvalue + (k > 0 && k < 18 ? [sin(k * 2.9), cos(k * 3.7)] * 16 * exp(-k * 0.28) : [0, 0])",
+              "value": [
+                640,
+                360
+              ]
+            },
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    100,
+                    100
+                  ],
+                  "ease": "easeInOut"
+                },
+                {
+                  "t": 150,
+                  "v": [
+                    105,
+                    105
+                  ]
+                }
+              ]
+            }
+          }
         }
       ],
       "motionBlur": {
-        "samples": 8,
+        "samples": 10,
         "shutter": 180
       }
     }

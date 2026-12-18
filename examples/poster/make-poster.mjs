@@ -53,12 +53,11 @@ const grid = pixels('Grid', 0, HORIZON, W, H - HORIZON, (x, y) => {
   // Ground plane in perspective: d is 0 at the horizon and 1 at the bottom edge; lines keep ~2 px on screen.
   const d = (y - HORIZON) / (H - HORIZON);
   if (d < 0.015) return null;
-  const z = 1 / d, dzdy = 1 / (d * d * (H - HORIZON));
-  const rows = 0.9, rowGap = 1 / (rows * dzdy); // px between across-lines here
-  const across = rowGap > 5 && Math.abs((((z * rows) % 1) + 1) % 1 - 0.5) > 0.5 - rows * dzdy * 1.1;
+  // Only the lines running into the distance are painted: the lines across are animated in Strata (animate.mjs),
+  // so the floor can rush toward the viewer.
   const cols = 4, u = (x - 640) / (d * 640), colGap = (d * 640) / cols;
   const along = colGap > 4 && Math.abs((((u * cols) % 1) + 1) % 1 - 0.5) > 0.5 - (cols * 1.1) / (d * 640);
-  if (!across && !along) return null;
+  if (!along) return null;
   const fade = Math.min(1, d * 6);
   return mix(hex('#2a0d3e'), mix(hex('#ff4fd8'), hex('#7a3bff'), 1 - d), fade);
 });
