@@ -2,6 +2,8 @@
 // compositor draws that canvas straight away, so a single renderer serves
 // every 3D layer (browsers cap live WebGL contexts at ~16).
 import * as THREE from 'three';
+import { isDeep, sizeBuffer, glToCanvas } from './depth.js';
+import { newCanvas } from './canvas.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
@@ -454,6 +456,7 @@ export async function render3d(key, L, lt, scale, env, times = null) {
   }
   const w = Math.max(1, Math.round(L.size[0] * scale)), h = Math.max(1, Math.round(L.size[1] * scale));
   r.setSize(w, h, false);
+  if (isDeep()) sizeBuffer(r.getContext(), r.domElement, w, h);
   r.toneMapping = { aces: THREE.ACESFilmicToneMapping, neutral: THREE.NeutralToneMapping, none: THREE.NoToneMapping }[L.toneMapping];
   r.toneMappingExposure = valueAt(L.exposure, lt);
   const dof = L.camera.dof;
@@ -463,7 +466,7 @@ export async function render3d(key, L, lt, scale, env, times = null) {
     r.setRenderTarget(null);
     r.clear();
     r.render(st.scene, st.camera);
-    return r.domElement;
+    return isDeep() ? glToCanvas(r.getContext(), r.domElement, w, h, newCanvas) : r.domElement;
   }
   // Off-screen path. The background is laid under the result as an exact color,
   // so tone mapping in the final pass leaves it alone (as in the direct path).
@@ -515,5 +518,5 @@ export async function render3d(key, L, lt, scale, env, times = null) {
   r.setRenderTarget(null);
   r.clear();
   r.render(q.scene, q.camera);
-  return r.domElement;
+  return isDeep() ? glToCanvas(r.getContext(), r.domElement, w, h, newCanvas) : r.domElement;
 }

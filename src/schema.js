@@ -296,6 +296,7 @@ export const sceneSchema = z.strictObject({
   $schema: z.string().optional(),
   version: z.literal(1),
   main: z.string(),
+  bitDepth: z.union([z.literal(8), z.literal(16)]).optional().describe('bits per channel while compositing: 8 (default) or 16 (half float, for smooth gradients without banding)'),
   assets: z.record(z.string(), asset).optional(),
   // Template controls (see controls.js); checked and filled in before the rest of the scene is validated.
   controls: z.record(z.string(), z.looseObject({ type: z.string(), default: z.unknown() })).optional(),

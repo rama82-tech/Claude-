@@ -8,6 +8,7 @@ import { drawContent, contentSize, contentBounds } from './layers.js';
 import { drawMesh } from './gl.js';
 import { puppetMesh } from '../puppet.js';
 import { newCanvas } from './canvas.js';
+import { setDepth } from './depth.js';
 import { beginAccum } from './accum.js';
 import { applyEffects, setPlugins } from './effects.js';
 import { applyMasks, applyMatte } from './masks.js';
@@ -74,6 +75,7 @@ export function setScene(s) {
 }
 
 export async function init(s, m) {
+  setDepth(s.bitDepth ?? 8);
   scene = compileScene(s, { contentSize: (L) => contentSize(L, env) });
   manifest = m;
   setPlugins(m.assets);
@@ -320,6 +322,19 @@ export async function renderComp(compId, f, scale = 1, opts = {}) {
     ctx.globalCompositeOperation = 'source-over';
   }
   return out;
+}
+
+/**
+ * One frame as raw half-float RGBA (straight alpha, 8 bytes a pixel), base64: for deep (16-bit) output, so nothing
+ * is rounded to 8 bits on the way to ffmpeg.
+ */
+export async function renderRaw(frame, scale = 1) {
+  const c = await renderComp(scene.main, frame, scale);
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height, { pixelFormat: 'rgba-float16' }).data;
+  const bytes = new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
 }
 
 export async function renderPng(frame, scale = 1) {

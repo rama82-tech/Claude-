@@ -105,6 +105,12 @@ export async function openEngine(rawScene, { baseDir = process.cwd() } = {}) {
         return decode(await page.evaluate(([f, s]) => window.strata.renderPng(f, s), [frame, scale]));
       } catch (e) { throw fail(e); }
     },
+    /** One frame as raw half-float RGBA (rgbaf16le), for scenes with bitDepth 16. */
+    async renderRaw(frame, { scale = 1 } = {}) {
+      try {
+        return Buffer.from(await page.evaluate(([f, s]) => window.strata.renderRaw(f, s), [frame, scale]), 'base64');
+      } catch (e) { throw fail(e); }
+    },
     /** One PNG grid of the given frames, each labelled with its frame number. */
     async contactSheet(frames, { scale = 0.5, columns } = {}) {
       try {

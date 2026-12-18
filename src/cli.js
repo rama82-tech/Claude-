@@ -18,7 +18,8 @@ const HELP = `strata — motion graphics from JSON scenes
 Usage:
   strata validate <scene.json>
   strata preview  <scene.json> [--frames 0,30,60] [--out DIR] [--scale 0.5] [--no-sheet]
-  strata render   <scene.json> -o <out.mp4|.webm|.mov|.gif|dir/> [--from N] [--to N] [--scale 1]
+  strata render   <scene.json> -o <out.mp4|.webm|.mov|.gif|dir/> [--from N] [--to N] [--scale 1] [--exr]
+                  (with "bitDepth": 16: dir/ gets 16-bit PNGs, or OpenEXR with --exr; .mov is 10-bit)
   strata track    <scene.json> --layer <video layer id> --at x,y [--from N] [--to N] [--name track1]
                   [--comp id] [--patch 31] [--search 40]
                   follow a point in a video; writes its path into the scene as a null layer
@@ -84,6 +85,7 @@ async function main(argv) {
       feather: { type: 'string' },
       threshold: { type: 'string' },
       cutout: { type: 'string' },
+      exr: { type: 'boolean' },
       matte: { type: 'string' },
       grow: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
@@ -252,11 +254,11 @@ async function main(argv) {
     baseDir, output: resolve(o.out) + (o.out.endsWith('/') ? '/' : ''),
     from: o.from !== undefined ? Number(o.from) : undefined,
     to: o.to !== undefined ? Number(o.to) : undefined,
-    scale: o.scale ? Number(o.scale) : 1,
+    scale: o.scale ? Number(o.scale) : 1, frames: o.exr ? 'exr' : 'png',
     onProgress: tty ? (d, t) => process.stderr.write(`\rrendering ${d}/${t}`) : undefined,
   });
   if (tty) process.stderr.write('\n');
-  console.log(`wrote ${r.output} (${r.format}, ${r.frames} frames, ${((Date.now() - started) / 1000).toFixed(1)}s)`);
+  console.log(`wrote ${r.output} (${r.format}${r.bitDepth === 16 ? ', 16-bit' : ''}, ${r.frames} frames, ${((Date.now() - started) / 1000).toFixed(1)}s)`);
   return 0;
 }
 

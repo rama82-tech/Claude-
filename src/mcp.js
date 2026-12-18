@@ -86,19 +86,20 @@ server.registerTool('preview_frames', {
 
 server.registerTool('render_video', {
   title: 'Render video',
-  description: 'Renders the main composition to a file. Format from the extension: .mp4 (H.264), .webm (VP9 with alpha), .mov (ProRes 4444 with alpha), .gif, or a directory ending in "/" for PNG frames.',
+  description: 'Renders the main composition to a file. Format from the extension: .mp4 (H.264), .webm (VP9 with alpha), .mov (ProRes 4444 with alpha), .gif, or a directory ending in "/" for PNG frames. With "bitDepth": 16 in the scene, frames are 16-bit PNG (or EXR), .mov is 10-bit, and 8-bit formats are dithered so gradients do not band.',
   inputSchema: {
     ...sceneInput,
     output: z.string().describe('Output path.'),
     from: z.number().int().optional().describe('First frame (inclusive), default 0.'),
     to: z.number().int().optional().describe('Last frame (exclusive), default duration.'),
     scale: z.number().positive().optional().describe('Render scale, default 1.'),
+    exr: z.boolean().optional().describe('With a directory output and "bitDepth": 16: write OpenEXR (half float) frames instead of 16-bit PNGs.'),
   },
-}, guard(async ({ output, from, to, scale, ...args }) => {
+}, guard(async ({ output, from, to, scale, exr, ...args }) => {
   const { raw, baseDir } = await getScene(args);
   const started = Date.now();
   const out = resolve(output) + (output.endsWith('/') ? '/' : '');
-  const r = await renderScene(raw, { baseDir, output: out, from, to, scale });
+  const r = await renderScene(raw, { baseDir, output: out, from, to, scale, frames: exr ? 'exr' : 'png' });
   return text(`wrote ${r.output} (${r.format}, ${r.frames} frames, ${((Date.now() - started) / 1000).toFixed(1)}s)`);
 }));
 

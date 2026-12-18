@@ -2,6 +2,7 @@
 // passes (keying) and textured triangle meshes (puppet warping). One shared
 // context; results come back as ordinary 2D canvases.
 import { newCanvas } from './canvas.js';
+import { texImage, sizeBuffer, glToCanvas } from './depth.js';
 
 let gl = null, glCanvas = null, quad = null, meshBuf = null, meshIdx = null, srcTex = null;
 const programs = new Map();
@@ -58,12 +59,11 @@ function upload(canvas, premultiplied, smooth) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiplied);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  texImage(gl, canvas);
 }
 
 function target(w, h) {
-  glCanvas.width = w;
-  glCanvas.height = h;
+  sizeBuffer(gl, glCanvas, w, h);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, w, h);
   gl.disable(gl.BLEND);
@@ -72,9 +72,7 @@ function target(w, h) {
 }
 
 function readBack(w, h) {
-  const out = newCanvas(w, h);
-  out.getContext('2d').drawImage(glCanvas, 0, 0);
-  return out;
+  return glToCanvas(gl, glCanvas, w, h, newCanvas);
 }
 
 function setUniforms(p, uniforms) {

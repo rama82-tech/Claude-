@@ -2,8 +2,9 @@
 // premultiplied), added into a half-float buffer with a weight each, and the
 // sum is drawn back into a 2D canvas. No pixel readback to JavaScript.
 import { newCanvas } from './canvas.js';
+import { texImage, sizeBuffer, isDeep, glToCanvas } from './depth.js';
 
-let gl = null, glCanvas = null, addProg, outProg, srcTex, accTex, fbo, size = [0, 0];
+let gl = null, glCanvas = null, addProg, outProg, srcTex, accTex, fbo, size = [0, 0], sizedDeep = null;
 
 const VERT = `#version 300 es
 in vec2 p; out vec2 uv;
@@ -55,10 +56,10 @@ function init() {
 }
 
 function resize(w, h) {
-  if (size[0] === w && size[1] === h) return;
+  if (size[0] === w && size[1] === h && sizedDeep === isDeep()) return;
   size = [w, h];
-  glCanvas.width = w;
-  glCanvas.height = h;
+  sizedDeep = isDeep();
+  sizeBuffer(gl, glCanvas, w, h);
   gl.bindTexture(gl.TEXTURE_2D, accTex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -80,7 +81,7 @@ export function beginAccum(w, h) {
       gl.bindTexture(gl.TEXTURE_2D, srcTex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      texImage(gl, canvas);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.viewport(0, 0, w, h);
       gl.useProgram(addProg);
@@ -100,9 +101,7 @@ export function beginAccum(w, h) {
       gl.bindTexture(gl.TEXTURE_2D, accTex);
       gl.uniform1i(gl.getUniformLocation(outProg, 'acc'), 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      const out = newCanvas(w, h);
-      out.getContext('2d').drawImage(glCanvas, 0, 0);
-      return out;
+      return glToCanvas(gl, glCanvas, w, h, newCanvas);
     },
   };
 }
