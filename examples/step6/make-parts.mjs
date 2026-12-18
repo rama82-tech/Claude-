@@ -1,83 +1,128 @@
-// Step 6 demo, part 1: the pieces of a small cinema night's programme.
-//   sky.json / sky16.json  the cover: a dusk sky, graded, composited at 8 and at 16 bits per channel
-//   card.json              one film card (a template: number, title, director, minutes, photo)
-//   programme.csv          the six films, one row each (titles with a line break are quoted, as CSV allows)
-//   edit.json              a short cut of the step 5 footage under a title, for the timeline export
+// Step 6 demo, part 1. The job: launch ads for a water bottle that comes in six colours.
+//   ad.json        the 5-second ad, a template: colour name, coat colour, backdrop, price
+//   colours.csv    the six colourways, one row each (strata batch renders one ad per row)
+//   grade.json     the Slate ad with a contrast grade on top; grade16.json is the same at 16 bits per channel
+//   edit.json      a short cut for the editor: footage, then the packshot and name as graphics
+//   lineup.json    all six bottles in one shot, for the end of the case study
+// The product and its name are made up for this demo.
 import { writeFileSync } from 'node:fs';
+import { resolveControls } from '../../src/controls.js';
 
-const k = (...pairs) => ({ keyframes: pairs.map(([t, v, ease]) => ({ t, v, ...(ease ? { ease } : {}) })) });
-export const PAPER = '#efe9de', INK = '#161514', RED = '#d9412b';
+const k = (...p) => ({ keyframes: p.map(([t, v, ease]) => ({ t, v, ...(ease ? { ease } : {}) })) });
 const fonts = {
-  abril: { type: 'font', src: 'fonts/AbrilFatface.ttf', family: 'Abril Fatface', weight: 400 },
-  inter: { type: 'font', src: 'fonts/Inter-Regular.otf', family: 'Inter', weight: 400 },
-  interSemi: { type: 'font', src: 'fonts/Inter-SemiBold.otf', family: 'Inter', weight: 600 },
-  mono: { type: 'font', src: 'fonts/JetBrainsMono-Regular.ttf', family: 'JetBrains Mono', weight: 400 },
+  serif: { type: 'font', src: 'fonts/SourceSerif4-Regular.ttf', family: 'Source Serif 4', weight: 400 },
+  sans: { type: 'font', src: 'fonts/DMSans-Regular.ttf', family: 'DM Sans', weight: 400 },
+  sansMed: { type: 'font', src: 'fonts/DMSans-Medium.ttf', family: 'DM Sans', weight: 500 },
 };
 
-// -- the cover sky: an underexposed dusk (soft bands of colour, a hill line) whose exposure is lifted in the grade
-const band = (id, color, y, h, drift) => ({
-  id, type: 'shape', shape: { kind: 'rect', size: [2200, h] }, fill: color,
-  transform: { position: k([0, [640, y]], [239, [640, y - drift]]) }, effects: [{ type: 'blur', radius: 150 }],
-});
-const sky = {
-  version: 1, main: 'sky',
-  compositions: {
-    light: { width: 1280, height: 720, fps: 30, duration: 240, background: '#04061a', layers: [
-      { id: 'hill', type: 'shape', shape: { kind: 'path', d: 'M0 720 L0 640 C 180 610 330 618 470 632 C 640 650 760 600 930 596 C 1080 592 1190 620 1280 612 L1280 720 Z' }, fill: '#0b0a10', transform: { anchor: [0, 0], position: [0, 0] } },
-      band('horizon', '#6b4426', 700, 160, 10),
-      band('rose', '#4b2a33', 600, 260, 16),
-      band('violet', '#1f1a37', 430, 360, 22),
-      band('blue', '#0c1132', 210, 420, 26),
-    ] },
-    sky: { width: 1280, height: 720, fps: 30, duration: 240, layers: [
-      { id: 'graded', type: 'precomp', composition: 'light', effects: [{ type: 'adjust', brightness: k([60, 100, 'easeInOut'], [130, 255]), contrast: k([60, 100, 'easeInOut'], [130, 112]), saturation: 115 }] },
-    ] },
-  },
-};
-writeFileSync('sky.json', JSON.stringify(sky, null, 2));
-writeFileSync('sky16.json', JSON.stringify({ ...sky, bitDepth: 16 }, null, 2));
+export const COLOURS = [
+  { colour: 'Sage', coat: '#8a9a7b', backdrop: '#dfe3d6', price: '€34' },
+  { colour: 'Clay', coat: '#b86a4d', backdrop: '#efdcd1', price: '€34' },
+  { colour: 'Slate', coat: '#4d5560', backdrop: '#d8dbdf', price: '€34' },
+  { colour: 'Sand', coat: '#d6c29f', backdrop: '#f1ebdf', price: '€34' },
+  { colour: 'Lake', coat: '#40708f', backdrop: '#d5e0e8', price: '€36' },
+  { colour: 'Ink', coat: '#23262b', backdrop: '#d9d8d4', price: '€36' },
+];
 
-// -- the film card: photo on the left, the type set on paper on the right
-writeFileSync('card.json', JSON.stringify({
-  version: 1, main: 'card',
-  assets: { ...fonts, photo: { type: 'image', src: { control: 'photo' } } },
+/** One bottle with its base at y = 0: powder-coated body, steel base and neck, matte cap with a carry loop. */
+function bottle(id, coat, { position = [0, 0, 0], rotation = [0, 0, 0] } = {}) {
+  const steel = { color: '#c9ccd1', metalness: 1, roughness: 0.28 };
+  const paint = { type: 'physical', color: coat, roughness: 0.62, clearcoat: 0.15 };
+  const black = { color: '#1d1f22', roughness: 0.7 };
+  const part = (p, geometry, material, y, extra = {}) => ({ id: `${id}-${p}`, parent: id, geometry, material, position: [0, y, 0], castShadow: true, ...extra });
+  return [
+    { id, position, rotation },
+    part('base', { type: 'cylinder', radiusTop: 0.5, radiusBottom: 0.48, height: 0.12 }, steel, 0.06),
+    part('body', { type: 'cylinder', radiusTop: 0.5, radiusBottom: 0.5, height: 2.0 }, paint, 1.12),
+    part('shoulder', { type: 'sphere', radius: 0.5 }, paint, 2.12, { scale: [1, 0.5, 1] }),
+    part('neck', { type: 'cylinder', radiusTop: 0.3, radiusBottom: 0.3, height: 0.2 }, steel, 2.42),
+    part('cap', { type: 'cylinder', radiusTop: 0.33, radiusBottom: 0.34, height: 0.34 }, black, 2.68),
+    part('loop', { type: 'torus', radius: 0.17, tube: 0.05 }, black, 2.92),
+  ];
+}
+
+const floor = (opacity = 0.22) => ({ id: 'floor', geometry: { type: 'plane', size: [40, 40] }, material: { type: 'shadow', opacity }, rotation: [-90, 0, 0], receiveShadow: true });
+const studio = {
+  environment: { preset: 'studio', intensity: 0.7 }, toneMapping: 'neutral',
+  // a soft key from above (a short shadow), a rim from behind on the right, a little fill
+  lights: [{ type: 'directional', position: [-3, 10, 4], intensity: 2.1, castShadow: true }, { type: 'directional', position: [5, 3, -4], intensity: 1.3 }, { type: 'ambient', intensity: 0.3 }],
+};
+// soft studio light on the backdrop: lighter behind the product, falling off to the corners
+const falloff = (size, position, opacity) => ({ id: 'falloff', type: 'shape', shape: { kind: 'ellipse', size }, fill: '#ffffff', transform: { position, opacity }, effects: [{ type: 'blur', radius: 240 }] });
+
+// -- the ad: 1080x1080, five seconds
+const ink = '#1b1c1e';
+const ad = {
+  version: 1, main: 'ad', assets: fonts,
   controls: {
-    no: { type: 'text', default: '01', label: 'Running order' },
-    title: { type: 'text', default: 'Launch Window', label: 'Film title (a line break is allowed)' },
-    director: { type: 'text', default: 'Ada Ferreira' },
-    minutes: { type: 'number', default: 12, min: 1, max: 60 },
-    photo: { type: 'image', default: 'photos/1.jpg', label: 'A 5:6 still, 600x720' },
+    colour: { type: 'text', default: 'Sage', label: 'Colour name' },
+    coat: { type: 'color', default: '#8a9a7b', label: 'Bottle colour' },
+    backdrop: { type: 'color', default: '#dfe3d6', label: 'Backdrop colour' },
+    price: { type: 'text', default: '€34' },
   },
-  compositions: { card: { width: 640, height: 360, fps: 30, duration: 45, background: PAPER, layers: [
-    { id: 'no', type: 'text', text: '{{no}}', fontFamily: 'JetBrains Mono', fontSize: 14, color: RED, align: 'left', transform: { position: [336, 52], opacity: k([6, 0], [12, 100]) } },
-    { id: 'rule', type: 'solid', color: INK, size: [272, 1], transform: { anchor: [0, 0], position: [336, 66], scale: k([4, [0, 100], 'easeOut'], [18, [100, 100]]) } },
-    { id: 'title', type: 'text', text: '{{title}}', fontFamily: 'Abril Fatface', fontSize: 38, lineHeight: 1.05, color: INK, align: 'left',
-      transform: { position: k([8, [336, 124], 'easeOut'], [22, [336, 116]]), opacity: k([8, 0], [16, 100]) } },
-    { id: 'director', type: 'text', text: 'Directed by {{director}}', fontFamily: 'Inter', fontSize: 15, color: INK, align: 'left', transform: { position: [336, 300], opacity: k([14, 0], [22, 100]) } },
-    { id: 'minutes', type: 'text', text: '{{minutes}} min', fontFamily: 'JetBrains Mono', fontSize: 13, color: '#6d665d', align: 'left', transform: { position: [336, 324], opacity: k([16, 0], [24, 100]) } },
-    // the photo is revealed top to bottom by a mask, like a print coming out
-    { id: 'photo', type: 'image', asset: 'photo', masks: [{ path: { kind: 'rect', size: k([0, [600, 0], 'easeInOut'], [16, [600, 1440]]), position: [300, 0] } }],
-      transform: { anchor: [0, 0], position: [0, 0], scale: [50, 50] } },
+  compositions: { ad: { width: 1080, height: 1080, fps: 30, duration: 150, background: { control: 'backdrop' }, layers: [
+    { id: 'name', type: 'text', text: 'Field Bottle', fontFamily: 'DM Sans', fontWeight: 500, fontSize: 40, color: ink, align: 'left',
+      transform: { position: k([6, [72, 124], 'easeOut'], [30, [72, 116]]), opacity: k([6, 0], [24, 100]) } },
+    { id: 'spec', type: 'text', text: '750 ml, double-wall steel.\nCold for 24 hours.', fontFamily: 'DM Sans', fontSize: 26, lineHeight: 1.4, color: ink, align: 'left',
+      transform: { position: k([14, [72, 176], 'easeOut'], [38, [72, 168]]), opacity: k([14, 0], [32, 75]) } },
+    { id: 'colour', type: 'text', text: '{{colour}}', fontFamily: 'Source Serif 4', fontSize: 96, color: ink, align: 'left',
+      transform: { position: k([40, [72, 990], 'easeOut'], [66, [72, 972]]), opacity: k([40, 0], [58, 100]) } },
+    { id: 'price', type: 'text', text: '{{price}}', fontFamily: 'DM Sans', fontWeight: 500, fontSize: 40, color: ink, align: 'right',
+      transform: { position: [1008, 966], opacity: k([52, 0], [68, 100]) } },
+    { id: 'stage', type: 'scene3d', ...studio,
+      camera: { position: k([0, [-1.0, 1.75, 9.4], 'easeInOut'], [149, [-0.7, 1.6, 8.5]]), target: [-0.75, 1.45, 0], fov: 32 },
+      objects: [floor(), ...bottle('bottle', { control: 'coat' }, { rotation: k([0, [0, -40, 0], 'easeInOut'], [149, [0, 25, 0]]) })] },
+    falloff([1000, 820], [600, 470], 50),
   ] } },
-}, null, 2));
-writeFileSync('programme.csv', [
-  'no,title,director,minutes,photo',
-  '01,Launch Window,Ada Ferreira,12,photos/1.jpg',
-  '02,"Ten Thousand\nLights",Okon Bassey,9,photos/2.jpg',
-  '03,"The Cat\nWho Stayed",Lena Voss,7,photos/3.jpg',
-  '04,Second Cup,Mateo Ruiz,11,photos/4.jpg',
-  '05,Last Bus,Hana Kurata,14,photos/5.jpg',
-  '06,Suit Up,Priya Nair,8,photos/6.jpg',
-].join('\n') + '\n');
+};
+writeFileSync('ad.json', JSON.stringify(ad, null, 2));
+writeFileSync('colours.csv', ['colour,coat,backdrop,price', ...COLOURS.map((c) => [c.colour, c.coat, c.backdrop, c.price].join(','))].join('\n') + '\n');
 
-// -- the cut for the editor handoff: the step 5 shot, then its clean plate, a title over the join
+// -- the grade: the Slate ad with its backdrop plate taken low-key, darker and with much more contrast. The bottle
+// and copy sit on top, ungraded. The plate's soft light is a gradient a few levels deep, so 8 bits band once stretched.
+const slate = resolveControls(ad, COLOURS[2]).scene.compositions.ad;
+const { layers: adLayers, background: plateColour, ...size } = slate;
+const grade = {
+  version: 1, main: 'graded', assets: fonts,
+  compositions: {
+    plate: { ...size, background: plateColour, layers: adLayers.filter((l) => l.id === 'falloff') },
+    graded: { ...size, layers: [
+      ...adLayers.filter((l) => l.id !== 'falloff'),
+      { id: 'plate', type: 'precomp', composition: 'plate', effects: [{ type: 'adjust', brightness: k([10, 100, 'easeInOut'], [60, 58]), contrast: k([10, 100, 'easeInOut'], [60, 300]) }] },
+    ] },
+  },
+};
+writeFileSync('grade.json', JSON.stringify(grade, null, 2));
+writeFileSync('grade16.json', JSON.stringify({ ...grade, bitDepth: 16 }, null, 2));
+
+// -- the cut for the editor: two shots of the plaza at night, then the packshot end card wipes in over them.
+// The footage goes to the edit as clips; the card, bottle and copy go as one graphics track with alpha.
+const clay = COLOURS[1];
 writeFileSync('edit.json', JSON.stringify({
   version: 1, main: 'edit',
-  assets: { abril: fonts.abril, shot: { type: 'video', src: '../cleanup/plate.mp4' }, clean: { type: 'video', src: '../cleanup/plate-clean.mp4' } },
+  assets: { ...fonts, plaza: { type: 'video', src: '../cleanup/plate-clean.mp4' } },
   compositions: { edit: { width: 960, height: 540, fps: 30, duration: 150, background: '#000000', layers: [
-    { id: 'title', type: 'text', text: 'Last Bus', fontFamily: 'Abril Fatface', fontSize: 64, color: PAPER, align: 'left', in: 20, out: 130, startOffset: 20,
-      transform: { position: [56, 480], opacity: k([0, 0], [10, 100], [100, 100], [110, 0]) } },
-    { id: 'clean', name: 'clean plate', type: 'video', asset: 'clean', in: 75, startOffset: 60 },
-    { id: 'shot', name: 'shot', type: 'video', asset: 'shot', out: 75, startOffset: -10 },
+    { id: 'title', type: 'text', text: 'Field Bottle', fontFamily: 'DM Sans', fontWeight: 500, fontSize: 32, color: ink, align: 'left', in: 108, startOffset: 108,
+      transform: { position: k([0, [56, 92], 'easeOut'], [18, [56, 86]]), opacity: k([0, 0], [14, 100]) } },
+    { id: 'colour', type: 'text', text: clay.colour, fontFamily: 'Source Serif 4', fontSize: 72, color: ink, align: 'left', in: 116, startOffset: 116,
+      transform: { position: k([0, [56, 488], 'easeOut'], [20, [56, 478]]), opacity: k([0, 0], [16, 100]) } },
+    { id: 'pack', type: 'scene3d', ...studio, in: 100, startOffset: 100,
+      camera: { position: [0, 1.6, 7.6], target: [-1.6, 1.45, 0], fov: 32 },
+      objects: [floor(), ...bottle('bottle', clay.coat, { position: k([0, [3.5, 0, 0], 'easeOut'], [22, [0, 0, 0]]), rotation: k([0, [0, -80, 0], 'easeOut'], [50, [0, 15, 0]]) })] },
+    { id: 'card', type: 'solid', color: clay.backdrop, size: [960, 540], in: 96, startOffset: 96,
+      transform: { anchor: [0, 0], position: k([0, [960, 0], 'easeInOut'], [16, [0, 0]]) } },
+    { id: 'second', name: 'plaza, start of take', type: 'video', asset: 'plaza', in: 54, out: 120, startOffset: 54 },
+    { id: 'first', name: 'plaza, end of take', type: 'video', asset: 'plaza', out: 54, startOffset: -36 },
+  ] } },
+}, null, 2));
+
+// -- the lineup: six bottles on one floor, the camera drifting along them
+writeFileSync('lineup.json', JSON.stringify({
+  version: 1, main: 'lineup',
+  compositions: { lineup: { width: 1280, height: 720, fps: 30, duration: 120, background: '#e9e6de', layers: [
+    { id: 'stage', type: 'scene3d', ...studio,
+      camera: { position: k([0, [-0.6, 2.0, 10.8], 'easeInOut'], [119, [0.6, 1.9, 10.3]]), target: k([0, [-0.2, 1.55, -0.3], 'easeInOut'], [119, [0.2, 1.5, -0.3]]), fov: 30 },
+      objects: [floor(), ...COLOURS.flatMap((c, i) => bottle(`b${i}`, c.coat, { position: [(i - 2.5) * 1.35, 0, (i % 2) * -0.6], rotation: [0, -20 + 9 * i, 0] }))] },
+    falloff([1300, 700], [640, 330], 55),
   ] } },
 }, null, 2));

@@ -1,127 +1,142 @@
 // Step 6 demo reel, as a Strata script: `strata run make.mjs` (build.sh runs it).
-// The reel is the programme of a small cinema night, "Night Shorts":
-//   cover   an underexposed dusk is lifted in the grade; a wipe compares it composited at 8 and at 16 bits
-//   page 2  the running order, typeset from programme.csv, and the six film cards batch-rendered from it
-//   page 3  the cut of one film as it goes to an editor: the picture, and its tracks drawn from edit.otio
-//   back    the cover again
+// A case study of one job: launch ads for a water bottle (made up for this demo) in six colours.
+// Set on warm ivory with near-black ink and one clay accent; a serif for headlines, a plain sans for the rest,
+// pictures in rounded frames.
+//   1 brief     the job, and the ad template with the values of its controls
+//   2 versions  the six ads, batch-rendered from colours.csv
+//   3 grade     the graded master, composited at 8 and at 16 bits, compared with a wipe
+//   4 handoff   the cut as it goes to an editor: the picture, and its tracks drawn from edit.otio
+//   5 lineup    the six bottles together
 import { readFileSync } from 'node:fs';
+const IVORY = '#f0eee6', CARD = '#faf9f5', INK = '#141413', MUTED = '#87867f', LINE = '#d9d6cc', CLAY = '#d97757';
 
 export default async ({ strata }) => {
   const W = 1280, H = 720, fps = 30;
-  const PAPER = '#efe9de', INK = '#161514', GREY = '#6d665d', RED = '#d9412b';
+  const SERIF = 'Source Serif 4', SANS = 'DM Sans', MONO = 'JetBrains Mono';
   const k = (...pairs) => ({ keyframes: pairs.map(([t, v, ease]) => ({ t, v, ...(ease ? { ease } : {}) })) });
   const span = (start, len) => ({ in: start, out: start + len, startOffset: start });
+  const rise = (a = 0) => ({ opacity: k([a, 0], [a + 16, 100]) });
   const text = (id, t, font, size, color, x, y, extra = {}) => ({ id, type: 'text', text: t, fontFamily: font, fontSize: size, color, align: 'left', ...extra, transform: { position: [x, y], ...(extra.transform ?? {}) } });
-  const rule = (id, x, y, w, extra = {}) => ({ id, type: 'solid', color: INK, size: [w, 1], ...extra, transform: { anchor: [0, 0], position: [x, y], ...(extra.transform ?? {}) } });
+  const rule = (id, x, y, w, extra = {}) => ({ id, type: 'solid', color: LINE, size: [w, 1], ...extra, transform: { anchor: [0, 0], position: [x, y], ...(extra.transform ?? {}) } });
+  // a square 1080 px video shown at `size` px with its top-left at [x, y] and rounded corners
+  const framed = (id, asset, x, y, size, t, extra = {}) => {
+    const s = (100 * size) / 1080;
+    return { id, type: 'video', asset, ...t, masks: [{ path: { kind: 'rect', size: [1080, 1080], position: [540, 540], radius: (16 * 100) / s } }],
+      ...extra, transform: { anchor: [0, 0], position: [x, y], scale: [s, s], ...(extra.transform ?? {}) } };
+  };
 
-  const A = 0, B = 225, C = B + 245, D = C + 245, END = D + 75;
+  const rows = strata.parseCsv(readFileSync('colours.csv', 'utf8'));
+  const A = 0, B = 150, C = 300, D = 450, E = 690, END = 820;
   const layers = [];
   const add = (...ls) => layers.push(...ls);
+  const page = (n, start, len, right) => [
+    text(`mast${n}`, 'Field Bottle, launch', SERIF, 24, INK, 72, 74, span(start, len)),
+    { ...text(`right${n}`, right, SANS, 14, MUTED, 1208, 72, span(start, len)), align: 'right' },
+    { ...text(`folio${n}`, `${n} / 5`, SANS, 13, MUTED, 1208, 690, span(start, len)), align: 'right' },
+    rule(`top${n}`, 72, 96, 1136, span(start, len)),
+  ];
 
-  // ---- back cover: the lifted dusk, the title again
+  // ---- 5 lineup: the six bottles together
   add(
-    text('backTitle', 'Night Shorts', 'Abril Fatface', 120, PAPER, 72, 560, span(D, END - D)),
-    text('backWhen', 'Friday, 9 pm', 'Inter', 20, PAPER, 76, 650, span(D, END - D)),
-    { id: 'backSky', type: 'video', asset: 'sky16', in: D, out: END, startOffset: D - 160 },
+    { ...text('lineCap', 'Field Bottle, in six colours.', SERIF, 26, INK, W / 2, 690, { ...span(E, END - E), transform: rise(30) }), align: 'center' },
+    { id: 'lineup', type: 'video', asset: 'lineup', ...span(E, END - E), masks: [{ path: { kind: 'rect', size: [1280, 720], position: [640, 360], radius: 26 } }],
+      transform: { anchor: [0, 0], position: [96, 36], scale: [85, 85], opacity: k([0, 0], [14, 100]) } },
   );
 
-  // ---- page 3: the cut as it goes to an editor
+  // ---- 4 handoff: the cut as it goes to an editor
   const otio = JSON.parse(readFileSync('edit.otio', 'utf8'));
-  const LEN = 150, X0 = 136, X1 = 1216, px = (f) => X0 + ((X1 - X0) * f) / LEN;
-  const CUT = C + 24;
+  const LEN = 150, X0 = 132, X1 = 1208, px = (f) => X0 + ((X1 - X0) * f) / LEN;
+  const CUT = D + 24;
+  add(...page(4, D, E - D, 'Handoff'));
   otio.tracks.children.forEach((tr, i) => {
-    const y = 640 - 44 * i;
-    add(text(`trk${i}`, `V${i + 1}`, 'JetBrains Mono', 13, GREY, 64, y + 5, span(C, D - C)));
+    const y = 650 - 42 * i;
+    add(text(`trk${i}`, `V${i + 1}`, SANS, 13, MUTED, 72, y + 5, span(D, E - D)));
     let at = 0;
     for (const c of tr.children) {
       const d = c.source_range.duration.value;
       if (c.OTIO_SCHEMA.startsWith('Clip')) {
-        const src = c.source_range.start_time.value, w = px(d) - X0 - 3;
+        const src = c.source_range.start_time.value, w = px(d) - px(0) - 4;
         const graphics = c.name === 'Graphics';
-        const appear = { opacity: k([10 + 5 * i, 0], [18 + 5 * i, 100]) };
-        add(text(`cn${i}${at}`, graphics ? 'title (ProRes 4444 with alpha)' : c.name, 'Inter', 13, INK, px(at) + 10, y + 5, { ...span(C, D - C), transform: appear }));
-        if (!graphics) add(text(`cs${i}${at}`, `source ${src}–${src + d}`, 'JetBrains Mono', 11, GREY, px(at) + w - 112, y + 5, { ...span(C, D - C), transform: appear }));
-        add({ id: `c${i}${at}`, type: 'shape', shape: { kind: 'rect', size: [w, 30] }, fill: graphics ? '#f1cfc6' : '#e2d9c9', stroke: { color: INK, width: 1 }, ...span(C, D - C),
-          transform: { anchor: [-w / 2, 0], position: [px(at) + 1, y], scale: k([4 + 5 * i, [0, 100], 'easeOut'], [22 + 5 * i, [100, 100]]) } });
+        add(text(`cn${i}${at}`, graphics ? 'End card, bottle and copy: ProRes 4444 with alpha' : c.name[0].toUpperCase() + c.name.slice(1), SANS, 13, INK, px(at) + 12, y + 5, { ...span(D, E - D), transform: rise(12 + 6 * i) }));
+        if (!graphics) add({ ...text(`cs${i}${at}`, `frames ${src}–${src + d}`, SANS, 12, MUTED, px(at) + w - 10, y + 5, { ...span(D, E - D), transform: rise(12 + 6 * i) }), align: 'right' });
+        add({ id: `c${i}${at}`, type: 'shape', shape: { kind: 'rect', size: [w, 30], radius: 8 }, fill: graphics ? '#ecc7b6' : '#e3dacc', ...span(D, E - D),
+          transform: { anchor: [-w / 2, 0], position: [px(at) + 2, y], scale: k([6 + 6 * i, [0, 100], 'easeInOut'], [34 + 6 * i, [100, 100]]) } });
       }
       at += d;
     }
   });
   add(
-    { id: 'playhead', type: 'solid', color: RED, size: [2, 150], ...span(CUT, LEN), transform: { anchor: [0, 0], position: k([0, [X0, 540]], [LEN, [X1, 540]]) } },
-    text('handoffBody', 'The cut leaves Strata as an edit, not a\nflattened movie. The footage stays as clips\nwith their in and out points, so the editor\ncan still trim and grade it. The title comes\nalong as one transparent ProRes track.', 'Inter', 17, INK, 724, 196, { ...span(C, D - C), lineHeight: 1.5 }),
-    text('handoffFiles', 'edit.otio      OpenTimelineIO\nedit.fcpxml    Final Cut Pro, Resolve\nedit.xml       Premiere Pro, Resolve', 'JetBrains Mono', 13, INK, 724, 384, { ...span(C, D - C), lineHeight: 1.7 }),
-    rule('handoffRule', 724, 352, 492, span(C, D - C)),
-    { id: 'cut', type: 'video', asset: 'cut', ...span(CUT, LEN), transform: { anchor: [0, 0], position: [64, 150], scale: [62.5, 62.5] } },
-    { id: 'cutHold', type: 'solid', color: '#0d0c0b', size: [600, 337.5], ...span(C, D - C), transform: { anchor: [0, 0], position: [64, 150] } },
+    { id: 'playhead', type: 'solid', color: CLAY, size: [2, 100], ...span(CUT, LEN), transform: { anchor: [0, 0], position: k([0, [X0, 562]], [LEN, [X1, 562]]) } },
+    text('handoffHead', 'The cut, for the agency’s editor', SERIF, 30, INK, 728, 152, { ...span(D, E - D), transform: rise(4) }),
+    text('handoffBody', 'It leaves as an edit, not a flattened movie.\nThe footage stays as clips with their in and\nout points, so the editor can still trim and\ngrade it. The end card comes along as one\ntransparent track over them.', SANS, 17, INK, 728, 254, { ...span(D, E - D), lineHeight: 1.5, transform: rise(10) }),
+    rule('handoffRule', 728, 344, 480, span(D, E - D)),
+    text('handoffFiles', 'edit.otio\nedit.fcpxml\nedit.xml', MONO, 13, INK, 728, 386, { ...span(D, E - D), lineHeight: 1.8, transform: rise(18) }),
+    text('handoffApps', 'OpenTimelineIO\nFinal Cut Pro, DaVinci Resolve\nPremiere Pro, DaVinci Resolve', SANS, 14, MUTED, 860, 386, { ...span(D, E - D), lineHeight: 1.67, transform: rise(18) }),
+    { id: 'cut', type: 'video', asset: 'cut', ...span(CUT, LEN), masks: [{ path: { kind: 'rect', size: [960, 540], position: [480, 270], radius: 26 } }],
+      transform: { anchor: [0, 0], position: [72, 132], scale: [62.5, 62.5] } },
+    { id: 'cutHold', type: 'shape', shape: { kind: 'rect', size: [600, 337.5], radius: 16 }, fill: '#2a2925', ...span(D, E - D), transform: { anchor: [-300, -168.75], position: [72, 132] } },
   );
 
-  // ---- page 2: the running order and the cards
-  const rows = strata.parseCsv(readFileSync('programme.csv', 'utf8'));
-  const R0 = 200, RH = 46, CARD = 34; // first row baseline, row height, frames per card
-  const markerKeys = [];
-  rows.forEach((_, i) => {
-    const at = 18 + CARD * i, pos = [60, R0 + RH * i - 20];
-    if (i) markerKeys.push([at - 6, [60, R0 + RH * (i - 1) - 20], 'easeInOut']);
-    markerKeys.push([at, pos, 'easeInOut']);
-  });
+  // ---- 3 grade: the master, more contrast on a soft backdrop; composited at 8 and at 16 bits
+  const FS = 500, FX = 708, FY = 112, WIPE = 70;
   add(
-    { id: 'marker', type: 'solid', color: RED, size: [3, 28], ...span(B, C - B), transform: { anchor: [0, 0], position: k(...markerKeys) } },
-    text('colophon', 'strata batch card.json --data programme.csv -o "cards/{{no}}.mp4"', 'JetBrains Mono', 12, GREY, 64, 676, span(B, C - B)),
-    text('hNo', 'No.', 'Inter', 12, GREY, 72, 156, span(B, C - B)),
-    text('hFilm', 'Film', 'Inter', 12, GREY, 116, 156, span(B, C - B)),
-    text('hDir', 'Director', 'Inter', 12, GREY, 336, 156, span(B, C - B)),
-    text('hMin', 'Min.', 'Inter', 12, GREY, 530, 156, span(B, C - B)),
-    rule('hRule', 64, 168, 512, span(B, C - B)),
+    ...page(3, C, D - C, 'Grade'),
+    text('gradeHead', 'The graded master', SERIF, 40, INK, 72, 170, { ...span(C, D - C), transform: rise(4) }),
+    text('gradeBody', 'The grade adds contrast to a soft studio\nbackdrop. Composited at 8 bits per channel,\nits gradient breaks into bands; at 16, with\n"bitDepth": 16 in the scene, it stays smooth.', SANS, 17, INK, 72, 276, { ...span(C, D - C), lineHeight: 1.5, transform: rise(12) }),
+    text('gradeOut', 'Delivered as 10-bit ProRes, so the steps survive.', SANS, 14, MUTED, 72, 372, { ...span(C, D - C), transform: rise(20) }),
+    text('l8', '8 bits', SANS, 14, INK, FX, FY + FS + 28, { ...span(C + WIPE + 20, D - C - WIPE - 20), transform: rise() }),
+    { ...text('l16', '16 bits', SANS, 14, INK, FX + FS, FY + FS + 28, { ...span(C + WIPE + 20, D - C - WIPE - 20), transform: rise() }), align: 'right' },
+    { id: 'gline', type: 'solid', color: CARD, size: [2, FS], ...span(C + WIPE, D - C - WIPE), transform: { anchor: [0, 0], position: k([0, [FX, FY], 'easeInOut'], [30, [FX + FS / 2 - 1, FY]]) } },
+    { id: 'gwipe', type: 'solid', color: '#ffffff', size: [W, H], visible: false, ...span(C + WIPE, D - C - WIPE), transform: { anchor: [0, 0], position: k([0, [FX - W, 0], 'easeInOut'], [30, [FX + FS / 2 - W, 0]]) } },
+    framed('g8', 'grade8', FX, FY, FS, { in: C + WIPE, out: D, startOffset: C }, { matte: { layer: 'gwipe', mode: 'alpha' } }),
+    framed('g16', 'grade16', FX, FY, FS, span(C, D - C)),
+  );
+
+  // ---- 2 versions: the six ads, batch-rendered from colours.csv
+  const CELL = 260, GAP = 24, GX = 380, GY = 128;
+  add(
+    ...page(2, B, C - B, 'Versions'),
+    text('verHead', 'Six versions,\none template', SERIF, 40, INK, 72, 180, { ...span(B, C - B), lineHeight: 1.1, transform: rise(4) }),
+    text('verBody', 'One row of colours.csv\nper colourway. Every row\nis checked before any\nframe is rendered.', SANS, 17, MUTED, 72, 290, { ...span(B, C - B), lineHeight: 1.5, transform: rise(12) }),
+    text('verCmd', 'strata batch ad.json --data colours.csv -o "ads/{{colour}}.mp4"', MONO, 12, MUTED, 72, 690, span(B, C - B)),
   );
   rows.forEach((r, i) => {
-    const y = R0 + RH * i;
-    add(
-      text(`rNo${i}`, r.no, 'JetBrains Mono', 14, RED, 72, y, span(B, C - B)),
-      text(`rFilm${i}`, r.title.replace(/\n/g, ' '), 'Inter', 17, INK, 116, y, span(B, C - B)),
-      text(`rDir${i}`, r.director, 'Inter', 15, GREY, 336, y, span(B, C - B)),
-      text(`rMin${i}`, r.minutes, 'JetBrains Mono', 14, INK, 534, y, span(B, C - B)),
-      rule(`rRule${i}`, 64, y + 18, 512, { ...span(B, C - B), color: '#cfc6b6' }),
-      { id: `card${i}`, type: 'video', asset: `card${r.no}`, in: B + 18 + CARD * i, out: i === rows.length - 1 ? C : B + 18 + CARD * (i + 1), startOffset: B + 18 + CARD * i,
-        transform: { anchor: [0, 0], position: [640, 168], scale: [90, 90] } },
-    );
+    const x = GX + (CELL + GAP) * (i % 3), y = GY + (CELL + GAP) * Math.floor(i / 3), at = B + 10 + 9 * i;
+    add(framed(`ad${i}`, `ad${r.colour}`, x, y, CELL, { in: at, out: C, startOffset: at - 30 },
+      { transform: { position: k([0, [x, y + 14], 'easeOut'], [18, [x, y]]), opacity: k([0, 0], [12, 100]) } }));
   });
-  add({ id: 'cardShadow', type: 'solid', color: '#ddd4c4', size: [576, 324], ...span(B, C - B), transform: { anchor: [0, 0], position: [645, 173] } });
 
-  // ---- page furniture for pages 2 and 3
-  for (const [n, start, len, right] of [[2, B, C - B, 'Programme'], [3, C, D - C, 'Last Bus: the cut']]) {
-    add(
-      text(`mast${n}`, 'Night Shorts', 'Abril Fatface', 34, INK, 64, 84, span(start, len)),
-      { ...text(`right${n}`, right, 'Inter', 14, GREY, 1216, 80, span(start, len)), align: 'right' },
-      { ...text(`folio${n}`, String(n), 'JetBrains Mono', 12, GREY, 1216, 676, span(start, len)), align: 'right' },
-      rule(`top${n}`, 64, 104, 1152, span(start, len)),
-      { id: `paper${n}`, type: 'solid', color: PAPER, ...span(start, len) },
-    );
-  }
-
-  // ---- cover: the night lifted in the grade, then 8 vs 16 bits
-  const WIPE = 128;
+  // ---- 1 brief: the job, and the template's controls
+  const ad = JSON.parse(readFileSync('ad.json', 'utf8'));
+  const sage = rows[0];
   add(
-    text('coverTitle', 'Night Shorts', 'Abril Fatface', 120, PAPER, 72, 560, { ...span(A, WIPE - 6), transform: { opacity: k([0, 0], [14, 100]) } }),
-    text('coverWhen', 'Six short films. Friday, 9 pm.', 'Inter', 20, PAPER, 76, 650, { ...span(A, WIPE - 6), transform: { opacity: k([8, 0], [22, 100]) } }),
-    { ...text('l8', '8 bits', 'Inter', 14, PAPER, 626, 44, { ...span(A + WIPE + 20, B - WIPE - 20), transform: { opacity: k([0, 0], [8, 100]) } }), align: 'right' },
-    text('l16', '16 bits', 'Inter', 14, PAPER, 654, 44, { ...span(A + WIPE + 20, B - WIPE - 20), transform: { opacity: k([0, 0], [8, 100]) } }),
-    text('lNote', 'The same dusk, its exposure lifted in the grade, composited at 8 and at 16 bits per channel.', 'Inter', 14, PAPER, 72, 690, { ...span(A + WIPE + 30, B - WIPE - 30), transform: { opacity: k([0, 0], [10, 100]) } }),
-    { id: 'line', type: 'solid', color: PAPER, size: [2, H], ...span(A + WIPE, B - WIPE), transform: { anchor: [0, 0], position: k([0, [0, 0], 'easeInOut'], [22, [W / 2 - 1, 0]]) } },
-    { id: 'wipe', type: 'solid', color: '#ffffff', size: [W, H], visible: false, ...span(A + WIPE, B - WIPE), transform: { anchor: [0, 0], position: k([0, [-W, 0], 'easeInOut'], [22, [-W / 2, 0]]) } },
-    { id: 'sky8', type: 'video', asset: 'sky8', in: A + WIPE, out: B, startOffset: A, matte: { layer: 'wipe', mode: 'alpha' } },
-    { id: 'sky16', type: 'video', asset: 'sky16', in: A, out: B, startOffset: A },
+    ...page(1, A, B - A, 'Brief'),
+    text('briefHead', 'A launch ad in\nsix colours', SERIF, 56, INK, 72, 190, { ...span(A, B - A), lineHeight: 1.05, transform: rise(6) }),
+    text('briefBody', 'Five seconds, square, for a steel water bottle:\none version for each colour, a graded master,\nand the cut for the agency’s editor.', SANS, 17, INK, 72, 318, { ...span(A, B - A), lineHeight: 1.5, transform: rise(16) }),
+    text('tplName', 'ad.json, a template with four controls', SANS, 14, MUTED, 72, 438, { ...span(A, B - A), transform: rise(30) }),
+    rule('tplRule', 72, 452, 470, { ...span(A, B - A), transform: { opacity: k([30, 0], [46, 100]) } }),
   );
+  Object.keys(ad.controls).forEach((name, i) => {
+    const y = 486 + 34 * i, v = sage[name], at = 36 + 8 * i;
+    add(
+      text(`ck${i}`, name, MONO, 13, INK, 72, y, { ...span(A, B - A), transform: rise(at) }),
+      text(`cv${i}`, v, MONO, 13, INK, 230, y, { ...span(A, B - A), transform: rise(at) }),
+      rule(`cr${i}`, 72, y + 14, 470, { ...span(A, B - A), transform: { opacity: k([at, 0], [at + 16, 100]) } }),
+    );
+    if (/^#/.test(v)) add({ id: `sw${i}`, type: 'shape', shape: { kind: 'rect', size: [22, 14], radius: 4 }, fill: v, ...span(A, B - A), transform: { position: [330, y - 4], opacity: k([at, 0], [at + 16, 100]) } });
+  });
+  add(framed('briefAd', `ad${sage.colour}`, 668, 120, 540, span(A, B - A), { transform: { opacity: k([0, 0], [12, 100]) } }));
 
   const assets = {
-    abril: { type: 'font', src: 'fonts/AbrilFatface.ttf', family: 'Abril Fatface', weight: 400 },
-    inter: { type: 'font', src: 'fonts/Inter-Regular.otf', family: 'Inter', weight: 400 },
-    mono: { type: 'font', src: 'fonts/JetBrainsMono-Regular.ttf', family: 'JetBrains Mono', weight: 400 },
-    sky8: { type: 'video', src: 'sky8.mov' }, sky16: { type: 'video', src: 'sky16.mov' }, cut: { type: 'video', src: 'edit.mp4' },
+    serif: { type: 'font', src: 'fonts/SourceSerif4-Regular.ttf', family: SERIF, weight: 400 },
+    sans: { type: 'font', src: 'fonts/DMSans-Regular.ttf', family: SANS, weight: 400 },
+    mono: { type: 'font', src: 'fonts/JetBrainsMono-Regular.ttf', family: MONO, weight: 400 },
+    grade8: { type: 'video', src: 'grade8.mov' }, grade16: { type: 'video', src: 'grade16.mov' },
+    cut: { type: 'video', src: 'edit.mp4' }, lineup: { type: 'video', src: 'lineup.mov' },
   };
-  for (const r of rows) assets[`card${r.no}`] = { type: 'video', src: `cards/${r.no}.mp4` };
-  // 16-bit, so the sky's fine steps reach the final MP4 (dithered on the way out)
-  const scene = { version: 1, main: 'reel', bitDepth: 16, assets, compositions: { reel: { width: W, height: H, fps, duration: END, background: PAPER, layers } } };
+  for (const r of rows) assets[`ad${r.colour}`] = { type: 'video', src: `ads/${r.colour}.mp4` };
+  // 16-bit, so the graded backdrop's fine steps reach the final MP4 (dithered on the way out)
+  const scene = { version: 1, main: 'reel', bitDepth: 16, assets, compositions: { reel: { width: W, height: H, fps, duration: END, background: IVORY, layers } } };
   const v = strata.validateScene(scene, { baseDir: process.cwd() });
   if (!v.ok) throw new Error(v.errors.join('\n'));
   console.log(`wrote ${await strata.saveScene('step6.json', scene)} (${END} frames)`);

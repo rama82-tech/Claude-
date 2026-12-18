@@ -3,16 +3,16 @@
   "main": "reel",
   "bitDepth": 16,
   "assets": {
-    "abril": {
+    "serif": {
       "type": "font",
-      "src": "fonts/AbrilFatface.ttf",
-      "family": "Abril Fatface",
+      "src": "fonts/SourceSerif4-Regular.ttf",
+      "family": "Source Serif 4",
       "weight": 400
     },
-    "inter": {
+    "sans": {
       "type": "font",
-      "src": "fonts/Inter-Regular.otf",
-      "family": "Inter",
+      "src": "fonts/DMSans-Regular.ttf",
+      "family": "DM Sans",
       "weight": 400
     },
     "mono": {
@@ -21,41 +21,45 @@
       "family": "JetBrains Mono",
       "weight": 400
     },
-    "sky8": {
+    "grade8": {
       "type": "video",
-      "src": "sky8.mov"
+      "src": "grade8.mov"
     },
-    "sky16": {
+    "grade16": {
       "type": "video",
-      "src": "sky16.mov"
+      "src": "grade16.mov"
     },
     "cut": {
       "type": "video",
       "src": "edit.mp4"
     },
-    "card01": {
+    "lineup": {
       "type": "video",
-      "src": "cards/01.mp4"
+      "src": "lineup.mov"
     },
-    "card02": {
+    "adSage": {
       "type": "video",
-      "src": "cards/02.mp4"
+      "src": "ads/Sage.mp4"
     },
-    "card03": {
+    "adClay": {
       "type": "video",
-      "src": "cards/03.mp4"
+      "src": "ads/Clay.mp4"
     },
-    "card04": {
+    "adSlate": {
       "type": "video",
-      "src": "cards/04.mp4"
+      "src": "ads/Slate.mp4"
     },
-    "card05": {
+    "adSand": {
       "type": "video",
-      "src": "cards/05.mp4"
+      "src": "ads/Sand.mp4"
     },
-    "card06": {
+    "adLake": {
       "type": "video",
-      "src": "cards/06.mp4"
+      "src": "ads/Lake.mp4"
+    },
+    "adInk": {
+      "type": "video",
+      "src": "ads/Ink.mp4"
     }
   },
   "compositions": {
@@ -63,95 +67,207 @@
       "width": 1280,
       "height": 720,
       "fps": 30,
-      "duration": 790,
-      "background": "#efe9de",
+      "duration": 820,
+      "background": "#f0eee6",
       "layers": [
         {
-          "id": "backTitle",
+          "id": "lineCap",
           "type": "text",
-          "text": "Night Shorts",
-          "fontFamily": "Abril Fatface",
-          "fontSize": 120,
-          "color": "#efe9de",
+          "text": "Field Bottle, in six colours.",
+          "fontFamily": "Source Serif 4",
+          "fontSize": 26,
+          "color": "#141413",
+          "align": "center",
+          "in": 690,
+          "out": 820,
+          "startOffset": 690,
+          "transform": {
+            "position": [
+              640,
+              690
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 30,
+                  "v": 0
+                },
+                {
+                  "t": 46,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "lineup",
+          "type": "video",
+          "asset": "lineup",
+          "in": 690,
+          "out": 820,
+          "startOffset": 690,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  1280,
+                  720
+                ],
+                "position": [
+                  640,
+                  360
+                ],
+                "radius": 26
+              }
+            }
+          ],
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              96,
+              36
+            ],
+            "scale": [
+              85,
+              85
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 14,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "mast4",
+          "type": "text",
+          "text": "Field Bottle, launch",
+          "fontFamily": "Source Serif 4",
+          "fontSize": 24,
+          "color": "#141413",
           "align": "left",
-          "in": 715,
-          "out": 790,
-          "startOffset": 715,
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "position": [
               72,
-              560
+              74
             ]
           }
         },
         {
-          "id": "backWhen",
+          "id": "right4",
           "type": "text",
-          "text": "Friday, 9 pm",
-          "fontFamily": "Inter",
-          "fontSize": 20,
-          "color": "#efe9de",
-          "align": "left",
-          "in": 715,
-          "out": 790,
-          "startOffset": 715,
+          "text": "Handoff",
+          "fontFamily": "DM Sans",
+          "fontSize": 14,
+          "color": "#87867f",
+          "align": "right",
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "position": [
-              76,
-              650
+              1208,
+              72
             ]
           }
         },
         {
-          "id": "backSky",
-          "type": "video",
-          "asset": "sky16",
-          "in": 715,
-          "out": 790,
-          "startOffset": 555
+          "id": "folio4",
+          "type": "text",
+          "text": "4 / 5",
+          "fontFamily": "DM Sans",
+          "fontSize": 13,
+          "color": "#87867f",
+          "align": "right",
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
+          "transform": {
+            "position": [
+              1208,
+              690
+            ]
+          }
+        },
+        {
+          "id": "top4",
+          "type": "solid",
+          "color": "#d9d6cc",
+          "size": [
+            1136,
+            1
+          ],
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              72,
+              96
+            ]
+          }
         },
         {
           "id": "trk0",
           "type": "text",
           "text": "V1",
-          "fontFamily": "JetBrains Mono",
+          "fontFamily": "DM Sans",
           "fontSize": 13,
-          "color": "#6d665d",
+          "color": "#87867f",
           "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "position": [
-              64,
-              645
+              72,
+              655
             ]
           }
         },
         {
           "id": "cn00",
           "type": "text",
-          "text": "shot",
-          "fontFamily": "Inter",
+          "text": "Plaza, end of take",
+          "fontFamily": "DM Sans",
           "fontSize": 13,
-          "color": "#161514",
+          "color": "#141413",
           "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "position": [
-              146,
-              645
+              144,
+              655
             ],
             "opacity": {
               "keyframes": [
                 {
-                  "t": 10,
+                  "t": 12,
                   "v": 0
                 },
                 {
-                  "t": 18,
+                  "t": 28,
                   "v": 100
                 }
               ]
@@ -161,27 +277,27 @@
         {
           "id": "cs00",
           "type": "text",
-          "text": "source 10–85",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 11,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "text": "frames 36–90",
+          "fontFamily": "DM Sans",
+          "fontSize": 12,
+          "color": "#87867f",
+          "align": "right",
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "position": [
-              561,
-              645
+              505.36,
+              655
             ],
             "opacity": {
               "keyframes": [
                 {
-                  "t": 10,
+                  "t": 12,
                   "v": 0
                 },
                 {
-                  "t": 18,
+                  "t": 28,
                   "v": 100
                 }
               ]
@@ -194,39 +310,36 @@
           "shape": {
             "kind": "rect",
             "size": [
-              537,
+              383.36,
               30
-            ]
+            ],
+            "radius": 8
           },
-          "fill": "#e2d9c9",
-          "stroke": {
-            "color": "#161514",
-            "width": 1
-          },
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "fill": "#e3dacc",
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "anchor": [
-              -268.5,
+              -191.68,
               0
             ],
             "position": [
-              137,
-              640
+              134,
+              650
             ],
             "scale": {
               "keyframes": [
                 {
-                  "t": 4,
+                  "t": 6,
                   "v": [
                     0,
                     100
                   ],
-                  "ease": "easeOut"
+                  "ease": "easeInOut"
                 },
                 {
-                  "t": 22,
+                  "t": 34,
                   "v": [
                     100,
                     100
@@ -240,44 +353,44 @@
           "id": "trk1",
           "type": "text",
           "text": "V2",
-          "fontFamily": "JetBrains Mono",
+          "fontFamily": "DM Sans",
           "fontSize": 13,
-          "color": "#6d665d",
+          "color": "#87867f",
           "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "position": [
-              64,
-              601
+              72,
+              613
             ]
           }
         },
         {
-          "id": "cn175",
+          "id": "cn154",
           "type": "text",
-          "text": "clean plate",
-          "fontFamily": "Inter",
+          "text": "Plaza, start of take",
+          "fontFamily": "DM Sans",
           "fontSize": 13,
-          "color": "#161514",
+          "color": "#141413",
           "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "position": [
-              686,
-              601
+              531.36,
+              613
             ],
             "opacity": {
               "keyframes": [
                 {
-                  "t": 15,
+                  "t": 18,
                   "v": 0
                 },
                 {
-                  "t": 23,
+                  "t": 34,
                   "v": 100
                 }
               ]
@@ -285,29 +398,29 @@
           }
         },
         {
-          "id": "cs175",
+          "id": "cs154",
           "type": "text",
-          "text": "source 15–90",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 11,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "text": "frames 0–66",
+          "fontFamily": "DM Sans",
+          "fontSize": 12,
+          "color": "#87867f",
+          "align": "right",
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "position": [
-              1101,
-              601
+              978.8000000000001,
+              613
             ],
             "opacity": {
               "keyframes": [
                 {
-                  "t": 15,
+                  "t": 18,
                   "v": 0
                 },
                 {
-                  "t": 23,
+                  "t": 34,
                   "v": 100
                 }
               ]
@@ -315,44 +428,41 @@
           }
         },
         {
-          "id": "c175",
+          "id": "c154",
           "type": "shape",
           "shape": {
             "kind": "rect",
             "size": [
-              537,
+              469.44000000000005,
               30
-            ]
+            ],
+            "radius": 8
           },
-          "fill": "#e2d9c9",
-          "stroke": {
-            "color": "#161514",
-            "width": 1
-          },
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "fill": "#e3dacc",
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "anchor": [
-              -268.5,
+              -234.72000000000003,
               0
             ],
             "position": [
-              677,
-              596
+              521.36,
+              608
             ],
             "scale": {
               "keyframes": [
                 {
-                  "t": 9,
+                  "t": 12,
                   "v": [
                     0,
                     100
                   ],
-                  "ease": "easeOut"
+                  "ease": "easeInOut"
                 },
                 {
-                  "t": 27,
+                  "t": 40,
                   "v": [
                     100,
                     100
@@ -366,44 +476,44 @@
           "id": "trk2",
           "type": "text",
           "text": "V3",
-          "fontFamily": "JetBrains Mono",
+          "fontFamily": "DM Sans",
           "fontSize": 13,
-          "color": "#6d665d",
+          "color": "#87867f",
           "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "position": [
-              64,
-              557
+              72,
+              571
             ]
           }
         },
         {
           "id": "cn20",
           "type": "text",
-          "text": "title (ProRes 4444 with alpha)",
-          "fontFamily": "Inter",
+          "text": "End card, bottle and copy: ProRes 4444 with alpha",
+          "fontFamily": "DM Sans",
           "fontSize": 13,
-          "color": "#161514",
+          "color": "#141413",
           "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "position": [
-              146,
-              557
+              144,
+              571
             ],
             "opacity": {
               "keyframes": [
                 {
-                  "t": 20,
+                  "t": 24,
                   "v": 0
                 },
                 {
-                  "t": 28,
+                  "t": 40,
                   "v": 100
                 }
               ]
@@ -416,39 +526,36 @@
           "shape": {
             "kind": "rect",
             "size": [
-              1077,
+              1072,
               30
-            ]
+            ],
+            "radius": 8
           },
-          "fill": "#f1cfc6",
-          "stroke": {
-            "color": "#161514",
-            "width": 1
-          },
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "fill": "#ecc7b6",
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "anchor": [
-              -538.5,
+              -536,
               0
             ],
             "position": [
-              137,
-              552
+              134,
+              566
             ],
             "scale": {
               "keyframes": [
                 {
-                  "t": 14,
+                  "t": 18,
                   "v": [
                     0,
                     100
                   ],
-                  "ease": "easeOut"
+                  "ease": "easeInOut"
                 },
                 {
-                  "t": 32,
+                  "t": 46,
                   "v": [
                     100,
                     100
@@ -461,14 +568,14 @@
         {
           "id": "playhead",
           "type": "solid",
-          "color": "#d9412b",
+          "color": "#d97757",
           "size": [
             2,
-            150
+            100
           ],
-          "in": 494,
-          "out": 644,
-          "startOffset": 494,
+          "in": 474,
+          "out": 624,
+          "startOffset": 474,
           "transform": {
             "anchor": [
               0,
@@ -479,16 +586,46 @@
                 {
                   "t": 0,
                   "v": [
-                    136,
-                    540
+                    132,
+                    562
                   ]
                 },
                 {
                   "t": 150,
                   "v": [
-                    1216,
-                    540
+                    1208,
+                    562
                   ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "handoffHead",
+          "type": "text",
+          "text": "The cut, for the agency’s editor",
+          "fontFamily": "Source Serif 4",
+          "fontSize": 30,
+          "color": "#141413",
+          "align": "left",
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
+          "transform": {
+            "position": [
+              728,
+              152
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 4,
+                  "v": 0
+                },
+                {
+                  "t": 20,
+                  "v": 100
                 }
               ]
             }
@@ -497,78 +634,149 @@
         {
           "id": "handoffBody",
           "type": "text",
-          "text": "The cut leaves Strata as an edit, not a\nflattened movie. The footage stays as clips\nwith their in and out points, so the editor\ncan still trim and grade it. The title comes\nalong as one transparent ProRes track.",
-          "fontFamily": "Inter",
+          "text": "It leaves as an edit, not a flattened movie.\nThe footage stays as clips with their in and\nout points, so the editor can still trim and\ngrade it. The end card comes along as one\ntransparent track over them.",
+          "fontFamily": "DM Sans",
           "fontSize": 17,
-          "color": "#161514",
+          "color": "#141413",
           "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "lineHeight": 1.5,
           "transform": {
             "position": [
-              724,
-              196
+              728,
+              254
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 10,
+                  "v": 0
+                },
+                {
+                  "t": 26,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "handoffRule",
+          "type": "solid",
+          "color": "#d9d6cc",
+          "size": [
+            480,
+            1
+          ],
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              728,
+              344
             ]
           }
         },
         {
           "id": "handoffFiles",
           "type": "text",
-          "text": "edit.otio      OpenTimelineIO\nedit.fcpxml    Final Cut Pro, Resolve\nedit.xml       Premiere Pro, Resolve",
+          "text": "edit.otio\nedit.fcpxml\nedit.xml",
           "fontFamily": "JetBrains Mono",
           "fontSize": 13,
-          "color": "#161514",
+          "color": "#141413",
           "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
-          "lineHeight": 1.7,
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
+          "lineHeight": 1.8,
           "transform": {
             "position": [
-              724,
-              384
-            ]
+              728,
+              386
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 18,
+                  "v": 0
+                },
+                {
+                  "t": 34,
+                  "v": 100
+                }
+              ]
+            }
           }
         },
         {
-          "id": "handoffRule",
-          "type": "solid",
-          "color": "#161514",
-          "size": [
-            492,
-            1
-          ],
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "id": "handoffApps",
+          "type": "text",
+          "text": "OpenTimelineIO\nFinal Cut Pro, DaVinci Resolve\nPremiere Pro, DaVinci Resolve",
+          "fontFamily": "DM Sans",
+          "fontSize": 14,
+          "color": "#87867f",
+          "align": "left",
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
+          "lineHeight": 1.67,
           "transform": {
-            "anchor": [
-              0,
-              0
-            ],
             "position": [
-              724,
-              352
-            ]
+              860,
+              386
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 18,
+                  "v": 0
+                },
+                {
+                  "t": 34,
+                  "v": 100
+                }
+              ]
+            }
           }
         },
         {
           "id": "cut",
           "type": "video",
           "asset": "cut",
-          "in": 494,
-          "out": 644,
-          "startOffset": 494,
+          "in": 474,
+          "out": 624,
+          "startOffset": 474,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  960,
+                  540
+                ],
+                "position": [
+                  480,
+                  270
+                ],
+                "radius": 26
+              }
+            }
+          ],
           "transform": {
             "anchor": [
               0,
               0
             ],
             "position": [
-              64,
-              150
+              72,
+              132
             ],
             "scale": [
               62.5,
@@ -578,1158 +786,130 @@
         },
         {
           "id": "cutHold",
-          "type": "solid",
-          "color": "#0d0c0b",
-          "size": [
-            600,
-            337.5
-          ],
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "type": "shape",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              600,
+              337.5
+            ],
+            "radius": 16
+          },
+          "fill": "#2a2925",
+          "in": 450,
+          "out": 690,
+          "startOffset": 450,
           "transform": {
             "anchor": [
-              0,
-              0
+              -300,
+              -168.75
             ],
-            "position": [
-              64,
-              150
-            ]
-          }
-        },
-        {
-          "id": "marker",
-          "type": "solid",
-          "color": "#d9412b",
-          "size": [
-            3,
-            28
-          ],
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": {
-              "keyframes": [
-                {
-                  "t": 18,
-                  "v": [
-                    60,
-                    180
-                  ],
-                  "ease": "easeInOut"
-                },
-                {
-                  "t": 46,
-                  "v": [
-                    60,
-                    180
-                  ],
-                  "ease": "easeInOut"
-                },
-                {
-                  "t": 52,
-                  "v": [
-                    60,
-                    226
-                  ],
-                  "ease": "easeInOut"
-                },
-                {
-                  "t": 80,
-                  "v": [
-                    60,
-                    226
-                  ],
-                  "ease": "easeInOut"
-                },
-                {
-                  "t": 86,
-                  "v": [
-                    60,
-                    272
-                  ],
-                  "ease": "easeInOut"
-                },
-                {
-                  "t": 114,
-                  "v": [
-                    60,
-                    272
-                  ],
-                  "ease": "easeInOut"
-                },
-                {
-                  "t": 120,
-                  "v": [
-                    60,
-                    318
-                  ],
-                  "ease": "easeInOut"
-                },
-                {
-                  "t": 148,
-                  "v": [
-                    60,
-                    318
-                  ],
-                  "ease": "easeInOut"
-                },
-                {
-                  "t": 154,
-                  "v": [
-                    60,
-                    364
-                  ],
-                  "ease": "easeInOut"
-                },
-                {
-                  "t": 182,
-                  "v": [
-                    60,
-                    364
-                  ],
-                  "ease": "easeInOut"
-                },
-                {
-                  "t": 188,
-                  "v": [
-                    60,
-                    410
-                  ],
-                  "ease": "easeInOut"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "id": "colophon",
-          "type": "text",
-          "text": "strata batch card.json --data programme.csv -o \"cards/{{no}}.mp4\"",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 12,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              64,
-              676
-            ]
-          }
-        },
-        {
-          "id": "hNo",
-          "type": "text",
-          "text": "No.",
-          "fontFamily": "Inter",
-          "fontSize": 12,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
             "position": [
               72,
-              156
+              132
             ]
           }
-        },
-        {
-          "id": "hFilm",
-          "type": "text",
-          "text": "Film",
-          "fontFamily": "Inter",
-          "fontSize": 12,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              116,
-              156
-            ]
-          }
-        },
-        {
-          "id": "hDir",
-          "type": "text",
-          "text": "Director",
-          "fontFamily": "Inter",
-          "fontSize": 12,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              336,
-              156
-            ]
-          }
-        },
-        {
-          "id": "hMin",
-          "type": "text",
-          "text": "Min.",
-          "fontFamily": "Inter",
-          "fontSize": 12,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              530,
-              156
-            ]
-          }
-        },
-        {
-          "id": "hRule",
-          "type": "solid",
-          "color": "#161514",
-          "size": [
-            512,
-            1
-          ],
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              64,
-              168
-            ]
-          }
-        },
-        {
-          "id": "rNo0",
-          "type": "text",
-          "text": "01",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#d9412b",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              72,
-              200
-            ]
-          }
-        },
-        {
-          "id": "rFilm0",
-          "type": "text",
-          "text": "Launch Window",
-          "fontFamily": "Inter",
-          "fontSize": 17,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              116,
-              200
-            ]
-          }
-        },
-        {
-          "id": "rDir0",
-          "type": "text",
-          "text": "Ada Ferreira",
-          "fontFamily": "Inter",
-          "fontSize": 15,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              336,
-              200
-            ]
-          }
-        },
-        {
-          "id": "rMin0",
-          "type": "text",
-          "text": "12",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              534,
-              200
-            ]
-          }
-        },
-        {
-          "id": "rRule0",
-          "type": "solid",
-          "color": "#cfc6b6",
-          "size": [
-            512,
-            1
-          ],
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              64,
-              218
-            ]
-          }
-        },
-        {
-          "id": "card0",
-          "type": "video",
-          "asset": "card01",
-          "in": 243,
-          "out": 277,
-          "startOffset": 243,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              640,
-              168
-            ],
-            "scale": [
-              90,
-              90
-            ]
-          }
-        },
-        {
-          "id": "rNo1",
-          "type": "text",
-          "text": "02",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#d9412b",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              72,
-              246
-            ]
-          }
-        },
-        {
-          "id": "rFilm1",
-          "type": "text",
-          "text": "Ten Thousand Lights",
-          "fontFamily": "Inter",
-          "fontSize": 17,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              116,
-              246
-            ]
-          }
-        },
-        {
-          "id": "rDir1",
-          "type": "text",
-          "text": "Okon Bassey",
-          "fontFamily": "Inter",
-          "fontSize": 15,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              336,
-              246
-            ]
-          }
-        },
-        {
-          "id": "rMin1",
-          "type": "text",
-          "text": "9",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              534,
-              246
-            ]
-          }
-        },
-        {
-          "id": "rRule1",
-          "type": "solid",
-          "color": "#cfc6b6",
-          "size": [
-            512,
-            1
-          ],
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              64,
-              264
-            ]
-          }
-        },
-        {
-          "id": "card1",
-          "type": "video",
-          "asset": "card02",
-          "in": 277,
-          "out": 311,
-          "startOffset": 277,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              640,
-              168
-            ],
-            "scale": [
-              90,
-              90
-            ]
-          }
-        },
-        {
-          "id": "rNo2",
-          "type": "text",
-          "text": "03",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#d9412b",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              72,
-              292
-            ]
-          }
-        },
-        {
-          "id": "rFilm2",
-          "type": "text",
-          "text": "The Cat Who Stayed",
-          "fontFamily": "Inter",
-          "fontSize": 17,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              116,
-              292
-            ]
-          }
-        },
-        {
-          "id": "rDir2",
-          "type": "text",
-          "text": "Lena Voss",
-          "fontFamily": "Inter",
-          "fontSize": 15,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              336,
-              292
-            ]
-          }
-        },
-        {
-          "id": "rMin2",
-          "type": "text",
-          "text": "7",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              534,
-              292
-            ]
-          }
-        },
-        {
-          "id": "rRule2",
-          "type": "solid",
-          "color": "#cfc6b6",
-          "size": [
-            512,
-            1
-          ],
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              64,
-              310
-            ]
-          }
-        },
-        {
-          "id": "card2",
-          "type": "video",
-          "asset": "card03",
-          "in": 311,
-          "out": 345,
-          "startOffset": 311,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              640,
-              168
-            ],
-            "scale": [
-              90,
-              90
-            ]
-          }
-        },
-        {
-          "id": "rNo3",
-          "type": "text",
-          "text": "04",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#d9412b",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              72,
-              338
-            ]
-          }
-        },
-        {
-          "id": "rFilm3",
-          "type": "text",
-          "text": "Second Cup",
-          "fontFamily": "Inter",
-          "fontSize": 17,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              116,
-              338
-            ]
-          }
-        },
-        {
-          "id": "rDir3",
-          "type": "text",
-          "text": "Mateo Ruiz",
-          "fontFamily": "Inter",
-          "fontSize": 15,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              336,
-              338
-            ]
-          }
-        },
-        {
-          "id": "rMin3",
-          "type": "text",
-          "text": "11",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              534,
-              338
-            ]
-          }
-        },
-        {
-          "id": "rRule3",
-          "type": "solid",
-          "color": "#cfc6b6",
-          "size": [
-            512,
-            1
-          ],
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              64,
-              356
-            ]
-          }
-        },
-        {
-          "id": "card3",
-          "type": "video",
-          "asset": "card04",
-          "in": 345,
-          "out": 379,
-          "startOffset": 345,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              640,
-              168
-            ],
-            "scale": [
-              90,
-              90
-            ]
-          }
-        },
-        {
-          "id": "rNo4",
-          "type": "text",
-          "text": "05",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#d9412b",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              72,
-              384
-            ]
-          }
-        },
-        {
-          "id": "rFilm4",
-          "type": "text",
-          "text": "Last Bus",
-          "fontFamily": "Inter",
-          "fontSize": 17,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              116,
-              384
-            ]
-          }
-        },
-        {
-          "id": "rDir4",
-          "type": "text",
-          "text": "Hana Kurata",
-          "fontFamily": "Inter",
-          "fontSize": 15,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              336,
-              384
-            ]
-          }
-        },
-        {
-          "id": "rMin4",
-          "type": "text",
-          "text": "14",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              534,
-              384
-            ]
-          }
-        },
-        {
-          "id": "rRule4",
-          "type": "solid",
-          "color": "#cfc6b6",
-          "size": [
-            512,
-            1
-          ],
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              64,
-              402
-            ]
-          }
-        },
-        {
-          "id": "card4",
-          "type": "video",
-          "asset": "card05",
-          "in": 379,
-          "out": 413,
-          "startOffset": 379,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              640,
-              168
-            ],
-            "scale": [
-              90,
-              90
-            ]
-          }
-        },
-        {
-          "id": "rNo5",
-          "type": "text",
-          "text": "06",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#d9412b",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              72,
-              430
-            ]
-          }
-        },
-        {
-          "id": "rFilm5",
-          "type": "text",
-          "text": "Suit Up",
-          "fontFamily": "Inter",
-          "fontSize": 17,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              116,
-              430
-            ]
-          }
-        },
-        {
-          "id": "rDir5",
-          "type": "text",
-          "text": "Priya Nair",
-          "fontFamily": "Inter",
-          "fontSize": 15,
-          "color": "#6d665d",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              336,
-              430
-            ]
-          }
-        },
-        {
-          "id": "rMin5",
-          "type": "text",
-          "text": "8",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 14,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              534,
-              430
-            ]
-          }
-        },
-        {
-          "id": "rRule5",
-          "type": "solid",
-          "color": "#cfc6b6",
-          "size": [
-            512,
-            1
-          ],
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              64,
-              448
-            ]
-          }
-        },
-        {
-          "id": "card5",
-          "type": "video",
-          "asset": "card06",
-          "in": 413,
-          "out": 470,
-          "startOffset": 413,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              640,
-              168
-            ],
-            "scale": [
-              90,
-              90
-            ]
-          }
-        },
-        {
-          "id": "cardShadow",
-          "type": "solid",
-          "color": "#ddd4c4",
-          "size": [
-            576,
-            324
-          ],
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              645,
-              173
-            ]
-          }
-        },
-        {
-          "id": "mast2",
-          "type": "text",
-          "text": "Night Shorts",
-          "fontFamily": "Abril Fatface",
-          "fontSize": 34,
-          "color": "#161514",
-          "align": "left",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              64,
-              84
-            ]
-          }
-        },
-        {
-          "id": "right2",
-          "type": "text",
-          "text": "Programme",
-          "fontFamily": "Inter",
-          "fontSize": 14,
-          "color": "#6d665d",
-          "align": "right",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              1216,
-              80
-            ]
-          }
-        },
-        {
-          "id": "folio2",
-          "type": "text",
-          "text": "2",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 12,
-          "color": "#6d665d",
-          "align": "right",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "position": [
-              1216,
-              676
-            ]
-          }
-        },
-        {
-          "id": "top2",
-          "type": "solid",
-          "color": "#161514",
-          "size": [
-            1152,
-            1
-          ],
-          "in": 225,
-          "out": 470,
-          "startOffset": 225,
-          "transform": {
-            "anchor": [
-              0,
-              0
-            ],
-            "position": [
-              64,
-              104
-            ]
-          }
-        },
-        {
-          "id": "paper2",
-          "type": "solid",
-          "color": "#efe9de",
-          "in": 225,
-          "out": 470,
-          "startOffset": 225
         },
         {
           "id": "mast3",
           "type": "text",
-          "text": "Night Shorts",
-          "fontFamily": "Abril Fatface",
-          "fontSize": 34,
-          "color": "#161514",
+          "text": "Field Bottle, launch",
+          "fontFamily": "Source Serif 4",
+          "fontSize": 24,
+          "color": "#141413",
           "align": "left",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 300,
+          "out": 450,
+          "startOffset": 300,
           "transform": {
             "position": [
-              64,
-              84
+              72,
+              74
             ]
           }
         },
         {
           "id": "right3",
           "type": "text",
-          "text": "Last Bus: the cut",
-          "fontFamily": "Inter",
+          "text": "Grade",
+          "fontFamily": "DM Sans",
           "fontSize": 14,
-          "color": "#6d665d",
+          "color": "#87867f",
           "align": "right",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 300,
+          "out": 450,
+          "startOffset": 300,
           "transform": {
             "position": [
-              1216,
-              80
+              1208,
+              72
             ]
           }
         },
         {
           "id": "folio3",
           "type": "text",
-          "text": "3",
-          "fontFamily": "JetBrains Mono",
-          "fontSize": 12,
-          "color": "#6d665d",
+          "text": "3 / 5",
+          "fontFamily": "DM Sans",
+          "fontSize": 13,
+          "color": "#87867f",
           "align": "right",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 300,
+          "out": 450,
+          "startOffset": 300,
           "transform": {
             "position": [
-              1216,
-              676
+              1208,
+              690
             ]
           }
         },
         {
           "id": "top3",
           "type": "solid",
-          "color": "#161514",
+          "color": "#d9d6cc",
           "size": [
-            1152,
+            1136,
             1
           ],
-          "in": 470,
-          "out": 715,
-          "startOffset": 470,
+          "in": 300,
+          "out": 450,
+          "startOffset": 300,
           "transform": {
             "anchor": [
               0,
               0
             ],
             "position": [
-              64,
-              104
+              72,
+              96
             ]
           }
         },
         {
-          "id": "paper3",
-          "type": "solid",
-          "color": "#efe9de",
-          "in": 470,
-          "out": 715,
-          "startOffset": 470
-        },
-        {
-          "id": "coverTitle",
+          "id": "gradeHead",
           "type": "text",
-          "text": "Night Shorts",
-          "fontFamily": "Abril Fatface",
-          "fontSize": 120,
-          "color": "#efe9de",
+          "text": "The graded master",
+          "fontFamily": "Source Serif 4",
+          "fontSize": 40,
+          "color": "#141413",
           "align": "left",
-          "in": 0,
-          "out": 122,
-          "startOffset": 0,
+          "in": 300,
+          "out": 450,
+          "startOffset": 300,
           "transform": {
             "position": [
               72,
-              560
+              170
             ],
             "opacity": {
               "keyframes": [
                 {
-                  "t": 0,
+                  "t": 4,
                   "v": 0
                 },
                 {
-                  "t": 14,
+                  "t": 20,
                   "v": 100
                 }
               ]
@@ -1737,29 +917,60 @@
           }
         },
         {
-          "id": "coverWhen",
+          "id": "gradeBody",
           "type": "text",
-          "text": "Six short films. Friday, 9 pm.",
-          "fontFamily": "Inter",
-          "fontSize": 20,
-          "color": "#efe9de",
+          "text": "The grade adds contrast to a soft studio\nbackdrop. Composited at 8 bits per channel,\nits gradient breaks into bands; at 16, with\n\"bitDepth\": 16 in the scene, it stays smooth.",
+          "fontFamily": "DM Sans",
+          "fontSize": 17,
+          "color": "#141413",
           "align": "left",
-          "in": 0,
-          "out": 122,
-          "startOffset": 0,
+          "in": 300,
+          "out": 450,
+          "startOffset": 300,
+          "lineHeight": 1.5,
           "transform": {
             "position": [
-              76,
-              650
+              72,
+              276
             ],
             "opacity": {
               "keyframes": [
                 {
-                  "t": 8,
+                  "t": 12,
                   "v": 0
                 },
                 {
-                  "t": 22,
+                  "t": 28,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "gradeOut",
+          "type": "text",
+          "text": "Delivered as 10-bit ProRes, so the steps survive.",
+          "fontFamily": "DM Sans",
+          "fontSize": 14,
+          "color": "#87867f",
+          "align": "left",
+          "in": 300,
+          "out": 450,
+          "startOffset": 300,
+          "transform": {
+            "position": [
+              72,
+              372
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 20,
+                  "v": 0
+                },
+                {
+                  "t": 36,
                   "v": 100
                 }
               ]
@@ -1770,17 +981,17 @@
           "id": "l8",
           "type": "text",
           "text": "8 bits",
-          "fontFamily": "Inter",
+          "fontFamily": "DM Sans",
           "fontSize": 14,
-          "color": "#efe9de",
-          "align": "right",
-          "in": 148,
-          "out": 225,
-          "startOffset": 148,
+          "color": "#141413",
+          "align": "left",
+          "in": 390,
+          "out": 450,
+          "startOffset": 390,
           "transform": {
             "position": [
-              626,
-              44
+              708,
+              640
             ],
             "opacity": {
               "keyframes": [
@@ -1789,7 +1000,7 @@
                   "v": 0
                 },
                 {
-                  "t": 8,
+                  "t": 16,
                   "v": 100
                 }
               ]
@@ -1800,17 +1011,17 @@
           "id": "l16",
           "type": "text",
           "text": "16 bits",
-          "fontFamily": "Inter",
+          "fontFamily": "DM Sans",
           "fontSize": 14,
-          "color": "#efe9de",
-          "align": "left",
-          "in": 148,
-          "out": 225,
-          "startOffset": 148,
+          "color": "#141413",
+          "align": "right",
+          "in": 390,
+          "out": 450,
+          "startOffset": 390,
           "transform": {
             "position": [
-              654,
-              44
+              1208,
+              640
             ],
             "opacity": {
               "keyframes": [
@@ -1819,7 +1030,7 @@
                   "v": 0
                 },
                 {
-                  "t": 8,
+                  "t": 16,
                   "v": 100
                 }
               ]
@@ -1827,46 +1038,16 @@
           }
         },
         {
-          "id": "lNote",
-          "type": "text",
-          "text": "The same dusk, its exposure lifted in the grade, composited at 8 and at 16 bits per channel.",
-          "fontFamily": "Inter",
-          "fontSize": 14,
-          "color": "#efe9de",
-          "align": "left",
-          "in": 158,
-          "out": 225,
-          "startOffset": 158,
-          "transform": {
-            "position": [
-              72,
-              690
-            ],
-            "opacity": {
-              "keyframes": [
-                {
-                  "t": 0,
-                  "v": 0
-                },
-                {
-                  "t": 10,
-                  "v": 100
-                }
-              ]
-            }
-          }
-        },
-        {
-          "id": "line",
+          "id": "gline",
           "type": "solid",
-          "color": "#efe9de",
+          "color": "#faf9f5",
           "size": [
             2,
-            720
+            500
           ],
-          "in": 128,
-          "out": 225,
-          "startOffset": 128,
+          "in": 370,
+          "out": 450,
+          "startOffset": 370,
           "transform": {
             "anchor": [
               0,
@@ -1877,16 +1058,16 @@
                 {
                   "t": 0,
                   "v": [
-                    0,
-                    0
+                    708,
+                    112
                   ],
                   "ease": "easeInOut"
                 },
                 {
-                  "t": 22,
+                  "t": 30,
                   "v": [
-                    639,
-                    0
+                    957,
+                    112
                   ]
                 }
               ]
@@ -1894,7 +1075,7 @@
           }
         },
         {
-          "id": "wipe",
+          "id": "gwipe",
           "type": "solid",
           "color": "#ffffff",
           "size": [
@@ -1902,9 +1083,9 @@
             720
           ],
           "visible": false,
-          "in": 128,
-          "out": 225,
-          "startOffset": 128,
+          "in": 370,
+          "out": 450,
+          "startOffset": 370,
           "transform": {
             "anchor": [
               0,
@@ -1915,15 +1096,15 @@
                 {
                   "t": 0,
                   "v": [
-                    -1280,
+                    -572,
                     0
                   ],
                   "ease": "easeInOut"
                 },
                 {
-                  "t": 22,
+                  "t": 30,
                   "v": [
-                    -640,
+                    -322,
                     0
                   ]
                 }
@@ -1932,24 +1113,1326 @@
           }
         },
         {
-          "id": "sky8",
+          "id": "g8",
           "type": "video",
-          "asset": "sky8",
-          "in": 128,
-          "out": 225,
-          "startOffset": 0,
+          "asset": "grade8",
+          "in": 370,
+          "out": 450,
+          "startOffset": 300,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  1080,
+                  1080
+                ],
+                "position": [
+                  540,
+                  540
+                ],
+                "radius": 34.56
+              }
+            }
+          ],
           "matte": {
-            "layer": "wipe",
+            "layer": "gwipe",
             "mode": "alpha"
+          },
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              708,
+              112
+            ],
+            "scale": [
+              46.2962962962963,
+              46.2962962962963
+            ]
           }
         },
         {
-          "id": "sky16",
+          "id": "g16",
           "type": "video",
-          "asset": "sky16",
+          "asset": "grade16",
+          "in": 300,
+          "out": 450,
+          "startOffset": 300,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  1080,
+                  1080
+                ],
+                "position": [
+                  540,
+                  540
+                ],
+                "radius": 34.56
+              }
+            }
+          ],
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              708,
+              112
+            ],
+            "scale": [
+              46.2962962962963,
+              46.2962962962963
+            ]
+          }
+        },
+        {
+          "id": "mast2",
+          "type": "text",
+          "text": "Field Bottle, launch",
+          "fontFamily": "Source Serif 4",
+          "fontSize": 24,
+          "color": "#141413",
+          "align": "left",
+          "in": 150,
+          "out": 300,
+          "startOffset": 150,
+          "transform": {
+            "position": [
+              72,
+              74
+            ]
+          }
+        },
+        {
+          "id": "right2",
+          "type": "text",
+          "text": "Versions",
+          "fontFamily": "DM Sans",
+          "fontSize": 14,
+          "color": "#87867f",
+          "align": "right",
+          "in": 150,
+          "out": 300,
+          "startOffset": 150,
+          "transform": {
+            "position": [
+              1208,
+              72
+            ]
+          }
+        },
+        {
+          "id": "folio2",
+          "type": "text",
+          "text": "2 / 5",
+          "fontFamily": "DM Sans",
+          "fontSize": 13,
+          "color": "#87867f",
+          "align": "right",
+          "in": 150,
+          "out": 300,
+          "startOffset": 150,
+          "transform": {
+            "position": [
+              1208,
+              690
+            ]
+          }
+        },
+        {
+          "id": "top2",
+          "type": "solid",
+          "color": "#d9d6cc",
+          "size": [
+            1136,
+            1
+          ],
+          "in": 150,
+          "out": 300,
+          "startOffset": 150,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              72,
+              96
+            ]
+          }
+        },
+        {
+          "id": "verHead",
+          "type": "text",
+          "text": "Six versions,\none template",
+          "fontFamily": "Source Serif 4",
+          "fontSize": 40,
+          "color": "#141413",
+          "align": "left",
+          "in": 150,
+          "out": 300,
+          "startOffset": 150,
+          "lineHeight": 1.1,
+          "transform": {
+            "position": [
+              72,
+              180
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 4,
+                  "v": 0
+                },
+                {
+                  "t": 20,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "verBody",
+          "type": "text",
+          "text": "One row of colours.csv\nper colourway. Every row\nis checked before any\nframe is rendered.",
+          "fontFamily": "DM Sans",
+          "fontSize": 17,
+          "color": "#87867f",
+          "align": "left",
+          "in": 150,
+          "out": 300,
+          "startOffset": 150,
+          "lineHeight": 1.5,
+          "transform": {
+            "position": [
+              72,
+              290
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 12,
+                  "v": 0
+                },
+                {
+                  "t": 28,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "verCmd",
+          "type": "text",
+          "text": "strata batch ad.json --data colours.csv -o \"ads/{{colour}}.mp4\"",
+          "fontFamily": "JetBrains Mono",
+          "fontSize": 12,
+          "color": "#87867f",
+          "align": "left",
+          "in": 150,
+          "out": 300,
+          "startOffset": 150,
+          "transform": {
+            "position": [
+              72,
+              690
+            ]
+          }
+        },
+        {
+          "id": "ad0",
+          "type": "video",
+          "asset": "adSage",
+          "in": 160,
+          "out": 300,
+          "startOffset": 130,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  1080,
+                  1080
+                ],
+                "position": [
+                  540,
+                  540
+                ],
+                "radius": 66.46153846153847
+              }
+            }
+          ],
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    380,
+                    142
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": [
+                    380,
+                    128
+                  ]
+                }
+              ]
+            },
+            "scale": [
+              24.074074074074073,
+              24.074074074074073
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 12,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "ad1",
+          "type": "video",
+          "asset": "adClay",
+          "in": 169,
+          "out": 300,
+          "startOffset": 139,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  1080,
+                  1080
+                ],
+                "position": [
+                  540,
+                  540
+                ],
+                "radius": 66.46153846153847
+              }
+            }
+          ],
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    664,
+                    142
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": [
+                    664,
+                    128
+                  ]
+                }
+              ]
+            },
+            "scale": [
+              24.074074074074073,
+              24.074074074074073
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 12,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "ad2",
+          "type": "video",
+          "asset": "adSlate",
+          "in": 178,
+          "out": 300,
+          "startOffset": 148,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  1080,
+                  1080
+                ],
+                "position": [
+                  540,
+                  540
+                ],
+                "radius": 66.46153846153847
+              }
+            }
+          ],
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    948,
+                    142
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": [
+                    948,
+                    128
+                  ]
+                }
+              ]
+            },
+            "scale": [
+              24.074074074074073,
+              24.074074074074073
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 12,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "ad3",
+          "type": "video",
+          "asset": "adSand",
+          "in": 187,
+          "out": 300,
+          "startOffset": 157,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  1080,
+                  1080
+                ],
+                "position": [
+                  540,
+                  540
+                ],
+                "radius": 66.46153846153847
+              }
+            }
+          ],
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    380,
+                    426
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": [
+                    380,
+                    412
+                  ]
+                }
+              ]
+            },
+            "scale": [
+              24.074074074074073,
+              24.074074074074073
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 12,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "ad4",
+          "type": "video",
+          "asset": "adLake",
+          "in": 196,
+          "out": 300,
+          "startOffset": 166,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  1080,
+                  1080
+                ],
+                "position": [
+                  540,
+                  540
+                ],
+                "radius": 66.46153846153847
+              }
+            }
+          ],
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    664,
+                    426
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": [
+                    664,
+                    412
+                  ]
+                }
+              ]
+            },
+            "scale": [
+              24.074074074074073,
+              24.074074074074073
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 12,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "ad5",
+          "type": "video",
+          "asset": "adInk",
+          "in": 205,
+          "out": 300,
+          "startOffset": 175,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  1080,
+                  1080
+                ],
+                "position": [
+                  540,
+                  540
+                ],
+                "radius": 66.46153846153847
+              }
+            }
+          ],
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    948,
+                    426
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": [
+                    948,
+                    412
+                  ]
+                }
+              ]
+            },
+            "scale": [
+              24.074074074074073,
+              24.074074074074073
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 12,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "mast1",
+          "type": "text",
+          "text": "Field Bottle, launch",
+          "fontFamily": "Source Serif 4",
+          "fontSize": 24,
+          "color": "#141413",
+          "align": "left",
           "in": 0,
-          "out": 225,
-          "startOffset": 0
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              72,
+              74
+            ]
+          }
+        },
+        {
+          "id": "right1",
+          "type": "text",
+          "text": "Brief",
+          "fontFamily": "DM Sans",
+          "fontSize": 14,
+          "color": "#87867f",
+          "align": "right",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              1208,
+              72
+            ]
+          }
+        },
+        {
+          "id": "folio1",
+          "type": "text",
+          "text": "1 / 5",
+          "fontFamily": "DM Sans",
+          "fontSize": 13,
+          "color": "#87867f",
+          "align": "right",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              1208,
+              690
+            ]
+          }
+        },
+        {
+          "id": "top1",
+          "type": "solid",
+          "color": "#d9d6cc",
+          "size": [
+            1136,
+            1
+          ],
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              72,
+              96
+            ]
+          }
+        },
+        {
+          "id": "briefHead",
+          "type": "text",
+          "text": "A launch ad in\nsix colours",
+          "fontFamily": "Source Serif 4",
+          "fontSize": 56,
+          "color": "#141413",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "lineHeight": 1.05,
+          "transform": {
+            "position": [
+              72,
+              190
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 6,
+                  "v": 0
+                },
+                {
+                  "t": 22,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "briefBody",
+          "type": "text",
+          "text": "Five seconds, square, for a steel water bottle:\none version for each colour, a graded master,\nand the cut for the agency’s editor.",
+          "fontFamily": "DM Sans",
+          "fontSize": 17,
+          "color": "#141413",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "lineHeight": 1.5,
+          "transform": {
+            "position": [
+              72,
+              318
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 16,
+                  "v": 0
+                },
+                {
+                  "t": 32,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "tplName",
+          "type": "text",
+          "text": "ad.json, a template with four controls",
+          "fontFamily": "DM Sans",
+          "fontSize": 14,
+          "color": "#87867f",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              72,
+              438
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 30,
+                  "v": 0
+                },
+                {
+                  "t": 46,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "tplRule",
+          "type": "solid",
+          "color": "#d9d6cc",
+          "size": [
+            470,
+            1
+          ],
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              72,
+              452
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 30,
+                  "v": 0
+                },
+                {
+                  "t": 46,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "ck0",
+          "type": "text",
+          "text": "colour",
+          "fontFamily": "JetBrains Mono",
+          "fontSize": 13,
+          "color": "#141413",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              72,
+              486
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 36,
+                  "v": 0
+                },
+                {
+                  "t": 52,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cv0",
+          "type": "text",
+          "text": "Sage",
+          "fontFamily": "JetBrains Mono",
+          "fontSize": 13,
+          "color": "#141413",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              230,
+              486
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 36,
+                  "v": 0
+                },
+                {
+                  "t": 52,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cr0",
+          "type": "solid",
+          "color": "#d9d6cc",
+          "size": [
+            470,
+            1
+          ],
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              72,
+              500
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 36,
+                  "v": 0
+                },
+                {
+                  "t": 52,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "ck1",
+          "type": "text",
+          "text": "coat",
+          "fontFamily": "JetBrains Mono",
+          "fontSize": 13,
+          "color": "#141413",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              72,
+              520
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 44,
+                  "v": 0
+                },
+                {
+                  "t": 60,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cv1",
+          "type": "text",
+          "text": "#8a9a7b",
+          "fontFamily": "JetBrains Mono",
+          "fontSize": 13,
+          "color": "#141413",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              230,
+              520
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 44,
+                  "v": 0
+                },
+                {
+                  "t": 60,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cr1",
+          "type": "solid",
+          "color": "#d9d6cc",
+          "size": [
+            470,
+            1
+          ],
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              72,
+              534
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 44,
+                  "v": 0
+                },
+                {
+                  "t": 60,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "sw1",
+          "type": "shape",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              22,
+              14
+            ],
+            "radius": 4
+          },
+          "fill": "#8a9a7b",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              330,
+              516
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 44,
+                  "v": 0
+                },
+                {
+                  "t": 60,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "ck2",
+          "type": "text",
+          "text": "backdrop",
+          "fontFamily": "JetBrains Mono",
+          "fontSize": 13,
+          "color": "#141413",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              72,
+              554
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 52,
+                  "v": 0
+                },
+                {
+                  "t": 68,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cv2",
+          "type": "text",
+          "text": "#dfe3d6",
+          "fontFamily": "JetBrains Mono",
+          "fontSize": 13,
+          "color": "#141413",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              230,
+              554
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 52,
+                  "v": 0
+                },
+                {
+                  "t": 68,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cr2",
+          "type": "solid",
+          "color": "#d9d6cc",
+          "size": [
+            470,
+            1
+          ],
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              72,
+              568
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 52,
+                  "v": 0
+                },
+                {
+                  "t": 68,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "sw2",
+          "type": "shape",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              22,
+              14
+            ],
+            "radius": 4
+          },
+          "fill": "#dfe3d6",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              330,
+              550
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 52,
+                  "v": 0
+                },
+                {
+                  "t": 68,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "ck3",
+          "type": "text",
+          "text": "price",
+          "fontFamily": "JetBrains Mono",
+          "fontSize": 13,
+          "color": "#141413",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              72,
+              588
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 60,
+                  "v": 0
+                },
+                {
+                  "t": 76,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cv3",
+          "type": "text",
+          "text": "€34",
+          "fontFamily": "JetBrains Mono",
+          "fontSize": 13,
+          "color": "#141413",
+          "align": "left",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "position": [
+              230,
+              588
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 60,
+                  "v": 0
+                },
+                {
+                  "t": 76,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cr3",
+          "type": "solid",
+          "color": "#d9d6cc",
+          "size": [
+            470,
+            1
+          ],
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              72,
+              602
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 60,
+                  "v": 0
+                },
+                {
+                  "t": 76,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "briefAd",
+          "type": "video",
+          "asset": "adSage",
+          "in": 0,
+          "out": 150,
+          "startOffset": 0,
+          "masks": [
+            {
+              "path": {
+                "kind": "rect",
+                "size": [
+                  1080,
+                  1080
+                ],
+                "position": [
+                  540,
+                  540
+                ],
+                "radius": 32
+              }
+            }
+          ],
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              668,
+              120
+            ],
+            "scale": [
+              50,
+              50
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 0
+                },
+                {
+                  "t": 12,
+                  "v": 100
+                }
+              ]
+            }
+          }
         }
       ]
     }

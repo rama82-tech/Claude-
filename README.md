@@ -133,10 +133,11 @@ scikit-image's sample data (public domain and CC0).
 `examples/cleanup/` removes a rolling ball from a panning night shot: a click on the ball and one on its shadow give
 the AI matte, content-aware fill rebuilds the plaza behind it, and the reel showing it is a template (try
 `examples/cleanup/build.sh --set title="BYE BYE BALL" --set accent="#ff4f9a"`).
-`examples/step6/` is the programme of a small cinema night: the cover is a dusk lifted in the grade, compared at 8
-and 16 bits; six film cards are batch-rendered from `programme.csv`; one film's cut goes out as an edit, drawn from
-`edit.otio`. The reel is assembled by a `strata run` script. Photos: scikit-image sample data (public domain and CC0)
-and Poly Haven (CC0); fonts SIL OFL (Abril Fatface, Inter) and Apache 2.0 (JetBrains Mono), in `fonts/`.
+`examples/step6/` is one job seen through: launch ads for a water bottle (made up for the demo) in six colours. The
+ad is a template with a 3D bottle; `strata batch` renders one version per row of `colours.csv`; the graded master is
+compared composited at 8 and at 16 bits; the cut for the editor goes out as an edit, its tracks drawn from
+`edit.otio`. The case study around them is assembled by a `strata run` script. Fonts: SIL OFL (Source Serif 4,
+DM Sans) and Apache 2.0 (JetBrains Mono), in `fonts/`.
 `examples/grid/` is a seamless 8-second loop of flat geometric tiles (looping squiggles, sliding hatching, a
 turning letterform, a slider): every motion repeats a whole number of times in the loop, so the end joins the start.
 

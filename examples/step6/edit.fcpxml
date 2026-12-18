@@ -3,10 +3,7 @@
 <fcpxml version="1.10">
   <resources>
     <format id="r1" frameDuration="1/30s" width="960" height="540"/>
-    <asset id="r2" name="plate.mp4" start="0s" duration="3s" hasVideo="1" format="r1">
-      <media-rep kind="original-media" src="file:///home/user/Claude-/examples/cleanup/plate.mp4"/>
-    </asset>
-    <asset id="r3" name="plate-clean.mp4" start="0s" duration="3s" hasVideo="1" format="r1">
+    <asset id="r2" name="plate-clean.mp4" start="0s" duration="3s" hasVideo="1" format="r1">
       <media-rep kind="original-media" src="file:///home/user/Claude-/examples/cleanup/plate-clean.mp4"/>
     </asset>
   </resources>
@@ -16,8 +13,8 @@
         <sequence format="r1" duration="5s" tcStart="0s" tcFormat="NDF">
           <spine>
             <gap name="Gap" offset="0s" start="0s" duration="5s">
-            <asset-clip ref="r2" lane="1" name="shot" offset="0s" start="1/3s" duration="5/2s"/>
-            <asset-clip ref="r3" lane="2" name="clean plate" offset="5/2s" start="1/2s" duration="5/2s"/>
+            <asset-clip ref="r2" lane="1" name="plaza, end of take" offset="0s" start="6/5s" duration="9/5s"/>
+            <asset-clip ref="r2" lane="2" name="plaza, start of take" offset="9/5s" start="0s" duration="11/5s"/>
             </gap>
           </spine>
         </sequence>

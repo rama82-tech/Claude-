@@ -23,7 +23,7 @@
     "children": [
       {
         "OTIO_SCHEMA": "Track.1",
-        "name": "shot",
+        "name": "plaza, end of take",
         "kind": "Video",
         "metadata": {},
         "source_range": null,
@@ -33,7 +33,7 @@
         "children": [
           {
             "OTIO_SCHEMA": "Clip.2",
-            "name": "shot",
+            "name": "plaza, end of take",
             "metadata": {},
             "enabled": true,
             "effects": [],
@@ -43,20 +43,20 @@
               "start_time": {
                 "OTIO_SCHEMA": "RationalTime.1",
                 "rate": 30,
-                "value": 10
+                "value": 36
               },
               "duration": {
                 "OTIO_SCHEMA": "RationalTime.1",
                 "rate": 30,
-                "value": 75
+                "value": 54
               }
             },
             "media_references": {
               "DEFAULT_MEDIA": {
                 "OTIO_SCHEMA": "ExternalReference.1",
-                "name": "plate.mp4",
+                "name": "plate-clean.mp4",
                 "metadata": {},
-                "target_url": "file:///home/user/Claude-/examples/cleanup/plate.mp4",
+                "target_url": "file:///home/user/Claude-/examples/cleanup/plate-clean.mp4",
                 "available_range": {
                   "OTIO_SCHEMA": "TimeRange.1",
                   "start_time": {
@@ -79,7 +79,7 @@
       },
       {
         "OTIO_SCHEMA": "Track.1",
-        "name": "clean plate",
+        "name": "plaza, start of take",
         "kind": "Video",
         "metadata": {},
         "source_range": null,
@@ -101,7 +101,7 @@
               "duration": {
                 "OTIO_SCHEMA": "RationalTime.1",
                 "rate": 30,
-                "value": 75
+                "value": 54
               }
             },
             "effects": [],
@@ -110,7 +110,7 @@
           },
           {
             "OTIO_SCHEMA": "Clip.2",
-            "name": "clean plate",
+            "name": "plaza, start of take",
             "metadata": {},
             "enabled": true,
             "effects": [],
@@ -120,12 +120,12 @@
               "start_time": {
                 "OTIO_SCHEMA": "RationalTime.1",
                 "rate": 30,
-                "value": 15
+                "value": 0
               },
               "duration": {
                 "OTIO_SCHEMA": "RationalTime.1",
                 "rate": 30,
-                "value": 75
+                "value": 66
               }
             },
             "media_references": {
