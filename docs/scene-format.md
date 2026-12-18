@@ -325,6 +325,22 @@ Writing one:
   into `options`. Names must be valid GLSL identifiers and not clash with the built-ins.
 - No JavaScript runs: a plugin can only change pixels. A compile error is reported as `plugin "<id>": <log>`.
 
+Photo looks (each also works on video and 3D layers):
+- `film.json`: `stock` (`"warm 400"`, `"cool 800"`, `"faded"`), `grain`, `halation` (red glow around highlights), `fade`
+  (lifted blacks), `vignette`, `leak` (a drifting light leak). Grain changes every frame.
+- `flash.json`: direct on-camera flash. `center` (vec2, 0–1 from top left: where the flash hits), `power`, `falloff`
+  (how dark the background gets), `pop` (contrast, saturation, sharpness), `warmth` (−1..1).
+- `cinematic.json`: `grade` (teal shadows, warm highlights; skin is protected), `contrast`, `aspect` (letterbox bars,
+  e.g. 2.39; 0 = none), `streaks` (blue anamorphic flares from bright lights), `vignette`.
+- `mono-grid.json`: hard black and white with `invert` (1 = negative; keyframe it to flip), `contrast`, `glow`, and a
+  technical grid of lines, crosses and dots (`grid` spacing px, `lines` opacity).
+
+## Restyle a photo
+`strata restyle photo.jpg --look film -o photo-film.jpg` applies looks to one photo at its own size, like a filter.
+Chain looks with commas (`--look flash,film`, applied in order). Settings: `--set grain=0.3`, or with several looks
+`--set film.grain=0.3`. Any plugin works as a look: a shipped name or a path to a plugin file. `--frame N` picks the
+grain pattern. Output: `.png`, `.jpg` or `.webp`.
+
 ## Photoshop import
 `strata import-psd poster.psd -o poster.json [--fps 30] [--duration 90]` turns a layered PSD into a scene you can animate:
 - Each pixel layer becomes an `image` layer (trimmed to its pixels, saved as PNG in `poster-layers/`), placed where it

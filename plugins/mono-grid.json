@@ -1,0 +1,40 @@
+{
+  "name": "Mono grid",
+  "description": "Hard black-and-white, optionally inverted like a negative, with a soft glow and a technical grid of lines, crosses and dots on top.",
+  "params": {
+    "invert": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "description": "1 shows the picture as a negative"
+    },
+    "contrast": {
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 1
+    },
+    "glow": {
+      "type": "number",
+      "default": 0.4,
+      "min": 0,
+      "max": 1
+    },
+    "grid": {
+      "type": "number",
+      "default": 40,
+      "min": 4,
+      "max": 400,
+      "description": "grid spacing in px"
+    },
+    "lines": {
+      "type": "number",
+      "default": 0.12,
+      "min": 0,
+      "max": 1,
+      "description": "opacity of the grid"
+    }
+  },
+  "shader": "float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }\n\nvec4 effect(vec2 uv) {\n  vec4 c = pixel(uv);\n  vec2 px = scale / resolution;\n  float l = luma(c.rgb);\n  // Glow: the bright parts spread softly.\n  float g = 0.0;\n  for (int i = 0; i < 16; i++) {\n    float a = float(i) * 2.39996, r = sqrt(float(i) + 0.5) * 6.0;\n    g += luma(pixel(uv + vec2(cos(a), sin(a)) * r * px).rgb);\n  }\n  g /= 16.0;\n  l = (l - 0.5) * (1.0 + contrast * 1.8) + 0.5;\n  l = clamp(l, 0.0, 1.0);\n  l = mix(l, 1.0 - l, invert);\n  float gg = mix(g, 1.0 - g, invert);\n  l = 1.0 - (1.0 - l) * (1.0 - glow * smoothstep(0.45, 1.0, gg) * 0.8);\n  // Film-like speckle so flat areas are not dead.\n  l += (hash(floor(uv * resolution / scale)) - 0.5) * 0.05;\n  // Grid: thin lines, a cross at every other intersection, a dot in every other cell.\n  vec2 p = uv * resolution / scale;\n  vec2 m = mod(p, grid);\n  float line = step(min(m.x, m.y), 1.0);\n  vec2 cell = floor(p / grid);\n  vec2 q = p - (floor(p / (grid * 2.0) + 0.5) * grid * 2.0);\n  float cross = step(abs(q.x), 1.0) * step(abs(q.y), 7.0) + step(abs(q.y), 1.0) * step(abs(q.x), 7.0);\n  vec2 cc = m - grid * 0.5;\n  float dotm = step(length(cc), 1.6) * step(0.5, mod(cell.x + cell.y, 2.0));\n  float mark = max(line * 0.5, max(min(cross, 1.0), dotm));\n  l = mix(l, 1.0, mark * lines * 2.5 * (1.0 - l * 0.5));\n  return vec4(vec3(clamp(l, 0.0, 1.0)), c.a);\n}"
+}

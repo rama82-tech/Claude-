@@ -1,0 +1,1067 @@
+{
+  "version": 1,
+  "main": "main",
+  "assets": {
+    "astronaut": {
+      "type": "image",
+      "src": "astronaut.png"
+    },
+    "chelsea": {
+      "type": "image",
+      "src": "chelsea.png"
+    },
+    "backplate": {
+      "type": "image",
+      "src": "../vfx/backplate.jpg"
+    },
+    "oswald": {
+      "type": "font",
+      "src": "../print/fonts/Oswald-Bold.ttf",
+      "family": "Oswald",
+      "weight": 700
+    },
+    "abril": {
+      "type": "font",
+      "src": "../print/fonts/AbrilFatface.ttf",
+      "family": "Abril Fatface",
+      "weight": 400
+    },
+    "flash": {
+      "type": "effect",
+      "src": "../../plugins/flash.json"
+    },
+    "film": {
+      "type": "effect",
+      "src": "../../plugins/film.json"
+    },
+    "cinematic": {
+      "type": "effect",
+      "src": "../../plugins/cinematic.json"
+    },
+    "monogrid": {
+      "type": "effect",
+      "src": "../../plugins/mono-grid.json"
+    }
+  },
+  "compositions": {
+    "flash": {
+      "width": 1080,
+      "height": 1350,
+      "fps": 30,
+      "duration": 90,
+      "background": "#050505",
+      "layers": [
+        {
+          "id": "pop0",
+          "type": "solid",
+          "color": "#ffffff",
+          "blendMode": "add",
+          "in": 0,
+          "out": 6,
+          "transform": {
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 90,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 5,
+                  "v": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "pop44",
+          "type": "solid",
+          "color": "#ffffff",
+          "blendMode": "add",
+          "in": 44,
+          "out": 50,
+          "transform": {
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 44,
+                  "v": 90,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 49,
+                  "v": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "label",
+          "type": "text",
+          "text": "01  DIRECT FLASH",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 34,
+          "tracking": 6,
+          "color": "#ffffff",
+          "align": "left",
+          "transform": {
+            "position": [
+              70,
+              1235
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 6,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": 100
+                }
+              ]
+            }
+          },
+          "animators": [
+            {
+              "stagger": {
+                "from": 6,
+                "duration": 12,
+                "delay": 1
+              },
+              "position": [
+                0,
+                18
+              ],
+              "opacity": 0
+            }
+          ]
+        },
+        {
+          "id": "sub",
+          "type": "text",
+          "text": "ON-CAMERA FLASH · HARD LIGHT · DEEP SHADOW",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 20,
+          "tracking": 4,
+          "color": "#ffffff",
+          "align": "left",
+          "transform": {
+            "position": [
+              72,
+              1282
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 16,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 28,
+                  "v": 70
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "photo",
+          "type": "image",
+          "asset": "astronaut",
+          "transform": {
+            "position": [
+              639,
+              829
+            ],
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    320,
+                    320
+                  ],
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 90,
+                  "v": [
+                    336,
+                    336
+                  ]
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "flash",
+              "params": {
+                "center": [
+                  0.44,
+                  0.2
+                ],
+                "power": 0.7,
+                "falloff": 0.9,
+                "pop": 0.7,
+                "warmth": 0
+              }
+            },
+            {
+              "type": "plugin",
+              "plugin": "film",
+              "params": {
+                "stock": "cool 800",
+                "grain": 0.35,
+                "halation": 0.15,
+                "fade": 0.05,
+                "vignette": 0.3
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "film": {
+      "width": 1080,
+      "height": 1350,
+      "fps": 30,
+      "duration": 90,
+      "background": "#211a15",
+      "layers": [
+        {
+          "id": "label",
+          "type": "text",
+          "text": "02  FILM",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 34,
+          "tracking": 6,
+          "color": "#f3e9d6",
+          "align": "left",
+          "transform": {
+            "position": [
+              70,
+              1235
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 6,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": 100
+                }
+              ]
+            }
+          },
+          "animators": [
+            {
+              "stagger": {
+                "from": 6,
+                "duration": 12,
+                "delay": 1
+              },
+              "position": [
+                0,
+                18
+              ],
+              "opacity": 0
+            }
+          ]
+        },
+        {
+          "id": "sub",
+          "type": "text",
+          "text": "35MM · WARM 400 · LIGHT LEAK",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 20,
+          "tracking": 4,
+          "color": "#f3e9d6",
+          "align": "left",
+          "transform": {
+            "position": [
+              72,
+              1282
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 16,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 28,
+                  "v": 70
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "caption",
+          "type": "text",
+          "parent": "print",
+          "text": "chelsea, late summer",
+          "fontFamily": "Abril Fatface",
+          "fontSize": 30,
+          "color": "#3a2e26",
+          "transform": {
+            "position": [
+              0,
+              372
+            ]
+          }
+        },
+        {
+          "id": "photo",
+          "type": "image",
+          "asset": "chelsea",
+          "parent": "print",
+          "transform": {
+            "position": [
+              0,
+              -40
+            ],
+            "scale": [
+              200,
+              200
+            ]
+          },
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "film",
+              "params": {
+                "stock": "warm 400",
+                "grain": 0.6,
+                "halation": 0.6,
+                "fade": 0.25,
+                "leak": 0.85
+              }
+            }
+          ]
+        },
+        {
+          "id": "border",
+          "type": "shape",
+          "parent": "print",
+          "shape": {
+            "kind": "rect",
+            "size": [
+              960,
+              820
+            ],
+            "radius": 4
+          },
+          "fill": "#f3eee4",
+          "transform": {
+            "position": [
+              0,
+              40
+            ]
+          },
+          "effects": [
+            {
+              "type": "dropShadow",
+              "offset": [
+                14,
+                22
+              ],
+              "blur": 30,
+              "color": "#00000088"
+            }
+          ]
+        },
+        {
+          "id": "print",
+          "type": "null",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    560,
+                    1700
+                  ],
+                  "ease": [
+                    0.16,
+                    1,
+                    0.3,
+                    1
+                  ]
+                },
+                {
+                  "t": 24,
+                  "v": [
+                    540,
+                    600
+                  ]
+                }
+              ]
+            },
+            "rotation": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": 9,
+                  "ease": [
+                    0.16,
+                    1,
+                    0.3,
+                    1
+                  ]
+                },
+                {
+                  "t": 24,
+                  "v": -3
+                },
+                {
+                  "t": 90,
+                  "v": -2
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "motionBlur": {
+        "samples": 8,
+        "shutter": 180
+      }
+    },
+    "cine": {
+      "width": 1080,
+      "height": 1350,
+      "fps": 30,
+      "duration": 90,
+      "background": "#050505",
+      "layers": [
+        {
+          "id": "label",
+          "type": "text",
+          "text": "03  CINEMATIC",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 34,
+          "tracking": 6,
+          "color": "#ffffff",
+          "align": "left",
+          "transform": {
+            "position": [
+              70,
+              1235
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 6,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": 100
+                }
+              ]
+            }
+          },
+          "animators": [
+            {
+              "stagger": {
+                "from": 6,
+                "duration": 12,
+                "delay": 1
+              },
+              "position": [
+                0,
+                18
+              ],
+              "opacity": 0
+            }
+          ]
+        },
+        {
+          "id": "sub",
+          "type": "text",
+          "text": "TEAL & ORANGE · 2.39:1 · ANAMORPHIC",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 20,
+          "tracking": 4,
+          "color": "#ffffff",
+          "align": "left",
+          "transform": {
+            "position": [
+              72,
+              1282
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 16,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 28,
+                  "v": 70
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "title",
+          "type": "text",
+          "text": "NIGHT EXTERIOR",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 30,
+          "tracking": 14,
+          "color": "#d8d8d8",
+          "transform": {
+            "position": [
+              540,
+              400
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 4,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 20,
+                  "v": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "subtitle",
+          "type": "text",
+          "text": "We drove until the lights ran out.",
+          "fontFamily": "sans-serif",
+          "fontStyle": "italic",
+          "fontSize": 34,
+          "color": "#f4f4f4",
+          "transform": {
+            "position": [
+              540,
+              950
+            ]
+          },
+          "reveal": {
+            "keyframes": [
+              {
+                "t": 20,
+                "v": 0
+              },
+              {
+                "t": 56,
+                "v": 100
+              }
+            ]
+          }
+        },
+        {
+          "id": "shot",
+          "type": "image",
+          "asset": "backplate",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    560,
+                    675
+                  ]
+                },
+                {
+                  "t": 90,
+                  "v": [
+                    520,
+                    675
+                  ]
+                }
+              ]
+            },
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    60,
+                    60
+                  ]
+                },
+                {
+                  "t": 90,
+                  "v": [
+                    64,
+                    64
+                  ]
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "cinematic",
+              "params": {
+                "grade": 0.85,
+                "aspect": 2.39,
+                "streaks": 0.6
+              }
+            },
+            {
+              "type": "plugin",
+              "plugin": "film",
+              "params": {
+                "stock": "cool 800",
+                "grain": 0.4,
+                "halation": 0.4,
+                "fade": 0.05,
+                "vignette": 0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "grid": {
+      "width": 1080,
+      "height": 1350,
+      "fps": 30,
+      "duration": 90,
+      "background": "#000000",
+      "layers": [
+        {
+          "id": "name",
+          "type": "text",
+          "text": "NEGATIVE SPACE",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 26,
+          "tracking": 8,
+          "color": "#ffffff",
+          "transform": {
+            "position": [
+              540,
+              600
+            ]
+          }
+        },
+        {
+          "id": "name-box",
+          "type": "solid",
+          "color": "#000000",
+          "size": [
+            380,
+            54
+          ],
+          "transform": {
+            "position": [
+              540,
+              600
+            ]
+          }
+        },
+        {
+          "id": "label",
+          "type": "text",
+          "text": "04  INVERSION GRID",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 34,
+          "tracking": 6,
+          "color": "#ffffff",
+          "align": "left",
+          "transform": {
+            "position": [
+              70,
+              1235
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 6,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 18,
+                  "v": 100
+                }
+              ]
+            }
+          },
+          "animators": [
+            {
+              "stagger": {
+                "from": 6,
+                "duration": 12,
+                "delay": 1
+              },
+              "position": [
+                0,
+                18
+              ],
+              "opacity": 0
+            }
+          ]
+        },
+        {
+          "id": "sub",
+          "type": "text",
+          "text": "MONOCHROME · NEGATIVE · TECHNICAL GRID",
+          "fontFamily": "Oswald",
+          "fontWeight": 700,
+          "fontSize": 20,
+          "tracking": 4,
+          "color": "#ffffff",
+          "align": "left",
+          "transform": {
+            "position": [
+              72,
+              1282
+            ],
+            "opacity": {
+              "keyframes": [
+                {
+                  "t": 16,
+                  "v": 0,
+                  "ease": "easeOut"
+                },
+                {
+                  "t": 28,
+                  "v": 70
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "tile0",
+          "type": "precomp",
+          "composition": "close",
+          "transform": {
+            "position": [
+              270,
+              300
+            ]
+          },
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "monogrid",
+              "params": {
+                "grid": 45,
+                "lines": 0.14,
+                "glow": 0.5,
+                "invert": {
+                  "keyframes": [
+                    {
+                      "t": 0,
+                      "v": 0,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 26,
+                      "v": 0,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 52,
+                      "v": 1,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 78,
+                      "v": 1,
+                      "ease": "hold"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "tile1",
+          "type": "precomp",
+          "composition": "wide",
+          "transform": {
+            "position": [
+              810,
+              300
+            ]
+          },
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "monogrid",
+              "params": {
+                "grid": 45,
+                "lines": 0.14,
+                "glow": 0.5,
+                "invert": {
+                  "keyframes": [
+                    {
+                      "t": 4,
+                      "v": 1,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 30,
+                      "v": 1,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 56,
+                      "v": 0,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 82,
+                      "v": 0,
+                      "ease": "hold"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "tile2",
+          "type": "precomp",
+          "composition": "wide",
+          "transform": {
+            "position": [
+              270,
+              900
+            ]
+          },
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "monogrid",
+              "params": {
+                "grid": 45,
+                "lines": 0.14,
+                "glow": 0.5,
+                "invert": {
+                  "keyframes": [
+                    {
+                      "t": 0,
+                      "v": 0,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 26,
+                      "v": 1,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 52,
+                      "v": 1,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 78,
+                      "v": 0,
+                      "ease": "hold"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "tile3",
+          "type": "precomp",
+          "composition": "close",
+          "transform": {
+            "position": [
+              810,
+              900
+            ]
+          },
+          "effects": [
+            {
+              "type": "plugin",
+              "plugin": "monogrid",
+              "params": {
+                "grid": 45,
+                "lines": 0.14,
+                "glow": 0.5,
+                "invert": {
+                  "keyframes": [
+                    {
+                      "t": 4,
+                      "v": 1,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 30,
+                      "v": 0,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 56,
+                      "v": 0,
+                      "ease": "hold"
+                    },
+                    {
+                      "t": 82,
+                      "v": 1,
+                      "ease": "hold"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "close": {
+      "width": 540,
+      "height": 600,
+      "fps": 30,
+      "duration": 90,
+      "background": "#000000",
+      "layers": [
+        {
+          "id": "p",
+          "type": "image",
+          "asset": "astronaut",
+          "transform": {
+            "position": [
+              330,
+              800
+            ],
+            "scale": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    430,
+                    430
+                  ]
+                },
+                {
+                  "t": 90,
+                  "v": [
+                    460,
+                    460
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "wide": {
+      "width": 540,
+      "height": 600,
+      "fps": 30,
+      "duration": 90,
+      "background": "#000000",
+      "layers": [
+        {
+          "id": "p",
+          "type": "image",
+          "asset": "astronaut",
+          "transform": {
+            "position": {
+              "keyframes": [
+                {
+                  "t": 0,
+                  "v": [
+                    250,
+                    380
+                  ]
+                },
+                {
+                  "t": 90,
+                  "v": [
+                    290,
+                    380
+                  ]
+                }
+              ]
+            },
+            "scale": [
+              150,
+              150
+            ]
+          }
+        }
+      ]
+    },
+    "main": {
+      "width": 1080,
+      "height": 1350,
+      "fps": 30,
+      "duration": 360,
+      "background": "#000000",
+      "layers": [
+        {
+          "id": "flash",
+          "type": "precomp",
+          "composition": "flash",
+          "startOffset": 0,
+          "in": 0,
+          "out": 90
+        },
+        {
+          "id": "film",
+          "type": "precomp",
+          "composition": "film",
+          "startOffset": 90,
+          "in": 90,
+          "out": 180
+        },
+        {
+          "id": "cine",
+          "type": "precomp",
+          "composition": "cine",
+          "startOffset": 180,
+          "in": 180,
+          "out": 270
+        },
+        {
+          "id": "grid",
+          "type": "precomp",
+          "composition": "grid",
+          "startOffset": 270,
+          "in": 270,
+          "out": 360
+        }
+      ]
+    }
+  }
+}

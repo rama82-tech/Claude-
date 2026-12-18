@@ -1,0 +1,41 @@
+{
+  "name": "Direct flash",
+  "description": "On-camera flash at night: the subject is lit hard and bright, the background falls to dark, colours and skin pop, edges get crisp.",
+  "params": {
+    "center": {
+      "type": "vec2",
+      "default": [
+        0.5,
+        0.42
+      ],
+      "description": "where the flash hits hardest (0–1 of the frame, from top left)"
+    },
+    "power": {
+      "type": "number",
+      "default": 0.7,
+      "min": 0,
+      "max": 1
+    },
+    "falloff": {
+      "type": "number",
+      "default": 0.85,
+      "min": 0,
+      "max": 1,
+      "description": "how fast the background goes dark"
+    },
+    "pop": {
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "description": "contrast, saturation and sharpness"
+    },
+    "warmth": {
+      "type": "number",
+      "default": 0.3,
+      "min": -1,
+      "max": 1
+    }
+  },
+  "shader": "float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }\n\nvec4 effect(vec2 uv) {\n  vec4 c = pixel(uv);\n  vec2 px = scale / resolution;\n  // Sharpen: subtract a small blur.\n  vec3 b = (pixel(uv + vec2(px.x, 0.0)).rgb + pixel(uv - vec2(px.x, 0.0)).rgb + pixel(uv + vec2(0.0, px.y)).rgb + pixel(uv - vec2(0.0, px.y)).rgb) * 0.25;\n  vec3 col = c.rgb + (c.rgb - b) * pop * 1.4;\n  // The flash: bright near the subject, falling off with distance as the inverse square law does.\n  vec2 d = (uv - center) * vec2(resolution.x / resolution.y, 1.0);\n  float r = length(d);\n  float light = (1.0 + power * 0.55 * exp(-r * r * 5.0)) * mix(1.0, 0.1, falloff * smoothstep(0.1, 0.65, r));\n  col *= light;\n  // Punchy contrast and saturation; highlights roll off toward the hot white of a flash.\n  float l = luma(col);\n  col = mix(vec3(l), col, 1.0 + pop * 0.45);\n  col = (col - 0.5) * (1.0 + pop * 0.35) + 0.5;\n  col = (1.0 - exp(-max(col, 0.0) * 1.6)) / (1.0 - exp(-1.6));\n  col *= vec3(1.0 + warmth * 0.06, 1.0, 1.0 - warmth * 0.08);\n  return vec4(clamp(col, 0.0, 1.0), c.a);\n}"
+}

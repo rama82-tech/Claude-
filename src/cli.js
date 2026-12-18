@@ -25,6 +25,9 @@ Usage:
                   turn a layered Photoshop file into a scene: image and text layers, groups as nulls
   strata export-lottie <scene.json> [-o anim.json]
                   write a Lottie animation for web and app players (lists what Lottie cannot carry)
+  strata restyle <photo> --look film[,flash,...] [--set name=value ...] [-o out.png|.jpg] [--frame N]
+                  apply looks to a photo, like a filter: film, flash, cinematic, mono-grid, halftone, print,
+                  or any plugin file. With several looks, --set look.name=value picks which one a setting is for
   strata studio   <scene.json> [--port 4173]   open the visual editor in your browser
   strata schema   [--json]     print the scene format guide (or JSON Schema)
 
@@ -53,6 +56,9 @@ async function main(argv) {
       search: { type: 'string' },
       fps: { type: 'string' },
       duration: { type: 'string' },
+      look: { type: 'string' },
+      set: { type: 'string', multiple: true },
+      frame: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -82,6 +88,21 @@ async function main(argv) {
     await writeFile(out, body);
     for (const w of warnings) console.error(`warning: ${w}`);
     console.log(`wrote ${out} (Lottie, ${lottie.w}x${lottie.h}, ${lottie.op} frames at ${lottie.fr} fps, ${Math.round(body.length / 1024)} KB)`);
+    return 0;
+  }
+
+  if (cmd === 'restyle') {
+    if (!file) throw new Error('restyle: missing <photo>');
+    if (!o.look) throw new Error('restyle: missing --look (e.g. --look film or --look flash,film)');
+    const { restylePhoto, findLook, parseParams } = await import('./restyle.js');
+    const names = o.look.split(',').map((x) => x.trim()).filter(Boolean);
+    const looks = names.map((look) => {
+      const mine = (o.set ?? []).filter((kv) => (names.length === 1 && !kv.startsWith(`${look}.`)) || kv.startsWith(`${look}.`))
+        .map((kv) => (kv.startsWith(`${look}.`) ? kv.slice(look.length + 1) : kv));
+      return { look, params: parseParams(findLook(look).def, mine) };
+    });
+    const r = await restylePhoto(file, looks, { out: o.out, frame: o.frame ? Number(o.frame) : 0 });
+    console.log(`wrote ${r.out} (${r.width}x${r.height}, ${names.join(' + ')})`);
     return 0;
   }
 

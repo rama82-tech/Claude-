@@ -37,6 +37,8 @@ renders preview stills the agent can look at, and renders the final video.
 - **Lottie export**: `strata export-lottie` writes a Lottie file for web and apps (checked against lottie-web in the tests).
 - **Plugins**: new effects as small GPU shaders in a JSON file, with typed, animatable parameters. Three ship in
   `plugins/` (RGB split, scanlines, halftone, print: paper grain, missed ink and folds).
+- **Photo looks**: film, direct flash, cinematic (teal and orange, letterbox, anamorphic streaks) and an inverted
+  mono grid, for photos, video and 3D layers. `strata restyle photo.jpg --look film` applies them to a single photo.
 - An MCP server, so Claude and other agents can call it as tools.
 
 ## Install
@@ -57,6 +59,7 @@ npx strata track    scene.json --layer clip --at 412,230        # follow a point
 npx strata studio   examples/product-3d.json              # editor at http://127.0.0.1:4173 (--port N)
 npx strata import-psd poster.psd -o poster.json           # layered PSD -> scene
 npx strata export-lottie scene.json -o scene.lottie.json  # scene -> Lottie
+npx strata restyle photo.jpg --look flash,film -o out.jpg   # photo looks, like a filter
 ```
 Studio and an agent can work on the same file at the same time. Studio autosaves valid edits. When the file changes
 on disk it reloads, or, if you have unsaved edits, asks which version to keep.
@@ -98,6 +101,8 @@ panorama of the same location) is keyed onto a night backplate, a spec callout i
 with the RGB-split and scanlines plugins, renders it and exports a Lottie file: run `examples/poster/build.sh`.
 `examples/print/` has three animated print-style posters (overprinted inks, a halftone sticker collage, optical
 rings) made by `make.mjs`, using the halftone and print plugins and open-licence fonts (SIL OFL, in `fonts/`).
+`examples/looks/` is a vertical reel of the photo looks (direct flash, film, cinematic, inversion grid); photos from
+scikit-image's sample data (public domain and CC0).
 `examples/grid/` is a seamless 8-second loop of flat geometric tiles (looping squiggles, sliding hatching, a
 turning letterform, a slider): every motion repeats a whole number of times in the loop, so the end joins the start.
 
@@ -110,7 +115,7 @@ Code layout: `src/validate.js` (schema and checks), `src/interpolate.js` (keyfra
 `src/renderer/gl.js` (WebGL passes for keys and puppet warps),
 `src/renderer/` (in-browser compositor), `src/engine.js` (browser driver), `src/render.js` and `src/preview.js`,
 `src/renderer/three3d.js` (3D), `src/psd.js` (Photoshop import), `src/lottie.js` (Lottie export),
-`src/plugins.js` (plugin files and checks; the shipped plugins are in `plugins/`), `src/studio/` (the editor), `src/cli.js`, and `src/mcp.js`.
+`src/restyle.js` (photo looks), `src/plugins.js` (plugin files and checks; the shipped plugins are in `plugins/`), `src/studio/` (the editor), `src/cli.js`, and `src/mcp.js`.
 
 ## Tests
 ```sh
