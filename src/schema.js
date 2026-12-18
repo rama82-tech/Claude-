@@ -89,8 +89,24 @@ const mask = z.strictObject({
   inverted: z.boolean().optional(),
 });
 
-const stroke = z.strictObject({
+// A gradient goes wherever a fill or stroke colour does. Points are in layer space; left out, they span the
+// layer's own box (left to right for linear; centred, reaching the far side, for radial).
+const gradientStop = z.strictObject({
+  at: anim(num).describe('0 to 100, percent along the gradient'),
   color: anim(color),
+});
+export const gradient = z.strictObject({
+  gradient: z.enum(['linear', 'radial']),
+  stops: z.array(gradientStop).min(2).describe('two or more, in order of `at`'),
+  start: anim(vec2).optional().describe('linear: where the first stop sits, layer px'),
+  end: anim(vec2).optional().describe('linear: where the last stop sits, layer px'),
+  center: anim(vec2).optional().describe('radial: centre, layer px'),
+  radius: anim(num).optional().describe('radial: px from the centre to the last stop'),
+}).describe('linear or radial gradient');
+const paint = z.union([anim(color), gradient]);
+
+const stroke = z.strictObject({
+  color: paint,
   width: anim(num).optional(),
   trimStart: anim(num).optional().describe('0-100 percent of path length'),
   trimEnd: anim(num).optional().describe('0-100 percent of path length'),
@@ -246,8 +262,8 @@ const scene3dFields = {
 
 export const layerSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...common, type: z.literal('null') }),
-  z.strictObject({ ...common, type: z.literal('solid'), color: anim(color), size: vec2.optional() }),
-  z.strictObject({ ...common, type: z.literal('shape'), shape: shapeGeom, fill: anim(color).optional(), stroke: stroke.optional() }),
+  z.strictObject({ ...common, type: z.literal('solid'), color: paint, size: vec2.optional() }),
+  z.strictObject({ ...common, type: z.literal('shape'), shape: shapeGeom, fill: paint.optional(), stroke: stroke.optional() }),
   z.strictObject({
     ...common,
     type: z.literal('text'),
@@ -256,12 +272,12 @@ export const layerSchema = z.discriminatedUnion('type', [
     fontSize: anim(num).optional(),
     fontWeight: z.union([num, z.string()]).optional(),
     fontStyle: z.enum(['normal', 'italic']).optional(),
-    color: anim(color).optional(),
+    color: paint.optional(),
     align: z.enum(['left', 'center', 'right']).optional(),
     tracking: anim(num).optional().describe('extra px between characters'),
     lineHeight: num.optional().describe('multiple of fontSize'),
     reveal: anim(num).optional().describe('0-100 percent of characters shown (typewriter)'),
-    stroke: z.strictObject({ color: anim(color), width: anim(num).optional() }).optional(),
+    stroke: z.strictObject({ color: paint, width: anim(num).optional() }).optional(),
     animators: z.array(textAnimator).optional().describe('per-character/word/line animation, applied in order'),
   }),
   z.strictObject({ ...common, type: z.literal('image'), asset: z.string() }),

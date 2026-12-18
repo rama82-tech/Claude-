@@ -87,6 +87,41 @@ export function createProperties(ctx, root) {
     return row(label, editorFor(kind, value, set, opts));
   }
 
+  /** A fill or stroke: a colour with a button to make it a gradient, or the gradient's own rows. */
+  function paint(L, path, label) {
+    const value = M.getPath(ctx.rawLayer(store.raw, L.id), path);
+    const set = (fn) => ctx.commit((r) => { const l = ctx.rawLayer(r, L.id); M.setPath(l, path, fn(M.getPath(l, path))); });
+    if (!value || typeof value !== 'object' || typeof value.gradient !== 'string') {
+      return [anim(L, path, label, 'color'),
+        row('', h('button.mini', { title: 'Blend from this colour to another along a line or out from a centre', on: { click: () => set((c) => ({
+          gradient: 'linear', stops: [{ at: 0, color: typeof c === 'string' ? c : ctx.currentValue(L, path) ?? '#ffffff' }, { at: 100, color: '#000000' }] })) } }, 'Make gradient'))];
+    }
+    // Default points span the layer's own box, as the renderer does when they are left out.
+    const [w, hgt] = L.type === 'solid' ? L.size : L.type === 'shape' && L.shape.kind !== 'path' ? ctx.currentValue(L, ['shape', 'size']) : [200, 100];
+    const [ox, oy] = L.type === 'solid' ? [0, 0] : [-w / 2, -hgt / 2];
+    const linear = value.gradient === 'linear';
+    const n = value.stops.length;
+    return [
+      row(label, select([['linear', 'Linear gradient'], ['radial', 'Radial gradient']], value.gradient, (v) => set((g) => ({ gradient: v, stops: g.stops }))), h('button.mini', { title: 'Back to one colour (the first stop)', on: { click: () => set((g) => {
+        const c = g.stops[0].color;
+        return typeof c === 'string' ? c : ctx.currentValue(L, [...path, 'stops', 0, 'color']);
+      }) } }, 'Solid')),
+      ...value.stops.flatMap((_, i) => [
+        anim(L, [...path, 'stops', i, 'color'], `  Stop ${i + 1}`, 'color'),
+        anim(L, [...path, 'stops', i, 'at'], '  at %', 'num', { min: 0, max: 100 }),
+      ]),
+      row('', h('div.btnrow', {},
+        h('button.mini', { on: { click: () => set((g) => {
+          const last = g.stops[n - 1];
+          return { ...g, stops: [...g.stops.slice(0, n - 1), { at: 50, color: typeof last.color === 'string' ? last.color : '#ffffff' }, last] };
+        }) } }, '+ Stop'),
+        n > 2 && h('button.mini', { on: { click: () => set((g) => ({ ...g, stops: [...g.stops.slice(0, n - 2), g.stops[n - 1]] })) } }, '− Stop'))),
+      ...(linear
+        ? [anim(L, [...path, 'start'], '  Start', 'vec2', { fallback: [ox, oy + hgt / 2] }), anim(L, [...path, 'end'], '  End', 'vec2', { fallback: [ox + w, oy + hgt / 2] })]
+        : [anim(L, [...path, 'center'], '  Centre', 'vec2', { fallback: [ox + w / 2, oy + hgt / 2] }), anim(L, [...path, 'radius'], '  Radius', 'num', { min: 0, fallback: Math.max(w, hgt) / 2 })]),
+    ];
+  }
+
   function choice(L, path, label, options, value, { allowNone } = {}) {
     const opts = allowNone ? [['', '— none —'], ...options] : options;
     return row(label, select(opts, value ?? '', (v) => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), path, v === '' ? undefined : coerce(v)))));
@@ -113,15 +148,15 @@ export function createProperties(ctx, root) {
     const comps = Object.keys(store.raw.compositions).filter((c) => c !== store.compId);
     const assets = (type) => Object.entries(store.raw.assets ?? {}).filter(([, a]) => a.type === type).map(([id]) => id);
     switch (L.type) {
-      case 'solid': return section('Solid', anim(L, ['color'], 'Color', 'color'), plain(L, ['size'], 'Size', 'vec2', L.size));
+      case 'solid': return section('Solid', paint(L, ['color'], 'Color'), plain(L, ['size'], 'Size', 'vec2', L.size));
       case 'shape': return section('Shape',
         choice(L, ['shape', 'kind'], 'Kind', ['rect', 'ellipse', 'path'], L.shape.kind),
         L.shape.kind !== 'path' && anim(L, ['shape', 'size'], 'Size', 'vec2'),
         L.shape.kind === 'rect' && anim(L, ['shape', 'radius'], 'Corner radius', 'num', { min: 0 }),
         L.shape.kind === 'path' && anim(L, ['shape', 'd'], 'SVG path', 'text'),
-        L.fill !== undefined ? anim(L, ['fill'], 'Fill', 'color')
+        L.fill !== undefined ? paint(L, ['fill'], 'Fill')
           : row('Fill', h('button', { on: { click: () => ctx.commit((r) => { ctx.rawLayer(r, L.id).fill = '#ffffff'; }) } }, '+ Add fill')),
-        ...(L.stroke ? [anim(L, ['stroke', 'color'], 'Stroke', 'color'), anim(L, ['stroke', 'width'], 'Stroke width', 'num', { min: 0 }),
+        ...(L.stroke ? [paint(L, ['stroke', 'color'], 'Stroke'), anim(L, ['stroke', 'width'], 'Stroke width', 'num', { min: 0 }),
           anim(L, ['stroke', 'trimStart'], 'Trim start %', 'num', { min: 0, max: 100 }), anim(L, ['stroke', 'trimEnd'], 'Trim end %', 'num', { min: 0, max: 100 }),
           choice(L, ['stroke', 'cap'], 'Cap', ['butt', 'round', 'square'], L.stroke.cap ?? 'butt')]
           : [row('Stroke', h('button', { on: { click: () => ctx.commit((r) => { ctx.rawLayer(r, L.id).stroke = { color: '#ffffff', width: 4 }; }) } }, '+ Add stroke'))]));
@@ -151,7 +186,7 @@ export function createProperties(ctx, root) {
       })()),
       choice(L, ['fontWeight'], 'Weight', [100, 200, 300, 400, 500, 600, 700, 800, 900], L.fontWeight),
       anim(L, ['fontSize'], 'Size', 'num', { min: 1 }),
-      anim(L, ['color'], 'Color', 'color'),
+      paint(L, ['color'], 'Color'),
       choice(L, ['align'], 'Align', ['left', 'center', 'right'], L.align),
       anim(L, ['tracking'], 'Tracking', 'num'),
       plain(L, ['lineHeight'], 'Line height', 'num', L.lineHeight, { step: 0.05 }),

@@ -144,13 +144,13 @@ highlight sweep (`range` with `start: 0, end: 25, shape: "smooth"` and `offset` 
 | `matte` | — | `{ "layer": "<id>", "mode": "alpha" \| "alphaInverted" \| "luma" \| "lumaInverted" }` |
 
 ## Layer types
-- **`solid`** — `color` *(anim)*, `size` (default comp size). Content box `[0,0]–size`.
+- **`solid`** — `color` *(anim, or a [gradient](#gradients))*, `size` (default comp size). Content box `[0,0]–size`.
 - **`shape`** — drawn centered on the layer origin.
   - `shape`: `{ "kind": "rect" | "ellipse" | "path", "size": [w,h] (anim), "radius": n (anim, rect corners), "d": "<SVG path>" (for path) }`
-  - `fill` *(anim)* color; `stroke`: `{ color (anim), width (anim, default 2), trimStart, trimEnd (anim, 0–100 % of length), cap, join }`.
+  - `fill` *(anim)* color or [gradient](#gradients); `stroke`: `{ color (anim, or a gradient), width (anim, default 2), trimStart, trimEnd (anim, 0–100 % of length), cap, join }`.
     Animate `trimEnd` 0→100 to "draw on" a line.
 - **`text`** — `text` (`\n` for new lines), `fontFamily` (default `sans-serif`; use a `font` asset's family for custom fonts),
-  `fontSize` *(anim, 64)*, `fontWeight` (400), `fontStyle`, `color` *(anim, white)*, `align` (`center` | `left` | `right`),
+  `fontSize` *(anim, 64)*, `fontWeight` (400), `fontStyle`, `color` *(anim, white; or a gradient)*, `align` (`center` | `left` | `right`),
   `tracking` *(anim, px between letters)*, `lineHeight` (1.2 × size), `reveal` *(anim, 0–100 % of characters: typewriter)*,
   `stroke` `{ color, width }`, `animators` (per-letter/word/line animation, see [Text animators](#text-animators)).
   The text block is vertically centered on the origin; `align` sets which edge sits at x = 0.
@@ -161,6 +161,30 @@ highlight sweep (`range` with `start: 0, end: 25, shape: "smooth"` and `offset` 
 - **`null`** — invisible; use as a `parent` to move a group of layers together.
 - **`scene3d`** — a real 3D scene (see [3D layers](#3d-layers)), rendered to a `size` box (default comp size, anchor
   auto-centered) and then treated like any other layer: transform, opacity, effects, masks, mattes and blend modes all apply.
+
+## Gradients
+Wherever a fill or stroke takes a colour (shape `fill` and `stroke.color`, solid `color`, text `color` and
+`stroke.color`), it also takes a gradient:
+
+```json
+"fill": {
+  "gradient": "linear",
+  "start": [-200, 0], "end": [200, 0],
+  "stops": [{ "at": 0, "color": "#f0b36a" }, { "at": 55, "color": "#d97757" }, { "at": 100, "color": "#5b3cc4" }]
+}
+```
+
+- `gradient`: `linear` or `radial`.
+- `stops`: two or more `{ at, color }`; `at` is 0–100 % along the gradient. Both animate, and colours with alpha
+  (`#rrggbbaa`) fade to transparent.
+- Linear: `start` and `end` *(anim)*, where the first and last stops sit. Radial: `center` and `radius` *(anim)*.
+  Points are in layer space, the same space as the layer's content (a shape is centred on its origin, a solid's box
+  starts at `[0,0]`). Left out, they span the layer's own box: left edge to right edge through the middle, or from
+  the centre out to half the longer side.
+- A gradient moves with its layer. To slide light across a fixed shape, animate `start` and `end`, or a stop's `at`.
+- Text animators that recolour letters (`color`) blend every stop toward their colour.
+- Lottie export carries gradient fills and strokes (baked to a key per frame when stops animate); text in Lottie
+  has one colour, so it takes the first stop, with a warning.
 
 ## 3D layers
 World units are arbitrary, with y up. Rotations are degrees (XYZ order). Every number, vector and colour below is
@@ -395,7 +419,7 @@ grain pattern. Output: `.png`, `.jpg` or `.webp`.
 
 ## Lottie export
 `strata export-lottie scene.json [-o scene.lottie.json]` writes a Lottie (bodymovin) file for the web and apps.
-Exported: solids, shapes (rect, ellipse, path, trim, stroke, fill), images (embedded), precomps, text, nulls,
+Exported: solids, shapes (rect, ellipse, path, trim, stroke, fill, gradients), images (embedded), precomps, text, nulls,
 parenting, masks, track mattes, blend modes, all keyframes with their easing and holds. Expressions are baked into one
 keyframe per frame. Not exported, each with a warning: effects and plugins, puppet pins, 3D and video layers, motion
 blur, text animators (text shows in its final state), mask feather and the comp background. Check the warnings and

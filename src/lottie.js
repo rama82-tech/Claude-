@@ -8,6 +8,7 @@ import { resolve, extname } from 'node:path';
 import { validateScene } from './validate.js';
 import { compileScene } from './expr.js';
 import { EASE_PRESETS, isAnimated, isExpr, isHexColor, parseColor, valueAt } from './interpolate.js';
+import { isGradient, paintAt } from './renderer/paint.js';
 
 const BLEND = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'colorDodge', 'colorBurn', 'hardLight',
   'softLight', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'add'];
@@ -306,6 +307,11 @@ export function exportLottie(input, { baseDir } = {}) {
     switch (L.type) {
       case 'null': return { ...base(L, comp, ind, where), ty: 3 };
       case 'solid': {
+        if (isGradient(L.color)) {
+          const l = { ...base(L, comp, ind, where), ty: 4 };
+          l.shapes = [group([{ ty: 'rc', d: 1, s: { a: 0, k: L.size }, p: { a: 0, k: L.size.map((v) => v / 2) }, r: { a: 0, k: 0 } }, gradient('gf', L.color, [0, 0, ...L.size], span, { r: 1 })])];
+          return l;
+        }
         if (isAnimated(L.color) || isExpr(L.color)) {
           // Lottie solids have one color: draw it as a rectangle shape instead, which can animate.
           const l = { ...base(L, comp, ind, where), ty: 4 };
@@ -334,13 +340,17 @@ export function exportLottie(input, { baseDir } = {}) {
         if (st && (st.trimStart !== undefined || st.trimEnd !== undefined)) {
           items.push({ ty: 'tm', s: prop(st.trimStart ?? 0, { span, scalar: true }), e: prop(st.trimEnd ?? 100, { span, scalar: true }), o: { a: 0, k: 0 }, m: 1 });
         }
+        const box = () => {
+          if (g.kind !== 'path') { const [w, h] = valueAt(g.size, span[0]); return [-w / 2, -h / 2, w, h]; }
+          const pts = svgToShapes(valueAt(g.d, span[0])).flatMap((sh) => sh.v);
+          const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+          return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+        };
         if (st) {
-          items.push({
-            ty: 'st', c: prop(st.color, { conv: colorOf, span }), o: alphaOf(st.color, span), w: prop(st.width ?? 2, { span, scalar: true }),
-            lc: { butt: 1, round: 2, square: 3 }[st.cap ?? 'butt'], lj: { miter: 1, round: 2, bevel: 3 }[st.join ?? 'miter'], ml: 4,
-          });
+          const line = { w: prop(st.width ?? 2, { span, scalar: true }), lc: { butt: 1, round: 2, square: 3 }[st.cap ?? 'butt'], lj: { miter: 1, round: 2, bevel: 3 }[st.join ?? 'miter'], ml: 4 };
+          items.push(isGradient(st.color) ? gradient('gs', st.color, box(), span, line) : { ty: 'st', c: prop(st.color, { conv: colorOf, span }), o: alphaOf(st.color, span), ...line });
         }
-        if (L.fill !== undefined) items.push(fill(L.fill, span));
+        if (L.fill !== undefined) items.push(isGradient(L.fill) ? gradient('gf', L.fill, box(), span, { r: 1 }) : fill(L.fill, span));
         l.shapes = [group(items)];
         return l;
       }
@@ -372,12 +382,36 @@ export function exportLottie(input, { baseDir } = {}) {
     return prop(a, { span, scalar: true });
   }
   const fill = (c, span) => ({ ty: 'fl', c: prop(c, { conv: colorOf, span }), o: alphaOf(c, span), r: 1 });
+  /**
+   * A gradient fill ('gf') or stroke ('gs'). `box` is the content's [x, y, w, h], for points the gradient leaves
+   * out. A part with any animation is baked to one key per frame: Lottie keeps all the stops in one property.
+   */
+  function gradient(ty, G, box, span, extra) {
+    const [bx, by, bw, bh] = box, linear = G.gradient === 'linear';
+    const moves = (...vs) => vs.some((v) => isAnimated(v) || isExpr(v));
+    const frames = [];
+    for (let f = Math.floor(span[0]); f <= Math.ceil(span[1]); f++) frames.push(f);
+    const part = (animated, fn) => (animated ? { keyframes: frames.map((f) => ({ t: f, v: fn(paintAt(G, f)), ease: 'linear' })) } : fn(paintAt(G, span[0])));
+    const stopsMove = moves(...G.stops.flatMap((st) => [st.at, st.color]));
+    const hasAlpha = (stopsMove ? frames : [span[0]]).some((f) => paintAt(G, f).stops.some((st) => color(st.color)[3] < 1));
+    const stops = (p) => {
+      const sorted = [...p.stops].sort((a, b) => a.at - b.at), at = (st) => r4(Math.max(0, Math.min(100, st.at)) / 100);
+      return [...sorted.flatMap((st) => [at(st), ...color(st.color).slice(0, 3)]), ...(hasAlpha ? sorted.flatMap((st) => [at(st), color(st.color)[3]]) : [])];
+    };
+    const center = (p) => p.center ?? [bx + bw / 2, by + bh / 2];
+    const s = part(moves(linear ? G.start : G.center), (p) => (linear ? p.start ?? [bx, by + bh / 2] : center(p)));
+    const e = part(moves(...(linear ? [G.end] : [G.center, G.radius])), (p) => (linear ? p.end ?? [bx + bw, by + bh / 2] : [center(p)[0] + (p.radius ?? Math.max(bw, bh) / 2), center(p)[1]]));
+    return {
+      ty, o: { a: 0, k: 100 }, t: linear ? 1 : 2, s: prop(s, { span }), e: prop(e, { span }),
+      g: { p: G.stops.length, k: prop(part(stopsMove, stops), { span }) }, ...(linear ? {} : { h: { a: 0, k: 0 }, a: { a: 0, k: 0 } }), ...extra,
+    };
+  }
   const group = (items) => ({
     ty: 'gr', nm: 'content', np: items.length,
     it: [...items.slice().reverse().sort((a, b) => order(a) - order(b)), { ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 }, sk: { a: 0, k: 0 }, sa: { a: 0, k: 0 } }],
   });
   // Lottie draws group items top to bottom with later geometry under earlier paint: paths, then trim, then stroke over fill.
-  const order = (it) => ({ rc: 0, el: 0, sh: 0, tm: 1, st: 2, fl: 3 })[it.ty] ?? 4;
+  const order = (it) => ({ rc: 0, el: 0, sh: 0, tm: 1, st: 2, gs: 2, fl: 3, gf: 3 })[it.ty] ?? 4;
 
   function textLayer(L, where, comp, ind, span) {
     const l = { ...base(L, comp, ind, where), ty: 5 };
@@ -385,6 +419,8 @@ export function exportLottie(input, { baseDir } = {}) {
     if (isAnimated(L.reveal) || isExpr(L.reveal) || L.reveal !== 100) warn(`${where}: typewriter reveal is not exported`);
     if (isAnimated(L.fontSize) || isExpr(L.fontSize) || isAnimated(L.tracking) || isExpr(L.tracking)) warn(`${where}: animated font size and tracking export their first value`);
     if (L.stroke) warn(`${where}: text stroke is not exported`);
+    if (isGradient(L.color)) warn(`${where}: Lottie text has one colour; the gradient's first stop is used`);
+    const colAt = (f) => { const c = paintAt(L.color, f); return isGradient(c) ? [...c.stops].sort((a, b) => a.at - b.at)[0].color : c; };
     const family = String(L.fontFamily).split(',')[0].trim().replace(/^["']|["']$/g, '') || 'sans-serif';
     const weight = Number(L.fontWeight) || (L.fontWeight === 'bold' ? 700 : 400);
     const style = `${weight >= 700 ? 'Bold' : 'Regular'}${L.fontStyle === 'italic' ? ' Italic' : ''}`;
@@ -396,13 +432,13 @@ export function exportLottie(input, { baseDir } = {}) {
       lh: r4(lh), ls: 0, fc: color(col).slice(0, 3),
     });
     // Text keyframes: a new document whenever the text or its color changes (held, as Lottie text is).
-    const changes = isAnimated(L.text) || isExpr(L.text) || isAnimated(L.color) || isExpr(L.color);
+    const changes = isAnimated(L.text) || isExpr(L.text) || isAnimated(L.color) || isExpr(L.color) || isGradient(L.color);
     const k = [];
     if (!changes) k.push({ s: doc(L.text, L.color), t: 0 });
     else {
       let last;
       for (let f = Math.floor(span[0]); f <= Math.ceil(span[1]); f++) {
-        const d = doc(valueAt(L.text, f), valueAt(L.color, f)), key = JSON.stringify(d);
+        const d = doc(valueAt(L.text, f), colAt(f)), key = JSON.stringify(d);
         if (key !== last) { k.push({ s: d, t: f }); last = key; }
       }
     }

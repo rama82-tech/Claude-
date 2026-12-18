@@ -186,6 +186,7 @@ export function animatedPaths(layer) {
     if (!node || typeof node !== 'object') return;
     for (const [k, v] of Object.entries(node)) {
       if (k === 'type' || k === 'id') continue;
+      if (Array.isArray(node) && path.at(-1) === 'stops') { walk(v, [...path, Number(k)], `${label.replace(/Stops$/, 'Stop')} ${Number(k) + 1}`); continue; }
       if (Array.isArray(node) && !['effects', 'masks', 'objects', 'lights', 'animators'].includes(path[0])) { walk(v, [...path, Number(k)], label); continue; }
       let l;
       if (path[0] === 'animators' && path.length === 1) l = v?.name ?? `Animator ${Number(k) + 1}`;

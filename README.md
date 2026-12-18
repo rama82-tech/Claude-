@@ -16,6 +16,7 @@ renders preview stills the agent can look at, and renders the final video.
   camera with depth of field. A 3D scene is a layer, so 2D effects, masks and mattes apply to it.
 - **Strata Studio**, a browser editor on the same JSON file: viewer, timeline with keyframes, a graph editor for
   speed curves (with one-click ease), properties panel and a JSON tab. It saves as you edit and reloads when an agent changes the file.
+- **Gradients**: linear and radial, on shape fills and strokes, solids and text, with animated stops, points and radius.
 - Keyframes on any property, with `linear`, `hold`, `easeIn`, `easeOut`, `easeInOut` or cubic-bezier easing.
 - Motion blur (shutter angle and samples per composition), so fast moves stay smooth.
 - Expressions: a safe formula on any property, e.g. `wiggle(2, 25)`, `loopOut('pingpong')`,
@@ -121,6 +122,8 @@ Some MCP clients start servers with a minimal environment. If you set `PLAYWRIGH
 a logo reveal (overshoot easing, stroke trim, a precomp, a luma matte, and glow), and `product-3d.json`
 (a 3D product shot: camera move, glass, chrome, extruded text, soft shadows, a focus pull), and `kinetic-type.json`
 (text animators and expressions: letters rising in, a color sweep, words blurring in, a counter, a wiggling dot).
+`weather-card.json` is a weather app screen going from sunrise to midday, all gradients: a sky whose stops shift,
+a radial sun, hills shaded top to bottom, gradient-filled numbers (16-bit, so the sky does not band).
 `examples/vfx/` is a product shot: a 3D phone filmed on green with a handheld camera (`plate.json`, lit by an HDR
 panorama of the same location) is keyed onto a night backplate, a spec callout is tracked to its camera lens, and the headline settles in with puppet pins.
 `examples/vfx/build.sh` renders the plate, tracks it and renders the result. (Backplate photo and HDR: Poly Haven, CC0.)

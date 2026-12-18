@@ -1,8 +1,9 @@
 // Draws one layer's content in layer space (the context already carries the
 // layer's world matrix).
-import { valueAt, cssColor, lerp } from '../interpolate.js';
+import { valueAt, cssColor } from '../interpolate.js';
 import { unitStyles } from '../textanim.js';
 import { newCanvas } from './canvas.js';
+import { paintAt, mixPaint, canvasPaint, isGradient } from './paint.js';
 
 const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
 
@@ -42,14 +43,18 @@ function drawShape(L, lt, x) {
   const g = L.shape;
   const d = geomD(g.kind, valueAt(g.size, lt), valueAt(g.radius ?? 0, lt), valueAt(g.d, lt));
   const path = new Path2D(d);
+  let box;
+  const boxOf = () => (box ??= g.kind === 'path' ? pathBox(d) : (([w, h]) => [-w / 2, -h / 2, w, h])(valueAt(g.size, lt)));
   if (L.fill !== undefined) {
-    x.fillStyle = cssColor(valueAt(L.fill, lt));
+    const p = paintAt(L.fill, lt);
+    x.fillStyle = canvasPaint(x, p, isGradient(p) ? boxOf() : null);
     x.fill(path);
   }
   if (L.stroke) {
     const s = L.stroke;
     const ts = valueAt(s.trimStart ?? 0, lt), te = valueAt(s.trimEnd ?? 100, lt);
-    x.strokeStyle = cssColor(valueAt(s.color, lt));
+    const sp = paintAt(s.color, lt);
+    x.strokeStyle = canvasPaint(x, sp, isGradient(sp) ? boxOf() : null);
     x.lineWidth = valueAt(s.width ?? 2, lt);
     x.lineCap = s.cap ?? 'butt';
     x.lineJoin = s.join ?? 'miter';
@@ -95,9 +100,15 @@ function drawTextAt(L, lt, x) {
   const lines = text.split('\n');
   const lh = size * L.lineHeight;
   let budget = Math.round((text.length * Math.max(0, Math.min(100, valueAt(L.reveal, lt)))) / 100);
-  const fill = cssColor(valueAt(L.color, lt));
-  const stroke = L.stroke && { color: cssColor(valueAt(L.stroke.color, lt)), width: valueAt(L.stroke.width ?? 2, lt) };
-  if (L.animators?.length) return drawAnimatedText(L, lt, x, { text, lines, lh, shownChars: budget, stroke });
+  // The text's box, which a gradient spans unless it gives its own points.
+  const maxW = Math.max(0, ...lines.map((l) => x.measureText(l).width));
+  const box = [L.align === 'center' ? -maxW / 2 : L.align === 'right' ? -maxW : 0, -(lines.length * lh) / 2, maxW, lines.length * lh];
+  const fillPaint = paintAt(L.color, lt);
+  const strokePaint = L.stroke && paintAt(L.stroke.color, lt);
+  const strokeWidth = L.stroke && valueAt(L.stroke.width ?? 2, lt);
+  if (L.animators?.length) return drawAnimatedText(L, lt, x, { text, lines, lh, shownChars: budget, fillPaint, strokePaint, strokeWidth, box });
+  const fill = canvasPaint(x, fillPaint, box);
+  const stroke = L.stroke && { color: canvasPaint(x, strokePaint, box), width: strokeWidth };
   lines.forEach((line, i) => {
     // Lay out from the full line so a typewriter reveal never shifts the text.
     const w = x.measureText(line).width;
@@ -150,12 +161,12 @@ function drawGlyph(x, ch, fill, stroke, blurPx) {
   s.textAlign = 'left';
   s.textBaseline = 'middle';
   if (stroke) {
-    s.strokeStyle = stroke.color;
+    s.strokeStyle = typeof stroke.color === 'function' ? stroke.color(s) : stroke.color;
     s.lineWidth = stroke.width;
     s.lineJoin = 'round';
     s.strokeText(ch, gx, 0);
   }
-  s.fillStyle = fill;
+  s.fillStyle = typeof fill === 'function' ? fill(s) : fill;
   s.fillText(ch, gx, 0);
   x.save();
   x.scale(1 / k, 1 / k);
@@ -164,9 +175,8 @@ function drawGlyph(x, ch, fill, stroke, blurPx) {
   x.restore();
 }
 
-function drawAnimatedText(L, lt, x, { text, lines, lh, shownChars, stroke }) {
+function drawAnimatedText(L, lt, x, { text, lines, lh, shownChars, fillPaint, strokePaint, strokeWidth, box }) {
   const styles = unitStyles(L.animators, text, lt);
-  const base = valueAt(L.color, lt);
   let gi = 0;
   lines.forEach((line, li) => {
     // Advances from prefix widths keep the font's kerning; animator tracking adds to them.
@@ -185,14 +195,20 @@ function drawAnimatedText(L, lt, x, { text, lines, lh, shownChars, stroke }) {
       const mid = cx + adv[k] / 2;
       cx += adv[k] + st.track;
       if (idx >= shownChars || /\s/.test(ch) || st.alpha <= 0) continue;
-      let color = base;
-      for (const [c, amt] of st.colors) color = lerp(color, c, amt);
+      let color = fillPaint;
+      for (const [c, amt] of st.colors) color = mixPaint(color, c, amt);
+      // Each glyph is drawn in its own space; a gradient keeps its layer-space points by mapping them into it.
+      const tx = mid + st.dx, ty = y + st.dy, rad = ((st.rot || 0) * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+      const toLocal = ([px, py]) => [(cos * (px - tx) + sin * (py - ty)) / st.sx, (-sin * (px - tx) + cos * (py - ty)) / st.sy];
+      const lenScale = 1 / Math.sqrt(Math.abs(st.sx * st.sy) || 1);
+      const style = (p) => (isGradient(p) ? (ctx) => canvasPaint(ctx, p, box, toLocal, lenScale) : cssColor(p));
+      const stroke = strokePaint && { color: style(strokePaint), width: strokeWidth };
       x.save();
-      x.translate(mid + st.dx, y + st.dy);
+      x.translate(tx, ty);
       if (st.rot) x.rotate((st.rot * Math.PI) / 180);
       if (st.sx !== 1 || st.sy !== 1) x.scale(st.sx, st.sy);
       x.globalAlpha *= st.alpha;
-      if (Math.abs(st.sx) > 1e-4 && Math.abs(st.sy) > 1e-4) drawGlyph(x, ch, cssColor(color), stroke, Math.max(0, st.blur));
+      if (Math.abs(st.sx) > 1e-4 && Math.abs(st.sy) > 1e-4) drawGlyph(x, ch, style(color), stroke, Math.max(0, st.blur));
       x.restore();
     }
     gi += line.length + 1;
@@ -205,7 +221,7 @@ function drawAnimatedText(L, lt, x, { text, lines, lh, shownChars, stroke }) {
 export async function drawContent(L, lt, x, env) {
   switch (L.type) {
     case 'solid':
-      x.fillStyle = cssColor(valueAt(L.color, lt));
+      x.fillStyle = canvasPaint(x, paintAt(L.color, lt), [0, 0, L.size[0], L.size[1]]);
       x.fillRect(0, 0, L.size[0], L.size[1]);
       break;
     case 'shape':

@@ -98,6 +98,10 @@ function checkReferences(scene, errors) {
       (l.animators ?? []).forEach((A, j) => {
         if (A.range && A.stagger) errors.push(`${p(i, 'animators', j)}: use either range or stagger, not both`);
       });
+      for (const path of [['fill'], ['color'], ['stroke', 'color']]) {
+        const g = path.reduce((o, k) => o?.[k], l);
+        if (g?.gradient !== undefined) checkGradient(g, (...rest) => p(i, ...path, ...rest), errors);
+      }
       if (l.type === 'scene3d') check3d(l, (...rest) => p(i, ...rest), assets, errors);
       if (l.type === 'precomp' && !comps[l.composition]) errors.push(`${p(i, 'composition')}: unknown composition "${l.composition}"`);
       if (l.in !== undefined && l.out !== undefined && l.out <= l.in) errors.push(`${p(i, 'out')}: out (${l.out}) must be greater than in (${l.in})`);
@@ -118,6 +122,17 @@ function checkReferences(scene, errors) {
     state[cid] = 'done';
   };
   Object.keys(comps).forEach((c) => visit(c, []));
+}
+
+function checkGradient(g, p, errors) {
+  const [mine, other] = g.gradient === 'linear' ? [['start', 'end'], ['center', 'radius']] : [['center', 'radius'], ['start', 'end']];
+  for (const k of other) {
+    if (g[k] !== undefined) errors.push(`${p(k)}: only for ${g.gradient === 'linear' ? 'radial' : 'linear'} gradients (a ${g.gradient} one uses ${mine.join(' and ')})`);
+  }
+  g.stops.forEach((st, j) => {
+    const vals = isAnimated(st.at) ? st.at.keyframes.map((k) => k.v) : isExpr(st.at) ? [] : [st.at];
+    if (vals.some((v) => v < 0 || v > 100)) errors.push(`${p('stops', j, 'at')}: must be 0 to 100 (percent along the gradient)`);
+  });
 }
 
 function check3d(l, p, assets, errors) {

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "main": "card",
+  "bitDepth": 16,
+  "assets": {
+    "sans": { "type": "font", "src": "step6/fonts/DMSans-Regular.ttf", "family": "DM Sans", "weight": 400 },
+    "sansMed": { "type": "font", "src": "step6/fonts/DMSans-Medium.ttf", "family": "DM Sans", "weight": 500 }
+  },
+  "compositions": {
+    "card": {
+      "width": 1080, "height": 1080, "fps": 30, "duration": 150,
+      "background": "#f0eee6",
+      "layers": [
+        { "id": "screen", "type": "precomp", "composition": "weather",
+          "masks": [{ "path": { "kind": "rect", "size": [760, 960], "position": [540, 540], "radius": 56 } }] },
+        { "id": "shadow", "type": "shape", "shape": { "kind": "rect", "size": [760, 960], "radius": 56 }, "fill": "#14141322",
+          "transform": { "position": [540, 556] }, "effects": [{ "type": "blur", "radius": 36 }] }
+      ]
+    },
+    "weather": {
+      "width": 1080, "height": 1080, "fps": 30, "duration": 150,
+      "layers": [
+        { "id": "city", "type": "text", "text": "Lisbon", "fontFamily": "DM Sans", "fontWeight": 500, "fontSize": 44, "align": "left",
+          "color": "#ffffff", "transform": { "position": [212, 150] } },
+        { "id": "when", "type": "text", "text": { "keyframes": [{ "t": 0, "v": "6:40  Sunrise", "ease": "hold" }, { "t": 75, "v": "12:00  Clear" }] },
+          "fontFamily": "DM Sans", "fontSize": 28, "align": "left", "color": "#ffffffcc", "transform": { "position": [212, 200] } },
+        { "id": "temp", "type": "text", "fontFamily": "DM Sans", "fontWeight": 500, "fontSize": 220, "align": "left", "tracking": -8,
+          "text": { "expr": "round(linear(time, 0.3, 4, 11, 24)) + '°'" },
+          "color": { "gradient": "linear", "start": [0, -90], "end": [0, 90],
+            "stops": [{ "at": 0, "color": "#ffffff" }, { "at": 100, "color": { "keyframes": [{ "t": 0, "v": "#ffd1b0" }, { "t": 120, "v": "#d8ecff" }] } }] },
+          "transform": { "position": [200, 340] } },
+
+        { "id": "hillFront", "type": "shape", "shape": { "kind": "path", "d": "M0,1080 L0,900 C200,850 380,860 560,900 C760,945 900,890 1080,860 L1080,1080 Z" },
+          "fill": { "gradient": "linear", "start": [0, 860], "end": [0, 1080],
+            "stops": [{ "at": 0, "color": { "keyframes": [{ "t": 0, "v": "#3b3456" }, { "t": 120, "v": "#2f6b4f" }] } }, { "at": 100, "color": { "keyframes": [{ "t": 0, "v": "#1d1a2e" }, { "t": 120, "v": "#1c4232" }] } }] },
+          "transform": { "anchor": [0, 0], "position": { "keyframes": [{ "t": 0, "v": [-20, 30], "ease": "easeOut" }, { "t": 120, "v": [0, 0] }] } } },
+        { "id": "hillBack", "type": "shape", "shape": { "kind": "path", "d": "M0,1080 L0,820 C160,760 300,740 470,790 C640,840 820,760 1080,780 L1080,1080 Z" },
+          "fill": { "gradient": "linear", "start": [0, 740], "end": [0, 1000],
+            "stops": [{ "at": 0, "color": { "keyframes": [{ "t": 0, "v": "#6b5277" }, { "t": 120, "v": "#5f9a7a" }] } }, { "at": 100, "color": { "keyframes": [{ "t": 0, "v": "#3a3150" }, { "t": 120, "v": "#3b6e57" }] } }] },
+          "transform": { "anchor": [0, 0], "position": { "keyframes": [{ "t": 0, "v": [0, 20], "ease": "easeOut" }, { "t": 120, "v": [0, 0] }] } } },
+
+        { "id": "sun", "type": "shape", "shape": { "kind": "ellipse", "size": [420, 420] },
+          "fill": { "gradient": "radial", "stops": [
+            { "at": 0, "color": "#fffdf4" }, { "at": 28, "color": { "keyframes": [{ "t": 0, "v": "#ffcf8a" }, { "t": 120, "v": "#fff6d6" }] } },
+            { "at": 34, "color": { "keyframes": [{ "t": 0, "v": "#ff9e6b88" }, { "t": 120, "v": "#ffffff55" }] } }, { "at": 100, "color": "#ffffff00" }] },
+          "transform": { "position": { "keyframes": [{ "t": 0, "v": [700, 880], "ease": [0.3, 0, 0.2, 1] }, { "t": 120, "v": [760, 330] }] } } },
+
+        { "id": "sky", "type": "solid", "size": [1080, 1080],
+          "color": { "gradient": "linear", "start": [0, 60], "end": [0, 1000], "stops": [
+            { "at": 0, "color": { "keyframes": [{ "t": 0, "v": "#2b2d5c", "ease": "easeInOut" }, { "t": 120, "v": "#2f6fd0" }] } },
+            { "at": { "keyframes": [{ "t": 0, "v": 70, "ease": "easeInOut" }, { "t": 120, "v": 55 }] }, "color": { "keyframes": [{ "t": 0, "v": "#c46f86", "ease": "easeInOut" }, { "t": 120, "v": "#7fb5ec" }] } },
+            { "at": 100, "color": { "keyframes": [{ "t": 0, "v": "#f2a36d", "ease": "easeInOut" }, { "t": 120, "v": "#d6ebfb" }] } }] } }
+      ]
+    }
+  }
+}

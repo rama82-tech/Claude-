@@ -87,6 +87,36 @@ test('Lottie export plays like the Strata render (lottie-web, frame by frame)', 
   } finally { await e.close(); }
 });
 
+test('gradients in a Lottie export play like the Strata render', async () => {
+  const stops = (a, b) => [{ at: 0, color: a }, { at: 100, color: b }];
+  const scene = {
+    version: 1, main: 'main', assets: {},
+    compositions: { main: { width: 320, height: 180, fps: 30, duration: 30, background: '#000000', layers: [
+      { id: 'bar', type: 'shape', shape: { kind: 'rect', size: [120, 60], radius: 10 }, transform: { position: [80, 50] },
+        fill: { gradient: 'linear', start: [-60, 0], end: { keyframes: [{ t: 0, v: [0, 30] }, { t: 29, v: [60, 0] }] }, stops: [{ at: 0, color: '#ff4f8b' }, { at: 40, color: { keyframes: [{ t: 0, v: '#ffd166' }, { t: 29, v: '#22ccff' }] } }, { at: 100, color: '#5b3cc4' }] } },
+      { id: 'ring', type: 'shape', shape: { kind: 'ellipse', size: [80, 80] }, transform: { position: [230, 60] },
+        stroke: { color: { gradient: 'linear', stops: stops('#ffffff', '#22ccff') }, width: 10 } },
+      { id: 'disc', type: 'shape', shape: { kind: 'path', d: 'M-40,0 A40,40 0 1 0 40,0 A40,40 0 1 0 -40,0 Z' }, transform: { position: [230, 130] },
+        fill: { gradient: 'radial', radius: { keyframes: [{ t: 0, v: 20 }, { t: 29, v: 40 }] }, stops: stops('#ffffff', '#7bd88f00') } },
+      { id: 'floor', type: 'solid', size: [140, 50], transform: { position: [10, 120] }, color: { gradient: 'linear', start: [0, 0], end: [0, 50], stops: stops('#9b5de5', '#000000') } },
+    ] } },
+  };
+  const { lottie, warnings } = exportLottie(structuredClone(scene));
+  assert.deepEqual(warnings.filter((w) => !/background color/.test(w)), []);
+  const frames = [0, 15, 29];
+  const theirs = await lottieFrames(lottie, frames);
+  const dir = tmp();
+  const e = await openEngine(scene);
+  try {
+    for (const [i, f] of frames.entries()) {
+      const ours = decode(await e.renderPng(f));
+      const d = meanDiff(ours, theirs[i]);
+      if (d >= 2.5) { writeFileSync(join(dir, `ours-${f}.png`), pngjs.PNG.sync.write(ours)); writeFileSync(join(dir, `lottie-${f}.png`), pngjs.PNG.sync.write(theirs[i])); }
+      assert.ok(d < 2.5, `frame ${f}: mean difference ${d.toFixed(2)} (images in ${dir})`);
+    }
+  } finally { await e.close(); }
+});
+
 test('Lottie export: structure, easing handles, baked expressions, warnings for what Lottie lacks', () => {
   const dir = tmp();
   const s = testScene(dir);

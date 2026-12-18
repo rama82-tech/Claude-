@@ -152,6 +152,23 @@ test('expressions and text animators from the properties panel', async () => {
   assert.deepEqual(errors, []);
 });
 
+test('a fill becomes a gradient, then radial with a third stop', async () => {
+  const bg = () => onDisk().compositions.main.layers.find((l) => l.id === 'bg').color;
+  await page.locator('.row.layer .lname:text-is("bg")').click();
+  await page.locator('button:text-is("Make gradient")').click();
+  await waitFor(() => bg().gradient === 'linear' && bg().stops[0].color === '#202040' && bg().stops.length === 2);
+  await page.locator('.prow:has(label:text-is("Color")) select').selectOption('radial');
+  await waitFor(() => bg().gradient === 'radial');
+  await page.locator('button:text-is("+ Stop")').click();
+  await waitFor(() => bg().stops.length === 3 && bg().stops[1].at === 50);
+  assert.equal(await page.locator('.prow:has(label:text-is("Radius"))').count(), 1);
+  await page.locator('.prow:has(label:text-is("Stop 2")) button.stopwatch').click();
+  await waitFor(() => Array.isArray(bg().stops[1].color.keyframes));
+  await page.locator('button:text-is("Solid")').click();
+  await waitFor(() => bg() === '#202040');
+  assert.deepEqual(errors, []);
+});
+
 test('puppet pins: click to stick pins in, drag one in the viewer', async () => {
   await page.locator('.row.layer .lname:text-is("bg")').click();
   const frameBox = await page.locator('canvas.overlay').boundingBox();
