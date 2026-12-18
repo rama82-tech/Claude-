@@ -98,6 +98,8 @@ panorama of the same location) is keyed onto a night backplate, a spec callout i
 with the RGB-split and scanlines plugins, renders it and exports a Lottie file: run `examples/poster/build.sh`.
 `examples/print/` has three animated print-style posters (overprinted inks, a halftone sticker collage, optical
 rings) made by `make.mjs`, using the halftone and print plugins and open-licence fonts (SIL OFL, in `fonts/`).
+`examples/grid/` is a seamless 8-second loop of flat geometric tiles (looping squiggles, sliding hatching, a
+turning letterform, a slider): every motion repeats a whole number of times in the loop, so the end joins the start.
 
 ## How it works
 Each frame is drawn with Canvas 2D in headless Chromium. 3D layers are rendered with three.js (WebGL) in the
