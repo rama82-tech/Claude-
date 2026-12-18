@@ -1,118 +1,234 @@
-// The motion-design course poster, rebuilt in Strata chapter by chapter (1920 x 1920). Run `node make.mjs` to write
-// poster.json (build.sh renders it).
+// The course poster, INTRO TO MOTION GRAPHICS 2021, as a printed two-ink poster, built and animated in Strata
+// (1920 x 1920). Run `node make.mjs` to write poster.json and grain.png (build.sh renders the video).
 //
-// Chapter 1, INTRO: the word is turned into one shape layer per letter (text to shapes); each letter smears in
-// (its outline keyed three times: squashed off screen, a long thin whip, the letter), lands with an overshoot,
-// and the letters start one after another (sequence layers). Then the null they hang from hops: fast up, a hang,
-// a slam back down.
-//
-// Chapter 2, TO: the T's stem rides a spiral path in (turning with the path), lands on its foot with a squash, its
-// crossbar arms grow out both ways; the O drops in and bounces, squashing on each landing and stretching as it
-// falls, then flips round like a coin (3D tilt).
-//
-// 2021 (from chapter 5): each digit stands up from flat on the floor, hinged at its foot (3D tilt), one after another.
+// Warm paper, near-black ink and one vermilion, Inter Display Black set edge to edge on a margin grid, small type on
+// hairline rules, a paper grain over everything. Each row is one chapter of the course, cut from the real letterforms:
+//   1 INTRO     each letter smears in (its outline keyed: squashed below, a long thin whip, the letter), dips on
+//               landing; the letters start one after another; near the end the word hops.
+//   2 TO        the T's stem rides a spiral path in, turning with it, lands on its foot with a squash, and its
+//               crossbar grows out both ways; the O drops in and bounces, squash and stretch; later a coin flip.
+//   3 MOTION    letters rise out of the baseline through a track matte, one after another, with an overshoot.
+//   4 GRAPHICS  outline letters spin and scale in, fast to slow, then share one wiggle that settles down.
+//   5 2021      the footer rule draws across; a red outline set stands up off it, hinged at the foot (3D tilt),
+//               and the ink digits follow six frames behind. The mark beside it pops in, bending as it overshoots.
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pngjs from 'pngjs';
 import { textToShapes } from '../../src/textshapes.js';
 import { sequenceLayers } from '../../src/sequence.js';
 import { svgToShapes, shapesToD, shapesBox } from '../../src/pathops.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const S = 1920, FPS = 30, DUR = 210;
+const S = 1920, FPS = 30, DUR = 240, M = 96, WIDE = S - 2 * M;
+const PAPER = '#ece6da', INK = '#1a1814', RED = '#e2462a';
 const k = (...p) => ({ keyframes: p.map(([t, v, ease]) => ({ t, v, ...(ease ? { ease } : {}) })) });
-const PALETTE = ['#2b59c3', '#e4572e', '#f3b700', '#29a36a', '#2b59c3']; // I N T R O
+const OUT = [0.2, 0.8, 0.3, 1], IN = [0.6, 0, 0.8, 0.4];
+const CAP = 364 / 500; // Inter Display Black cap height per px of font size
 
 let scene = {
   version: 1, main: 'main',
-  assets: { heavy: { type: 'font', src: '../step6/fonts/DMSans-Medium.ttf', family: 'DM Sans', weight: 500 } },
-  compositions: { main: { width: S, height: S, fps: FPS, duration: DUR, background: '#f7f5f0', layers: [
-    { id: 'intro', type: 'text', text: 'INTRO', fontFamily: 'DM Sans', fontWeight: 500, fontSize: 420, tracking: -8, color: '#111111',
-      transform: { position: [S / 2, 520], rotation: -3 } },
-    { id: 'year', type: 'text', text: '2021', fontFamily: 'DM Sans', fontWeight: 500, fontSize: 330, tracking: -6, color: '#111111',
-      transform: { position: [S / 2, 1560] } },
-  ] } },
+  assets: {
+    black: { type: 'font', src: '../promo/fonts/InterDisplay-Black.otf', family: 'Inter Display', weight: 900 },
+    medium: { type: 'font', src: '../promo/fonts/InterDisplay-Medium.otf', family: 'Inter Display', weight: 500 },
+    grain: { type: 'image', src: 'grain.png' },
+  },
+  compositions: { main: { width: S, height: S, fps: FPS, duration: DUR, background: PAPER, layers: [] } },
 };
+const layers = () => scene.compositions.main.layers;
+const byId = (id) => layers().find((l) => l.id === id);
+const finalD = (L) => (typeof L.shape.d === 'string' ? L.shape.d : L.shape.d.keyframes.at(-1).v);
+const box = (L) => shapesBox(svgToShapes(finalD(L)));
 
-// One layer per letter, under a null called "intro".
-const made = textToShapes(scene, { layer: 'intro', baseDir: HERE });
-scene = made.scene;
-const layers = scene.compositions.main.layers;
-
-// The smear: the letter's own outline with its points dragged. Same points in every key, so each moves straight on.
-const move = (d, fn) => shapesToD(svgToShapes(d).map((s) => ({ c: s.c, v: s.v.map(fn), i: s.i, o: s.o })));
-made.layers.forEach((id, n) => {
-  const L = layers.find((l) => l.id === id);
-  const d = L.shape.d;
-  const [, top, , h] = shapesBox(svgToShapes(d));
-  const bottom = top + h;
-  const squashed = move(d, ([x, y]) => [x * 0.55, 1150 + (y - bottom) * 0.12]); // off screen below, flattened
-  const whip = move(d, ([x, y]) => [x * 0.7, y > 0 ? y * 3.6 + 40 : y * 1.08]); // top arriving, thin, the base trailing far below
-  L.shape.d = k([0, squashed, [0.5, 0, 0.9, 0.6]], [3, whip, [0.2, 0.7, 0.3, 1]], [9, d]);
-  L.fill = PALETTE[n];
-  const at = L.transform.position;
-  // Lands, dips a little under its weight, settles.
-  L.transform.position = k([3, at, [0.1, 0.9, 0.4, 1]], [9, [at[0], at[1] + 16], 'easeInOut'], [15, at]);
-});
-// Letters one after another, I first, from frame 5.
-scene = sequenceLayers(scene, { children: 'intro', step: 3, from: 5 });
-
-// The hop on the null: up and tilted fast, a long hang, then a slam back down.
-const nul = scene.compositions.main.layers.find((l) => l.id === 'intro');
-const [px, py] = nul.transform.position;
-nul.transform.position = k([44, [px, py], [0.1, 0.8, 0.3, 1]], [56, [px, py - 90], [0.7, 0, 0.95, 0.4]], [64, [px, py]]);
-nul.transform.rotation = k([44, -3, [0.1, 0.8, 0.3, 1]], [52, -6.5, [0.7, 0, 0.95, 0.4]], [64, -3]);
-
-// ---- Chapter 2: TO ------------------------------------------------------------
-const INK = '#111111', BLUE = '#2b59c3', RED = '#e4572e';
-const W = 54, H = 330, FLOOR = 1230; // stroke weight, letter height, the line both letters stand on
-const TX = 740, OX = 1190;
-const T0 = 96; // chapter start
-// The stem: in on an inward spiral from the left, turning with the path, its foot arriving straight down onto the floor.
-const spiral = `M-200,1500 C200,1700 700,1500 820,1150 C900,900 600,700 480,900 C400,1050 620,1100 ${TX},${FLOOR - 420} L${TX},${FLOOR}`;
-scene.compositions.main.layers.push(
-  { id: 'T-stem', type: 'shape', fill: BLUE, shape: { kind: 'rect', size: [W, H] },
-    transform: {
-      anchor: [0, H / 2], rotation: -90, // the stem's foot is its anchor; along the path it lies on its side, so -90 stands it up at the end (heading down)
-      motionPath: { d: spiral, orient: true, progress: k([T0, 0, [0.3, 0, 0.2, 1]], [T0 + 26, 100]) },
-      scale: k([T0 + 24, [86, 118]], [T0 + 26, [132, 74], [0.2, 0.8, 0.3, 1]], [T0 + 31, [94, 106], 'easeInOut'], [T0 + 36, [100, 100]]),
-    },
-    in: T0 },
-);
-// Arms, children of the stem, grow out both ways from the top, overshooting a touch.
-for (const [id, side] of [['T-armL', -1], ['T-armR', 1]]) {
-  scene.compositions.main.layers.push({ id, type: 'shape', fill: BLUE, parent: 'T-stem', in: T0 + 30, shape: { kind: 'rect', size: [130, W] },
-    transform: { anchor: [-side * 65, 0], position: [0, -H / 2 + W / 2],
-      scale: k([T0 + 30, [0, 100], [0.2, 0.9, 0.3, 1.15]], [T0 + 40, [100, 100]]) } });
+// ---- setting the words -------------------------------------------------------------
+/** A word as one shape layer per letter under a null `id`, sized to `fit` px wide or `cap` px cap height. */
+function measure(text, sz, tracking) {
+  const s = structuredClone(scene);
+  s.compositions.main.layers.push({ id: '_m', type: 'text', text, fontFamily: 'Inter Display', fontWeight: 900, fontSize: sz,
+    tracking: tracking * sz, align: 'left', color: INK, transform: { position: [0, 0] } });
+  const r = textToShapes(s, { layer: '_m', baseDir: HERE });
+  const bs = r.layers.map((lid) => {
+    const L = r.scene.compositions.main.layers.find((l) => l.id === lid);
+    const [bx, by, bw, bh] = box(L);
+    return [L.transform.position[0] + bx, L.transform.position[1] + by, bw, bh];
+  });
+  const x0 = Math.min(...bs.map((b) => b[0])), y0 = Math.min(...bs.map((b) => b[1]));
+  return { x0, y0, w: Math.max(...bs.map((b) => b[0] + b[2])) - x0 };
 }
-// The O: falls, stretches; lands, squashes; three bounces, each lower and quicker; then a coin flip.
-const R = (H - W) / 2; // ring radius to the middle of the stroke
-const drops = [[T0 + 8, -400], [T0 + 20, FLOOR], [T0 + 29, FLOOR - 170], [T0 + 38, FLOOR], [T0 + 44, FLOOR - 60], [T0 + 49, FLOOR], [T0 + 52, FLOOR - 24], [T0 + 55, FLOOR]];
-const up = [0.2, 0.6, 0.4, 1], down = [0.6, 0, 0.8, 0.4];
-const fall = [86, 116], squash = [120, 82];
-scene.compositions.main.layers.push({ id: 'O', type: 'shape', shape: { kind: 'ellipse', size: [2 * R, 2 * R] }, stroke: { color: RED, width: W }, in: T0 + 8,
-  transform: {
-    anchor: [0, R + W / 2],
-    position: k(...drops.map(([t, y], i) => [t, [OX, y], i % 2 ? up : down])),
-    scale: k([T0 + 8, fall], [T0 + 19, fall], [T0 + 20, squash, up], [T0 + 25, [96, 104]], [T0 + 29, [100, 100], down], [T0 + 37, [92, 108]], [T0 + 38, [112, 90], up],
-      [T0 + 43, [100, 100]], [T0 + 49, [108, 92], up], [T0 + 54, [100, 100]]),
-    rotationY: k([T0 + 70, 0, [0.6, 0, 0.3, 1]], [T0 + 92, 360]),
-  } });
+function word(id, text, { size, x = M, top, tracking = -0.02, fill = INK }) {
+  const e = measure(text, size, tracking);
+  scene.compositions.main.layers.push({ id, type: 'text', text, fontFamily: 'Inter Display', fontWeight: 900, fontSize: size,
+    tracking: tracking * size, align: 'left', color: fill, transform: { position: [x - e.x0, top - e.y0] } });
+  const r = textToShapes(scene, { layer: id, baseDir: HERE });
+  scene = r.scene;
+  return { letters: r.layers, origin: byId(id).transform.position, w: e.w, cap: size * CAP };
+}
+const widthAt500 = (text) => measure(text, 500, -0.02).w;
 
-// ---- 2021: digits standing up off the floor --------------------------------------
-const yr = textToShapes(scene, { layer: 'year', baseDir: HERE });
-scene = yr.scene;
-const YC = ['#29a36a', '#f3b700', '#2b59c3', '#e4572e'];
-yr.layers.forEach((id, n) => {
-  const L = scene.compositions.main.layers.find((l) => l.id === id);
-  const [, top, , h] = shapesBox(svgToShapes(L.shape.d));
-  const foot = top + h;
-  L.fill = YC[n];
-  L.transform.anchor = [0, foot];
-  L.transform.position = [L.transform.position[0], L.transform.position[1] + foot];
-  // Flat on the floor (edge on), swings up past upright, settles.
-  L.transform.rotationX = k([0, 90, [0.25, 0.8, 0.35, 1]], [12, -14, 'easeInOut'], [19, 4, 'easeInOut'], [24, 0]);
+// The grid: four rows between the header rule and the footer rule, the last row (2021 and the mark) standing on it.
+const TOP = 196, BASE = 1756, WORD_GAP = 0.32; // gap between TO and MOTION, in cap heights
+const sIntro = 500 * WIDE / widthAt500('INTRO');
+const wTo = widthAt500('TO'), wMotion = widthAt500('MOTION');
+const sRow2 = 500 * WIDE / (wTo + wMotion + WORD_GAP * 500 * CAP);
+const sGraphics = 500 * WIDE / measure('GRAPHICS', 500, 0.015).w; // outline letters need air between them
+const r2021 = widthAt500('2021') / 500; // width per px of size
+const sYear = (WIDE - 56) / (r2021 + CAP); // 2021, a 56 px gap, then a mark as wide as the cap height
+const caps = [sIntro, sRow2, sGraphics, sYear].map((v) => v * CAP);
+const GAP = (BASE - TOP - caps.reduce((a, b) => a + b)) / 3;
+const tops = caps.reduce((acc, c, i) => [...acc, i ? acc[i - 1] + caps[i - 1] + GAP : TOP], []);
+
+const intro = word('intro', 'INTRO', { size: sIntro, top: tops[0] });
+const to = word('to', 'TO', { size: sRow2, top: tops[1], fill: RED });
+const motion = word('motion', 'MOTION', { size: sRow2, top: tops[1], x: M + to.w + WORD_GAP * caps[1] });
+const graphics = word('graphics', 'GRAPHICS', { size: sGraphics, top: tops[2], tracking: 0.015 });
+const yearRed = word('year-echo', '2021', { size: sYear, top: tops[3], fill: RED });
+const year = word('year', '2021', { size: sYear, top: tops[3] });
+
+// ---- 1 INTRO: smear in, sequenced; a hop near the end -------------------------------
+const moveD = (d, fn) => shapesToD(svgToShapes(d).map((s) => ({ c: s.c, v: s.v.map(fn), i: s.i, o: s.o })));
+for (const id of intro.letters) {
+  const L = byId(id), d = L.shape.d;
+  const [, top, , h] = box(L);
+  const squashed = moveD(d, ([x, y]) => [x * 0.55, 1300 + (y - top - h) * 0.12]);
+  const whip = moveD(d, ([x, y]) => [x * 0.7, y > 0 ? y * 3.4 + 40 : y * 1.08]);
+  L.shape.d = k([0, squashed, [0.5, 0, 0.9, 0.6]], [3, whip, [0.2, 0.7, 0.3, 1]], [9, d]);
+  const at = L.transform.position;
+  L.transform.position = k([3, at, [0.1, 0.9, 0.4, 1]], [9, [at[0], at[1] + 18], 'easeInOut'], [15, at]);
+}
+scene = sequenceLayers(scene, { children: 'intro', step: 3, from: 4 });
+{
+  const n = byId('intro'), [px, py] = n.transform.position;
+  n.transform.position = k([178, [px, py], OUT], [188, [px, py - 70], IN], [195, [px, py], OUT], [201, [px, py + 6], 'easeInOut'], [206, [px, py]]);
+  n.transform.rotation = k([178, 0, OUT], [185, -2.5, IN], [195, 0]);
+}
+
+// ---- 2 TO: the T rebuilt as stem + arms at the font's own weights; the O bounces ------
+const T = byId('to-T'), O = byId('to-O');
+const [tbx, tby, tw, th] = box(T);
+const tx0 = T.transform.position[0] + tbx, ty0 = T.transform.position[1] + tby;
+const stemW = box(byId('intro-I'))[2] * th / (intro.cap * 375 / 364); // the I's stem, at this size
+const barH = stemW * 0.9;
+const TX = tx0 + tw / 2, FLOOR = ty0 + th; // stem centre line and the baseline, in the "to" null's space
+const u = th / 400; // path sizes were drawn for a 400 px cap
+scene.compositions.main.layers.splice(layers().indexOf(T), 1);
+const T0 = 26;
+const P = (dx, dy) => `${(TX + dx * u).toFixed(1)},${(FLOOR + dy * u).toFixed(1)}`;
+const spiral = `M${P(-1400, 900)} C${P(-900, 1100)} ${P(700, 800)} ${P(560, -150)} C${P(450, -700)} ${P(-380, -640)} ${P(-300, -250)} `
+  + `C${P(-250, -40)} ${P(0, -820)} ${P(0, -560)} L${P(0, 0)}`;
+scene.compositions.main.layers.splice(layers().indexOf(byId('to')), 0,
+  { id: 'to-T', type: 'shape', parent: 'to', fill: RED, shape: { kind: 'rect', size: [stemW, th] }, in: T0,
+    transform: {
+      anchor: [0, th / 2], rotation: -90, // the foot is the anchor; heading down the last stretch, -90 stands it up
+      motionPath: { d: spiral, orient: true, progress: k([T0, 0, [0.35, 0, 0.15, 1]], [T0 + 28, 100]) },
+      scale: k([T0 + 26, [88, 114]], [T0 + 28, [128, 78], OUT], [T0 + 33, [95, 105], 'easeInOut'], [T0 + 38, [100, 100]]),
+    } },
+  ...[['to-T-left', -1], ['to-T-right', 1]].map(([id, side]) => ({
+    id, type: 'shape', parent: 'to-T', fill: RED, in: T0 + 32, shape: { kind: 'rect', size: [tw / 2, barH] },
+    transform: { anchor: [-side * tw / 4, 0], position: [0, -th / 2 + barH / 2],
+      scale: k([T0 + 32, [0, 100], [0.2, 0.9, 0.3, 1.12]], [T0 + 42, [100, 100]]) } })));
+{
+  const [, oy, , oh] = box(O);
+  const foot = O.transform.position[1] + oy + oh, ox = O.transform.position[0];
+  O.transform.anchor = [0, oy + oh];
+  O.in = T0 + 6;
+  const drops = [[T0 + 6, -tops[1] - 700], [T0 + 18, foot], [T0 + 28, foot - 190 * u], [T0 + 37, foot], [T0 + 43, foot - 64 * u], [T0 + 48, foot], [T0 + 51, foot - 18 * u], [T0 + 54, foot]];
+  O.transform.position = k(...drops.map(([t, y], i) => [t, [ox, y], i % 2 ? OUT : IN]));
+  O.transform.scale = k([T0 + 6, [88, 114]], [T0 + 17, [88, 114]], [T0 + 18, [122, 80], OUT], [T0 + 24, [97, 103]], [T0 + 28, [100, 100], IN],
+    [T0 + 36, [94, 106]], [T0 + 37, [112, 90], OUT], [T0 + 42, [100, 100]], [T0 + 48, [106, 95], OUT], [T0 + 53, [100, 100]]);
+  O.transform.rotationY = k([192, 0, [0.6, 0, 0.25, 1]], [214, 360]);
+}
+
+// ---- 3 MOTION: up out of the baseline, through a matte ------------------------------
+{
+  const [mx] = motion.origin, base = tops[1] + caps[1];
+  scene.compositions.main.layers.splice(layers().indexOf(byId('motion')) + 1, 0, {
+    id: 'motion-clip', type: 'shape', fill: INK, transform: { position: [0, 0] },
+    shape: { kind: 'path', d: `M${mx - 400},${tops[1] - 300} H${S} V${base + 4} H${mx - 400} Z` } });
+  for (const id of motion.letters) {
+    const L = byId(id), at = L.transform.position;
+    L.matte = { layer: 'motion-clip', mode: 'alpha' };
+    L.transform.position = k([0, [at[0], at[1] + caps[1] * 1.08], [0.15, 0.85, 0.3, 1]], [9, [at[0], at[1] - 16], 'easeInOut'], [15, at]);
+  }
+  scene = sequenceLayers(scene, { children: 'motion', step: 3, from: 58 });
+}
+
+// ---- 4 GRAPHICS: outline letters spin and scale in, then share a wiggle that settles --
+for (const id of graphics.letters) {
+  const L = byId(id);
+  delete L.fill;
+  L.stroke = { color: INK, width: 5 };
+  L.transform.scale = k([0, [0, 0], [0.15, 0.9, 0.3, 1]], [22, [100, 100]]);
+  L.transform.rotation = k([0, -360, [0.15, 0.9, 0.3, 1]], [24, 0]);
+  // One wiggle for all the letters: busy as they land, then barely breathing.
+  L.transform.position = { value: L.transform.position, expr: 'wiggle(linear(time, 3.6, 5.2, 9, 3), linear(time, 3.6, 5.2, 22, 1.5))' };
+}
+scene = sequenceLayers(scene, { children: 'graphics', step: 3, from: 86 });
+
+// ---- 5 2021: the floor rule, a red outline set, the ink set six frames behind; the mark ---
+const Y0 = 112;
+const standUp = (id) => {
+  const L = byId(id);
+  const [, top, , h] = box(L);
+  L.transform.anchor = [0, top + h];
+  L.transform.position = [L.transform.position[0], L.transform.position[1] + top + h];
+  L.transform.rotationX = k([0, 90, [0.25, 0.8, 0.35, 1]], [12, -16, 'easeInOut'], [19, 5, 'easeInOut'], [25, 0]);
+};
+yearRed.letters.forEach((id) => {
+  standUp(id);
+  const L = byId(id);
+  delete L.fill;
+  L.stroke = { color: RED, width: 4 };
+  L.transform.opacity = k([30, 100, 'hold'], [31, 0]); // gone once the ink digit (six frames behind) has landed
 });
-scene = sequenceLayers(scene, { children: 'year', step: 4, from: T0 + 40 });
+year.letters.forEach(standUp);
+scene = sequenceLayers(scene, { children: 'year-echo', step: 4, from: Y0 + 8 });
+scene = sequenceLayers(scene, { children: 'year', step: 4, from: Y0 + 14 });
+{
+  const d = caps[3], cx = S - M - d / 2, foot = BASE;
+  // An original mark: a disc with a bite out of its upper right, standing on the rule. It pops up from its foot,
+  // bending one way as it grows and the other as it overshoots, and settles.
+  layers().push({ id: 'mark', type: 'shape', fill: RED, in: Y0 + 30,
+    shape: { kind: 'ellipse', size: [d, d], combine: [{ mode: 'subtract', kind: 'ellipse', size: [d * 0.5, d * 0.5], position: [d * 0.36, -d * 0.36] }] },
+    transform: { anchor: [0, d / 2], position: [cx, foot],
+      scale: k([Y0 + 30, [0, 0], OUT], [Y0 + 45, [112, 108], 'easeInOut'], [Y0 + 52, [97, 101], 'easeInOut'], [Y0 + 58, [100, 100]]),
+      rotation: k([Y0 + 30, -15, OUT], [Y0 + 45, 30 * 0.3, 'easeInOut'], [Y0 + 52, -10 * 0.3, 'easeInOut'], [Y0 + 58, 0]) } });
+}
+
+// ---- small type and rules ------------------------------------------------------------
+const rule = (id, y, from, w = 3) => ({ id, type: 'shape', shape: { kind: 'path', d: `M${M},${y} H${S - M}` }, transform: { position: [0, 0] },
+  stroke: { color: INK, width: w, trimEnd: k([from, 0, [0.7, 0, 0.2, 1]], [from + 16, 100]) } });
+const small = (id, text, x, y, align, from) => ({ id, type: 'text', text, fontFamily: 'Inter Display', fontWeight: 500, fontSize: 34,
+  color: INK, align, transform: { position: [x, y], opacity: k([0, 0, 'hold'], [from, 100]) } });
+const col = (n) => M + n * WIDE / 4;
+layers().unshift(
+  rule('rule-top', 148, 0, 2),
+  small('head-l', 'Motion Recipes', M, 108, 'left', 8),
+  small('head-c', 'A short course in animated type, in five chapters', S / 2, 108, 'center', 11),
+  small('head-r', 'No. 01', S - M, 108, 'right', 14),
+  rule('rule-floor', BASE, Y0),
+  small('foot-1', '1  Smears and overshoot', col(0), BASE + 46, 'left', Y0 + 10),
+  small('foot-2', '2  Paths and bounces', col(1), BASE + 46, 'left', Y0 + 12),
+  small('foot-3', '3  Mattes   4  Wiggles', col(2), BASE + 46, 'left', Y0 + 14),
+  small('foot-4', '5  Type in 3D', col(3), BASE + 46, 'left', Y0 + 16),
+);
+
+// ---- paper grain, over everything --------------------------------------------------------
+const G = 960, png = new pngjs.PNG({ width: G, height: G });
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const coarse = Array.from({ length: 33 * 33 }, rnd);
+const smooth = (x, y) => { // value noise over a 32-cell lattice, for the paper's mottling
+  const gx = (x / G) * 32, gy = (y / G) * 32, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy;
+  const v = (a, b) => coarse[b * 33 + a];
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  return (v(ix, iy) * (1 - sx) + v(ix + 1, iy) * sx) * (1 - sy) + (v(ix, iy + 1) * (1 - sx) + v(ix + 1, iy + 1) * sx) * sy;
+};
+for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
+  const n = (rnd() + rnd() + rnd() - 1.5) * 34 + (smooth(x, y) - 0.5) * 26;
+  const i = (y * G + x) * 4, v = Math.max(0, Math.min(255, Math.round(128 + n)));
+  png.data[i] = png.data[i + 1] = png.data[i + 2] = v; png.data[i + 3] = 255;
+}
+writeFileSync(join(HERE, 'grain.png'), pngjs.PNG.sync.write(png));
+layers().unshift({ id: 'grain', type: 'image', asset: 'grain', blendMode: 'overlay', transform: { position: [S / 2, S / 2], scale: [200, 200], opacity: 55 } });
 
 writeFileSync(join(HERE, 'poster.json'), JSON.stringify(scene, null, 2) + '\n');
