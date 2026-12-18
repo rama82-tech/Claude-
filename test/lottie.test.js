@@ -174,6 +174,29 @@ test('morphing paths in a Lottie export play like the Strata render', async () =
   } finally { await e.close(); }
 });
 
+test('a motion path in a Lottie export plays like the Strata render; tilt is warned about', async () => {
+  const scene = {
+    version: 1, main: 'main', assets: {},
+    compositions: { main: { width: 240, height: 120, fps: 30, duration: 30, background: '#000000', layers: [
+      { id: 'car', type: 'shape', fill: '#ffd166', shape: { kind: 'rect', size: [30, 14] },
+        transform: { motionPath: { d: 'M20,90 C80,0 160,0 220,90', orient: true, progress: { keyframes: [{ t: 0, v: 0, ease: 'easeInOut' }, { t: 29, v: 100 }] } } } },
+    ] } },
+  };
+  const { lottie, warnings } = exportLottie(structuredClone(scene));
+  assert.deepEqual(warnings.filter((w) => !/background color/.test(w)), []);
+  const frames = [0, 8, 15, 22, 29];
+  const theirs = await lottieFrames(lottie, frames);
+  const e = await openEngine(scene);
+  try {
+    for (const [i, f] of frames.entries()) {
+      const d = meanDiff(decode(await e.renderPng(f)), theirs[i]);
+      assert.ok(d < 2, `frame ${f}: mean difference ${d.toFixed(2)}`);
+    }
+  } finally { await e.close(); }
+  scene.compositions.main.layers[0].transform.rotationY = 40;
+  assert.ok(exportLottie(scene).warnings.some((w) => /3D tilt/.test(w)));
+});
+
 test('Lottie export: structure, easing handles, baked expressions, warnings for what Lottie lacks', () => {
   const dir = tmp();
   const s = testScene(dir);

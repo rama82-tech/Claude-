@@ -10,7 +10,7 @@
 //
 // Shared by Node (validation) and the browser renderer: no Node or DOM APIs.
 import { isExpr, isAnimated, attachExpr, valueAt, keyValueAt, baseValue, easeFn, lerp, toHex, isHexColor } from './interpolate.js';
-import { layerMatrix, multiply, apply } from './transform.js';
+import { layerMatrix, multiply, apply, transformAt } from './transform.js';
 
 // ---- lexer -----------------------------------------------------------------
 
@@ -359,7 +359,9 @@ export function compileScene(scene, { contentSize = () => [0, 0] } = {}) {
           return get(node);
         },
       };
-      for (const k of ['position', 'scale', 'rotation', 'opacity']) Object.defineProperty(rec, k, { get: () => get(tr[k]), enumerable: true });
+      for (const k of ['scale', 'opacity']) Object.defineProperty(rec, k, { get: () => get(tr[k]), enumerable: true });
+      // Position and rotation as drawn: a motion path gives the point on the path (and its heading when oriented).
+      for (const k of ['position', 'rotation']) Object.defineProperty(rec, k, { get: () => transformAt(tr, lt, [0, 0])[k], enumerable: true });
       Object.defineProperty(rec, 'anchor', { get: () => (tr.anchor === null ? [0, 0] : get(tr.anchor)), enumerable: true });
       Object.defineProperty(rec, 'parent', { get: () => (L.parent ? recordOf(byId.get(L.parent), f) : null), enumerable: true });
       // A point in this layer's space, in composition pixels (through all parents).
@@ -370,7 +372,7 @@ export function compileScene(scene, { contentSize = () => [0, 0] } = {}) {
     const worldOf = (L, f) => {
       const lt = f - L.startOffset, t = L.transform;
       const anchor = t.anchor === null ? contentSize(L).map((v) => v / 2) : valueAt(t.anchor, lt);
-      const m = layerMatrix({ anchor, position: valueAt(t.position, lt), scale: valueAt(t.scale, lt), rotation: valueAt(t.rotation, lt) });
+      const m = layerMatrix(transformAt(t, lt, anchor));
       return L.parent ? multiply(worldOf(byId.get(L.parent), f), m) : m;
     };
 

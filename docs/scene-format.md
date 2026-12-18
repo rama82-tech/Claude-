@@ -138,6 +138,9 @@ highlight sweep (`range` with `start: 0, end: 25, shape: "smooth"` and `offset` 
 | `transform.scale` *(anim)* | `[100, 100]` | percent |
 | `transform.rotation` *(anim)* | `0` | degrees, clockwise |
 | `transform.opacity` *(anim)* | `100` | 0–100 |
+| `transform.motionPath` | — | `{ d, progress (anim, 0–100), orient }`: the layer rides SVG path `d` (comp pixels, or parent space) instead of `position`; see [Motion paths and tilt](#motion-paths-and-tilt) |
+| `transform.rotationX` / `rotationY` *(anim)* | `0` | degrees: tilt the flat layer in 3D about its anchor (X: top edge goes away; Y: right edge goes away) |
+| `transform.perspective` *(anim)* | 1.39 × comp width | eye distance in pixels for the tilt; smaller is stronger |
 | `blendMode` | `normal` | `multiply screen overlay darken lighten colorDodge colorBurn hardLight softLight difference exclusion hue saturation color luminosity add` |
 | `effects` | `[]` | applied in order, see Effects |
 | `masks` | `[]` | see Masks |
@@ -195,6 +198,25 @@ how a smear works (the letter squashed off screen, then a long thin whip, then t
 Keys with different points also morph: a key with fewer points gets its longest segments split, a key with fewer
 subpaths (an O into an I) grows the missing one from a point, and the start point and direction are chosen to line
 the shapes up. Lottie export carries morphs. A path from an expression does not morph (it changes per frame).
+
+## Motion paths and tilt
+A layer with `transform.motionPath` follows a drawn path: `d` is SVG path data in the same space as `position`
+(comp pixels, or the parent's space), and `progress` is how far along it the layer is, 0 to 100 percent of its
+length, so the layer moves at an even speed along the curve and easing comes from `progress`'s keys. `orient: true`
+turns the layer with the path (its `rotation` is added on top). Set either `position` or `motionPath`, not both.
+Expressions see the point on the path: `layer('car').position`. Lottie export bakes the path into one position (and
+rotation) key per frame.
+
+```json
+"transform": { "motionPath": { "d": "M100,900 C500,200 1400,200 1820,900", "orient": true,
+  "progress": { "keyframes": [ { "t": 0, "v": 0, "ease": "easeInOut" }, { "t": 45, "v": 100 } ] } } }
+```
+
+`rotationX` and `rotationY` tilt a flat layer in 3D, about its anchor, seen in perspective: a card flip
+(`rotationY` 0 to 180 shows it mirrored from behind), letters falling forward onto a floor (`rotationX` with the anchor
+at the letter's foot), or a slab hinged open. The tilt is drawn before masks and effects, works with puppet pins, and
+needs no camera; for real depth between layers use a [3D layer](#3d-layers). Lottie export warns that tilt is not
+exported.
 
 ## Text to shapes and sequencing
 - `strata text-to-shapes scene.json --layer <text id>` (MCP `text_to_shapes`, Studio "Create shapes from text")
@@ -467,7 +489,7 @@ grain pattern. Output: `.png`, `.jpg` or `.webp`.
 Exported: solids, shapes (rect, ellipse, path, star, polygon, trim, stroke, dashes, fill, gradients, round corners,
 repeat; cut and wiggled outlines as their worked-out paths), images (embedded), precomps, text, nulls,
 parenting, masks, track mattes, blend modes, all keyframes with their easing and holds. Expressions are baked into one
-keyframe per frame. Not exported, each with a warning: effects and plugins, puppet pins, 3D and video layers, motion
+keyframe per frame. Not exported, each with a warning: effects and plugins, puppet pins, 3D tilt, 3D and video layers, motion
 blur, text animators (text shows in its final state), mask feather and the comp background. Check the warnings and
 keep the parts that must survive in Lottie to the supported list.
 

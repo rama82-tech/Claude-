@@ -254,3 +254,20 @@ test('plugin effects: offered in Add effect, their params edited in the panel', 
   assert.equal(await page.locator('.fx .fxhead b').first().textContent(), 'Tint');
   assert.deepEqual(errors, []);
 });
+
+test('motion path and tilt from the transform section', async () => {
+  await page.locator('.row.layer .lname:text-is("bg")').click();
+  await page.locator('.prow:has(label:text-is("Motion path")) button:text-is("Follow a path")').click();
+  const bg = () => onDisk().compositions.main.layers.find((l) => l.id === 'bg');
+  await waitFor(() => bg().transform?.motionPath?.progress?.keyframes?.length === 2 && bg().transform.position === undefined);
+  await page.locator('.prow:has(label:text-is("Turn with path")) input').check();
+  await waitFor(() => bg().transform.motionPath.orient === true);
+  const tilt = page.locator('.prow:has(label:text-is("Tilt X°")) input.num');
+  await tilt.fill('30');
+  await tilt.press('Enter');
+  await waitFor(() => bg().transform.rotationX === 30);
+  await page.waitForSelector('.prow:has(label:text-is("Perspective"))');
+  await page.locator('.prow:has(label:text-is("Path")) button:text-is("×")').click();
+  await waitFor(() => !bg().transform.motionPath && Array.isArray(bg().transform.position));
+  assert.deepEqual(errors, []);
+});

@@ -1,7 +1,8 @@
 // Properties panel: everything about the selected layer (or the composition
 // when nothing is selected). Animatable fields have a stopwatch and
 // previous / add-remove / next keyframe buttons.
-import { isAnimated, isExpr } from '../interpolate.js';
+import { isAnimated, isExpr, valueAt } from '../interpolate.js';
+import { transformAt } from '../transform.js';
 import { BLEND_MODES as BLEND_MODES_LIST, EFFECT_DEFAULTS, EASE_CHOICES } from '../catalog.js';
 import * as M from './model.js';
 import { h, scrubNumber, colorInput, select } from './ui.js';
@@ -319,6 +320,36 @@ export function createProperties(ctx, root) {
     return c;
   })());
 
+  /** Position, or the motion path that takes its place: path data, progress along it, and whether to turn with it. */
+  function motionPathRows(L) {
+    const mp = L.transform.motionPath;
+    const edit = (fn) => ctx.commit((r) => fn(ctx.rawLayer(r, L.id).transform ??= {}));
+    if (!mp) {
+      return [
+        anim(L, ['transform', 'position'], 'Position', 'vec2'),
+        row('Motion path', h('button.mini', {
+          title: 'Move the layer along a path instead of by position',
+          on: { click: () => edit((t) => {
+            const [x, y] = valueAt(L.transform.position, store.frame - L.startOffset).map(Math.round);
+            delete t.position;
+            t.motionPath = { d: `M${x},${y} C${x + 200},${y - 200} ${x + 400},${y + 200} ${x + 600},${y}`, progress: { keyframes: [{ t: 0, v: 0, ease: 'easeInOut' }, { t: 30, v: 100 }] } };
+          }) },
+        }, 'Follow a path')),
+      ];
+    }
+    const d = h('input.wide', { value: mp.d, title: 'SVG path data the layer follows' });
+    d.addEventListener('keydown', (e) => e.stopPropagation());
+    d.addEventListener('change', () => edit((t) => { t.motionPath.d = d.value.trim(); }));
+    return [
+      row('Path', d, h('button.mini', {
+        title: 'Back to a plain position, where the layer is now',
+        on: { click: () => edit((t) => { t.position = transformAt(L.transform, store.frame - L.startOffset, [0, 0]).position.map(Math.round); delete t.motionPath; }) },
+      }, '×')),
+      anim(L, ['transform', 'motionPath', 'progress'], 'Along path %', 'num'),
+      toggle(L, ['transform', 'motionPath', 'orient'], 'Turn with path', mp.orient, true),
+    ];
+  }
+
   function scene3dSections(L) {
     const raw = ctx.rawLayer(store.raw, L.id);
     const edit = (fn) => ctx.commit((r) => fn(ctx.rawLayer(r, L.id)));
@@ -528,10 +559,16 @@ export function createProperties(ctx, root) {
         L.transform.anchor === null
           ? row('Anchor', h('span.dim', {}, 'auto (center) '), h('button.mini', { on: { click: () => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), ['transform', 'anchor'], ctx.autoAnchor(L))) } }, 'set'))
           : anim(L, ['transform', 'anchor'], 'Anchor', 'vec2'),
-        anim(L, ['transform', 'position'], 'Position', 'vec2'),
+        ...motionPathRows(L),
         anim(L, ['transform', 'scale'], 'Scale %', 'vec2'),
         anim(L, ['transform', 'rotation'], 'Rotation°', 'num'),
-        anim(L, ['transform', 'opacity'], 'Opacity %', 'num', { min: 0, max: 100 })),
+        anim(L, ['transform', 'opacity'], 'Opacity %', 'num', { min: 0, max: 100 }),
+        ...(L.type === 'null' ? [] : [
+          anim(L, ['transform', 'rotationX'], 'Tilt X°', 'num', { fallback: 0 }),
+          anim(L, ['transform', 'rotationY'], 'Tilt Y°', 'num', { fallback: 0 }),
+          (L.transform.rotationX !== undefined || L.transform.rotationY !== undefined)
+            && anim(L, ['transform', 'perspective'], 'Perspective', 'num', { fallback: Math.round(store.ncomp.width * 1.39), min: 1 }),
+        ].filter(Boolean))),
       ...[typeSection(L) ?? ''].flat(),
       L.type !== 'null' ? effectsSection(L) : '',
       L.type !== 'null' ? masksSection(L) : '',

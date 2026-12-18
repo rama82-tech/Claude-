@@ -300,7 +300,7 @@ export function contentBounds(L, lt, env) {
     case 'shape': {
       const g = L.shape;
       const sw = L.stroke ? valueAt(L.stroke.width ?? 2, lt) / 2 + 1 : 1;
-      const [x, y, w, h] = g.kind === 'path' ? pathBox(valueAt(g.d, lt)) : (([w0, h0]) => [-w0 / 2, -h0 / 2, w0, h0])(valueAt(g.size ?? [100, 100], lt));
+      const [x, y, w, h] = isFancy(g) ? shapesBox(outlineAt(g, lt, env?.comp?.fps)) : g.kind === 'path' ? pathBox(valueAt(g.d, lt)) : (([w0, h0]) => [-w0 / 2, -h0 / 2, w0, h0])(valueAt(g.size ?? [100, 100], lt));
       return [x - sw, y - sw, w + 2 * sw, h + 2 * sw];
     }
     case 'text': {

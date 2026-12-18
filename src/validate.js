@@ -1,5 +1,6 @@
 // Scene validation: zod structure check, then reference / keyframe checks,
 // then default filling. Every error is "<json.path>: <message>".
+import { svgToShapes } from './pathops.js';
 import { z } from 'zod';
 import { checkScenePlugins } from './plugins.js';
 import { sceneSchema } from './schema.js';
@@ -101,6 +102,11 @@ function checkReferences(scene, errors) {
       for (const path of [['fill'], ['color'], ['stroke', 'color']]) {
         const g = path.reduce((o, k) => o?.[k], l);
         if (g?.gradient !== undefined) checkGradient(g, (...rest) => p(i, ...path, ...rest), errors);
+      }
+      if (l.transform?.motionPath) {
+        if (l.transform.position !== undefined) errors.push(`${p(i, 'transform', 'motionPath')}: use either position or motionPath (the path sets the position)`);
+        const sh = /^\s*[Mm]/.test(l.transform.motionPath.d) ? svgToShapes(l.transform.motionPath.d) : [];
+        if (!sh.some((s) => s.v.length > 1) || !sh.every((s) => s.v.flat().every(Number.isFinite))) errors.push(`${p(i, 'transform', 'motionPath', 'd')}: not SVG path data with at least one segment`);
       }
       if (l.type === 'shape') {
         [[l.shape, ['shape']], ...(l.shape.combine ?? []).map((c, j) => [c, ['shape', 'combine', j]])].forEach(([g, at]) => {

@@ -2,7 +2,7 @@
 // plays back, and lets you drag the selected layer to move it.
 import * as R from '../renderer/render.js';
 import { valueAt } from '../interpolate.js';
-import { layerMatrix, multiply, apply } from '../transform.js';
+import { layerMatrix, multiply, apply, transformAt } from '../transform.js';
 import * as M from './model.js';
 import { h } from './ui.js';
 
@@ -39,10 +39,7 @@ export function createViewer(ctx, root) {
   };
   function world(L, f, byId) {
     const lt = f - L.startOffset, t = L.transform;
-    const m = layerMatrix({
-      anchor: anchorOf(L) ?? valueAt(t.anchor, lt), position: valueAt(t.position, lt),
-      scale: valueAt(t.scale, lt), rotation: valueAt(t.rotation, lt),
-    });
+    const m = layerMatrix(transformAt(t, lt, anchorOf(L) ?? valueAt(t.anchor, lt)));
     return L.parent ? multiply(world(byId.get(L.parent), f, byId), m) : m;
   }
   const parentMatrix = (L, byId) => (L.parent ? world(byId.get(L.parent), store.frame, byId) : [1, 0, 0, 1, 0, 0]);
@@ -55,7 +52,7 @@ export function createViewer(ctx, root) {
     const byId = new Map(comp.layers.map((l) => [l.id, l]));
     let p;
     try {
-      p = apply(parentMatrix(L, byId), valueAt(L.transform.position, store.frame - L.startOffset));
+      p = apply(parentMatrix(L, byId), transformAt(L.transform, store.frame - L.startOffset, [0, 0]).position);
     } catch { return; }
     const s = store.viewScale;
     const x = p[0] * s, y = p[1] * s;
@@ -165,6 +162,7 @@ export function createViewer(ctx, root) {
       stage.addEventListener('pointerup', up);
       return;
     }
+    if (L.transform.motionPath) return; // its position comes from the path: edit the path's progress instead
     const byId = new Map(store.ncomp.layers.map((l) => [l.id, l]));
     const [a, b, c, d] = parentMatrix(L, byId);
     const det = a * d - b * c || 1;

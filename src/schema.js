@@ -34,6 +34,14 @@ const transform = z.strictObject({
   scale: anim(vec2).optional().describe('percent, [100,100] = natural size'),
   rotation: anim(num).optional().describe('degrees, clockwise'),
   opacity: anim(num).optional().describe('0-100'),
+  motionPath: z.strictObject({
+    d: z.string().describe('SVG path data, in the parent\'s space (comp space with no parent)'),
+    progress: anim(num).describe('0-100: how far along the path (by length) the layer is'),
+    orient: z.boolean().optional().describe('turn the layer to face along the path (adds to rotation)'),
+  }).optional().describe('the layer rides along a path; takes the place of position'),
+  rotationX: anim(num).optional().describe('3D tilt in degrees: positive leans the top edge away, about the anchor'),
+  rotationY: anim(num).optional().describe('3D turn in degrees: positive swings the right edge away, about the anchor'),
+  perspective: anim(z.number().positive()).optional().describe('px from the viewer for rotationX/Y (default 1.39 x comp width; smaller = stronger)'),
 });
 
 

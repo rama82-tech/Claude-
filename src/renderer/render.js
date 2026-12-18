@@ -3,7 +3,7 @@
 import { valueAt, cssColor, isExpr } from '../interpolate.js';
 import { compileScene } from '../expr.js';
 import { unitsOf, staggerWindow } from '../textanim.js';
-import { layerMatrix, multiply } from '../transform.js';
+import { layerMatrix, multiply, transformAt, tiltPoint } from '../transform.js';
 import { drawContent, contentSize, contentBounds } from './layers.js';
 import { drawMesh } from './gl.js';
 import { puppetMesh } from '../puppet.js';
@@ -99,11 +99,20 @@ export async function init(s, m) {
 const BLEND = { normal: 'source-over', add: 'lighter' };
 const blendOp = (m) => BLEND[m] ?? m.replace(/[A-Z]/g, (ch) => '-' + ch.toLowerCase());
 
+const anchorOf = (L, lt) => (L.transform.anchor === null ? contentSize(L, env).map((v) => v / 2) : valueAt(L.transform.anchor, lt));
+/** The layer's tilt at layer frame lt, or null when it is flat. */
+function tiltOf(L, lt, comp) {
+  const t = L.transform;
+  if (t.rotationX === undefined && t.rotationY === undefined) return null;
+  const v = transformAt(t, lt, anchorOf(L, lt));
+  if (!(v.rotationX % 360) && !(v.rotationY % 360)) return null;
+  return { ...v, perspective: v.perspective ?? comp.width * 1.39 };
+}
+
 function worldMatrix(L, f, byId) {
   const lt = f - L.startOffset;
   const t = L.transform;
-  const anchor = t.anchor === null ? contentSize(L, env).map((v) => v / 2) : valueAt(t.anchor, lt);
-  const local = layerMatrix({ anchor, position: valueAt(t.position, lt), scale: valueAt(t.scale, lt), rotation: valueAt(t.rotation, lt) });
+  const local = layerMatrix(transformAt(t, lt, anchorOf(L, lt)));
   return L.parent ? multiply(worldMatrix(byId.get(L.parent), f, byId), local) : local;
 }
 
@@ -125,7 +134,8 @@ async function renderLayer(comp, L, f, scale, byId, compId, sampled = false, inh
   const m = multiply([scale, 0, 0, scale, 0, 0], worldMatrix(L, f, byId));
   x.setTransform(...m);
   const layerEnv = { ...env, comp, compId, scale, f, sampled, inheritBlur, times3d };
-  if (L.puppet) await drawPuppet(L, lt, x, layerEnv, m);
+  const tilt = L.type !== 'null' && tiltOf(L, lt, comp);
+  if (L.puppet || tilt) await drawPuppet(L, lt, x, layerEnv, m, tilt);
   else await drawContent(L, lt, x, layerEnv);
   if (L.masks.length) applyMasks(c, L, lt, m, layerEnv);
   const out = applyEffects(c, L.effects, lt, scale, comp.fps);
@@ -133,10 +143,10 @@ async function renderLayer(comp, L, f, scale, byId, compId, sampled = false, inh
 }
 
 /**
- * Draws the layer's content bent by its puppet pins: the content is drawn
- * into its own canvas, laid on a mesh, and the mesh is moved by the pins.
+ * Draws the layer's content bent by its puppet pins and/or tilted in 3D: the content is drawn into its own canvas,
+ * laid on a mesh, and the mesh is moved by the pins, then turned and seen in perspective.
  */
-async function drawPuppet(L, lt, x, layerEnv, m) {
+async function drawPuppet(L, lt, x, layerEnv, m, tilt = null) {
   const box = contentBounds(L, lt, layerEnv);
   if (!box || box[2] <= 0 || box[3] <= 0) return;
   // Device pixels per layer unit, so the bent picture is as sharp as an unbent one.
@@ -145,13 +155,24 @@ async function drawPuppet(L, lt, x, layerEnv, m) {
   const sx = src.getContext('2d');
   sx.setTransform(k, 0, 0, k, -box[0] * k, -box[1] * k);
   await drawContent(L, lt, sx, layerEnv);
-  const pins = L.puppet.pins.map((p) => ({ from: p.at, to: valueAt(p.position, lt) }));
-  const mesh = puppetMesh(box, pins, { cell: L.puppet.mesh, rigidity: L.puppet.rigidity });
+  const pins = L.puppet ? L.puppet.pins.map((p) => ({ from: p.at, to: valueAt(p.position, lt) })) : [];
+  const mesh = puppetMesh(box, pins, L.puppet ? { cell: L.puppet.mesh, rigidity: L.puppet.rigidity } : { cell: Math.max(box[2], box[3]) / 24 });
+  if (tilt) {
+    // Turn each mesh point in 3D and see it in perspective; the picture is drawn across the moved mesh.
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let n = 0; n < mesh.moved.length; n += 2) {
+      const [px, py] = tiltPoint([mesh.moved[n], mesh.moved[n + 1]], tilt);
+      mesh.moved[n] = px; mesh.moved[n + 1] = py;
+      minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py);
+    }
+    mesh.bounds = [minX, minY, maxX - minX, maxY - minY];
+  }
   const pad = 2 / k;
   let [bx, by, bw, bh] = mesh.bounds;
   bx -= pad; by -= pad; bw += 2 * pad; bh += 2 * pad;
   const ow = Math.ceil(bw * k), oh = Math.ceil(bh * k);
-  if (ow > 8192 || oh > 8192) throw new Error(`layer "${L.id}": puppet pins pull the picture too far (${ow}x${oh} px)`);
+  if (ow > 8192 || oh > 8192) throw new Error(`layer "${L.id}": ${tilt ? 'the tilt' : 'puppet pins'} pull the picture too far (${ow}x${oh} px)`);
+  if (bw <= 0 || bh <= 0 || !Number.isFinite(bw + bh)) return;
   const pos = mesh.moved.map((v, i) => (v - (i % 2 ? by : bx)) * k);
   const warped = drawMesh(src, pos, mesh.uvs, mesh.indices, ow, oh);
   x.drawImage(warped, bx, by, ow / k, oh / k);

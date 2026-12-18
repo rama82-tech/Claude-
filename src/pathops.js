@@ -420,3 +420,30 @@ export function morphAt(prop, frame) {
   if (k[n].ease === 'hold') return norm[n];
   return lerpShapes(norm[n], norm[n + 1], easeFn(k[n].ease)((frame - k[n].t) / (k[n + 1].t - k[n].t)));
 }
+
+// ---- moving along a path -------------------------------------------------------------------------------------------
+const along = new Map();
+/** The point `percent` (0-100, clamped) of the way along SVG path `d` by length, and the direction there (degrees). */
+export function pointAlong(d, percent) {
+  let m = along.get(d);
+  if (!m) {
+    const pts = flatten(svgToShapes(d), 0.5).flatMap(({ c, pts: p }) => (c && p.length ? [...p, p[0]] : p));
+    const acc = [0];
+    for (let n = 1; n < pts.length; n++) acc.push(acc[n - 1] + Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1]));
+    m = { pts, acc };
+    if (along.size > 200) along.clear();
+    along.set(d, m);
+  }
+  const { pts, acc } = m;
+  if (!pts.length) return { point: [0, 0], angle: 0 };
+  const L = acc[acc.length - 1], dist = (Math.max(0, Math.min(100, percent)) / 100) * L;
+  let n = 1;
+  while (n < pts.length - 1 && acc[n] <= dist) n++;
+  if (pts.length === 1) return { point: [...pts[0]], angle: 0 };
+  // Skip zero-length steps (a closed path's join, repeated points) when reading the direction.
+  let a = n - 1, b = n;
+  while (b < pts.length - 1 && acc[b] - acc[a] < 1e-9) b++;
+  const t = (dist - acc[n - 1]) / (acc[n] - acc[n - 1] || 1);
+  const point = [pts[n - 1][0] + (pts[n][0] - pts[n - 1][0]) * t, pts[n - 1][1] + (pts[n][1] - pts[n - 1][1]) * t];
+  return { point, angle: (Math.atan2(pts[b][1] - pts[a][1], pts[b][0] - pts[a][0]) * 180) / Math.PI };
+}

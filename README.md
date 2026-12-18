@@ -18,6 +18,8 @@ renders preview stills the agent can look at, and renders the final video.
   speed curves (with one-click ease), properties panel and a JSON tab. It saves as you edit and reloads when an agent changes the file.
 - **Morphing and letters**: keyframed paths morph (a smear, a square into a star, an O into an I); text turns into
   one shape layer per letter from its font file; sequence layers to stagger letters or items.
+- **Motion paths and tilt**: a layer rides a drawn path at an even speed (optionally turning with it), and flat
+  layers tilt in 3D about their anchor, in perspective (card flips, letters falling onto a floor).
 - **Shape tools**: stars and polygons, rounded corners, a wiggled hand-drawn outline, cutting shapes (subtract, add,
   intersect, exclude), dashed strokes and a repeater for copies; all animatable and exported to Lottie.
 - **Gradients**: linear and radial, on shape fills and strokes, solids and text, with animated stops, points and radius.

@@ -11,6 +11,7 @@ import { compileScene } from './expr.js';
 import { EASE_PRESETS, isAnimated, isExpr, isHexColor, parseColor, valueAt } from './interpolate.js';
 import { isGradient, paintAt } from './renderer/paint.js';
 import polygonClipping from 'polygon-clipping';
+import { transformAt } from './transform.js';
 import { svgToShapes, boxShape, setClipper, outlineAt, isFancy, shapesBox, normalizeKeys } from './pathops.js';
 setClipper(polygonClipping);
 
@@ -55,6 +56,19 @@ function prop(p, { conv = asArray, span, scalar = false } = {}) {
       return { t: key.t, s, ...(key.ease === 'hold' ? { h: 1 } : tangents(key.ease, s.length)) };
     }),
   };
+}
+/** A property baked to one key per frame (holding runs that do not change) from fn(layer frame). */
+function bakedProp(fn, [a, b], scalar = false) {
+  const k = [];
+  let last;
+  for (let f = Math.floor(a); f <= Math.ceil(b); f++) {
+    const v = JSON.stringify(asArray(fn(f)));
+    if (v === last && f !== Math.ceil(b)) continue;
+    last = v;
+    k.push({ t: f, s: JSON.parse(v) });
+  }
+  if (k.length === 1) return { a: 0, k: scalar ? k[0].s[0] : k[0].s };
+  return { a: 1, k: k.map((key, i) => (i < k.length - 1 ? { ...key, ...tangents('linear', key.s.length), ...(k[i + 1].t - key.t > 1 ? { h: 1 } : {}) } : key)) };
 }
 /** Bezier handles for the segment leaving a key: out-tangent (x1, y1) and the next key's in-tangent (x2, y2). */
 function tangents(ease, dims) {
@@ -183,6 +197,12 @@ export function exportLottie(input, { baseDir } = {}) {
     if (!L.visible) l.hd = true;
     if (L.effects?.length) warn(`${where}: effects (${L.effects.map((e) => e.type).join(', ')}) are not exported`);
     if (L.puppet) warn(`${where}: puppet pins are not exported`);
+    if (t.motionPath) {
+      // Lottie has no path-following: the point on the path (and its heading) is baked per frame.
+      l.ks.p = bakedProp((f) => transformAt(t, f, [0, 0]).position, span);
+      if (t.motionPath.orient) l.ks.r = bakedProp((f) => transformAt(t, f, [0, 0]).rotation, span, true);
+    }
+    if (t.rotationX !== undefined || t.rotationY !== undefined) warn(`${where}: 3D tilt (rotationX/rotationY) is not exported`);
     if (L.masks?.length) {
       l.hasMask = true;
       l.masksProperties = L.masks.map((m, j) => {
