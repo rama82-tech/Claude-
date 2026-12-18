@@ -88,6 +88,13 @@ const ctx = {
     toast(`Selected the object on ${j.frames} frames: hidden layer "${j.name}". Use it as a Luma matte, or remove the object with "Remove object".`
       + (j.held.length ? ` The selection jumped on frames ${j.held.slice(0, 8).join(', ')}${j.held.length > 8 ? '…' : ''}; check them.` : ''), 7000);
   },
+  async textToShapes(L) {
+    if (store.dirty) await save();
+    const res = await fetch('api/text-to-shapes', { method: 'POST', body: JSON.stringify({ comp: store.compId, layer: L.id }) });
+    const j = await res.json();
+    if (!res.ok) return toast(`Could not make shapes: ${j.error}`, 6000);
+    toast(`"${L.id}" is now a null with ${j.layers.length} letter layers.${j.warnings.length ? ` ${j.warnings.join(' ')}` : ''}`, 6000);
+  },
   async fill(L) {
     if (store.dirty) await save();
     toast('Removing the object…', 2000);

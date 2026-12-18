@@ -11,7 +11,7 @@ import { compileScene } from './expr.js';
 import { EASE_PRESETS, isAnimated, isExpr, isHexColor, parseColor, valueAt } from './interpolate.js';
 import { isGradient, paintAt } from './renderer/paint.js';
 import polygonClipping from 'polygon-clipping';
-import { svgToShapes, boxShape, setClipper, outlineAt, isFancy, shapesBox } from './pathops.js';
+import { svgToShapes, boxShape, setClipper, outlineAt, isFancy, shapesBox, normalizeKeys } from './pathops.js';
 setClipper(polygonClipping);
 
 export { svgToShapes };
@@ -258,7 +258,9 @@ export function exportLottie(input, { baseDir } = {}) {
           else {
             // An animated path: Lottie morphs each subpath separately, with the same vertex count at every key.
             const per = mapProp(g.d, (d) => svgToShapes(d), span);
-            const count = per.keyframes[0].v.length;
+            const norm = normalizeKeys(per.keyframes.map((k) => k.v)); // the same points at every key, as the renderer morphs
+            per.keyframes = per.keyframes.map((k, n) => ({ ...k, v: norm[n] }));
+            const count = norm[0].length;
             for (let s = 0; s < count; s++) items.push({ ty: 'sh', ks: prop({ keyframes: per.keyframes.map((k) => ({ ...k, v: k.v[s] })) }, { conv: (x) => [x], scalar: true }) });
           }
         }

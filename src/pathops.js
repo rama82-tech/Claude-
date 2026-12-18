@@ -3,7 +3,7 @@
 // with their in and out tangents relative to the vertex. The operators here are the shape tools: stars and
 // polygons, rounded corners, trimming, a wiggled outline and cutting one shape with another.
 import { noise1 } from './expr.js';
-import { valueAt } from './interpolate.js';
+import { valueAt, isAnimated, isExpr, easeFn } from './interpolate.js';
 
 const r4 = (n) => Math.round(n * 10000) / 10000;
 
@@ -306,7 +306,7 @@ export function boxShape(kind, [w, h], [cx, cy] = [0, 0], radius = 0) {
 export function geomShapes(g, lt) {
   const v = (p, d) => (p === undefined ? d : valueAt(p, lt));
   if (g.kind === 'rect' || g.kind === 'ellipse') return [boxShape(g.kind, v(g.size, [100, 100]), [0, 0], v(g.radius, 0))];
-  if (g.kind === 'path') return svgToShapes(v(g.d, ''));
+  if (g.kind === 'path') return morphing(g.d) ? morphAt(g.d, lt) : svgToShapes(v(g.d, ''));
   const outerRadius = v(g.outerRadius, 50);
   return starShapes({
     star: g.kind === 'star', points: v(g.points, g.kind === 'star' ? 5 : 6), outerRadius,
@@ -314,7 +314,9 @@ export function geomShapes(g, lt) {
   });
 }
 /** Whether the outline needs more than the plain rect/ellipse/path drawing. */
-export const isFancy = (g) => g.kind === 'star' || g.kind === 'polygon' || !!g.combine || g.roundCorners !== undefined || !!g.wiggle;
+/** A keyframed path (not an expression), which morphs. */
+export const morphing = (d) => isAnimated(d) && !isExpr(d);
+export const isFancy = (g) => (g.kind === 'path' && morphing(g.d)) || g.kind === 'star' || g.kind === 'polygon' || !!g.combine || g.roundCorners !== undefined || !!g.wiggle;
 /** A shape layer's whole outline at layer frame `lt` (`fps` for wiggle time): base, cut, corners rounded, wiggled. */
 export function outlineAt(g, lt, fps = 30) {
   let shapes = geomShapes(g, lt);
@@ -330,4 +332,91 @@ export function outlineAt(g, lt, fps = 30) {
     if (amount) shapes = wiggleShapes(shapes, { amount, detail: w.detail ?? 6, speed: valueAt(w.speed ?? 2, lt), seed: w.seed ?? 0 }, lt / fps);
   }
   return shapes;
+}
+
+// ---- morphing between path keyframes --------------------------------------------------------------------------------
+/** Splits segment j of shape s in half (exact: the outline does not change). */
+function splitSegment(s, j) {
+  const n = s.v.length, k = (j + 1) % n;
+  const [p0, p1, p2, p3] = segPoints(s, j);
+  const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const q0 = m(p0, p1), q1 = m(p1, p2), q2 = m(p2, p3), r0 = m(q0, q1), r1 = m(q1, q2), mid = m(r0, r1);
+  const rel = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  s.o[j] = rel(q0, p0);
+  s.i[k] = rel(q2, p3);
+  s.v.splice(j + 1, 0, mid);
+  s.i.splice(j + 1, 0, rel(r0, mid));
+  s.o.splice(j + 1, 0, rel(r1, mid));
+}
+const segLen = (s, j) => { const P = segPoints(s, j); return Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) + Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]) + Math.hypot(P[3][0] - P[2][0], P[3][1] - P[2][1]); };
+/** Adds points to `s` (splitting its longest segments) until it has `n`. */
+function growTo(s, n) {
+  if (!s.v.length) return;
+  if (s.v.length === 1) { while (s.v.length < n) { s.v.push([...s.v[0]]); s.i.push([0, 0]); s.o.push([0, 0]); } return; }
+  while (s.v.length < n) {
+    let best = 0, bl = -1;
+    for (let j = 0; j < segCount(s); j++) { const l = segLen(s, j); if (l > bl) { bl = l; best = j; } }
+    splitSegment(s, best);
+  }
+}
+const area = (s) => { let a = 0; for (let j = 0; j < s.v.length; j++) { const p = s.v[j], q = s.v[(j + 1) % s.v.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+function reverse(s) { return { c: s.c, v: [...s.v].reverse(), i: [...s.o].reverse(), o: [...s.i].reverse() }; }
+function rotate(s, r) { const f = (a) => [...a.slice(r), ...a.slice(0, r)]; return { c: s.c, v: f(s.v), i: f(s.i), o: f(s.o) }; }
+/** `s` turned (and reversed if it winds the other way) so its points line up best with `ref`'s. */
+function align(s, ref) {
+  if (!s.c || s.v.length !== ref.v.length) return s;
+  let t = s;
+  if (Math.sign(area(s)) && Math.sign(area(ref)) && Math.sign(area(s)) !== Math.sign(area(ref))) t = reverse(s);
+  let best = t, bd = Infinity;
+  for (let r = 0; r < t.v.length; r++) {
+    const c = rotate(t, r);
+    let d = 0;
+    for (let j = 0; j < c.v.length; j++) d += (c.v[j][0] - ref.v[j][0]) ** 2 + (c.v[j][1] - ref.v[j][1]) ** 2;
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+const centroid = (shapes) => { const p = shapes.flatMap((s) => s.v); return p.length ? [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[1], 0) / p.length] : [0, 0]; };
+const clone = (s) => ({ c: s.c, v: s.v.map((p) => [...p]), i: s.i.map((p) => [...p]), o: s.o.map((p) => [...p]) });
+/**
+ * Makes the keys of a path animation morphable: the same number of subpaths, each with the same number of points.
+ * A key with fewer subpaths gets points (at the centre of the subpath it lacks) that grow out; a subpath with fewer
+ * points gets its longest segments split. Where two neighbouring keys already had the same points, each point moves
+ * to its partner, as drawn; otherwise the start point and direction are chosen to line the shapes up.
+ */
+export function normalizeKeys(keys) {
+  const out = keys.map((k) => k.map(clone));
+  const S = Math.max(0, ...out.map((k) => k.length));
+  const sameAsPrev = out.map((k, n) => n > 0 && k.length === out[n - 1].length && k.every((s, j) => s.v.length === out[n - 1][j].v.length));
+  for (let j = 0; j < S; j++) {
+    for (const k of out) if (!k[j]) {
+      const donor = out.find((o) => o[j]);
+      const at = centroid([donor[j]]);
+      k[j] = { c: donor[j].c, v: [at], i: [[0, 0]], o: [[0, 0]] };
+    }
+    const N = Math.max(...out.map((k) => k[j].v.length));
+    for (let n = 0; n < out.length; n++) {
+      growTo(out[n][j], N);
+      if (n > 0 && !sameAsPrev[n]) out[n][j] = align(out[n][j], out[n - 1][j]);
+    }
+  }
+  return out;
+}
+/** Shapes in between `a` and `b` (as normalizeKeys made them) at `u` (0..1). */
+export function lerpShapes(a, b, u) {
+  const l = (p, q) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+  return a.map((s, j) => ({ c: s.c, v: s.v.map((p, n) => l(p, b[j].v[n])), i: s.i.map((p, n) => l(p, b[j].i[n])), o: s.o.map((p, n) => l(p, b[j].o[n])) }));
+}
+const morphCache = new WeakMap();
+/** A keyframed path's shapes at layer frame `frame`, morphing between keys. */
+export function morphAt(prop, frame) {
+  let norm = morphCache.get(prop);
+  if (!norm) { norm = normalizeKeys(prop.keyframes.map((k) => svgToShapes(k.v))); morphCache.set(prop, norm); }
+  const k = prop.keyframes;
+  if (frame <= k[0].t) return norm[0];
+  if (frame >= k[k.length - 1].t) return norm[k.length - 1];
+  let n = 0;
+  while (frame >= k[n + 1].t) n++;
+  if (k[n].ease === 'hold') return norm[n];
+  return lerpShapes(norm[n], norm[n + 1], easeFn(k[n].ease)((frame - k[n].t) / (k[n + 1].t - k[n].t)));
 }

@@ -157,6 +157,20 @@ export async function startStudio(scenePath, { port = 4173, host = '127.0.0.1' }
           rendering = false;
         }
       }
+      if (url.pathname === '/api/text-to-shapes' && req.method === 'POST') {
+        const { comp, layer } = await body(req);
+        try {
+          const { textToShapes } = await import('../textshapes.js');
+          const r = textToShapes(JSON.parse(await readFile(file, 'utf8')), { comp, layer, baseDir });
+          const text = JSON.stringify(r.scene, null, 2) + '\n';
+          lastText = text;
+          await writeFile(file, text);
+          send('changed', await snapshot(text));
+          return json(res, 200, { layers: r.layers, warnings: r.warnings });
+        } catch (e) {
+          return json(res, 400, { error: e.message });
+        }
+      }
       if ((url.pathname === '/api/matte' || url.pathname === '/api/fill') && req.method === 'POST') {
         if (rendering) return json(res, 409, { error: 'busy rendering' });
         const { comp, layer, at, from, name, matte } = await body(req);

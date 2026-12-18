@@ -201,6 +201,47 @@ server.registerTool('track_point', {
   return text(`tracked ${r.frames} frames into null layer "${r.name}" (parented to "${layer}")${warn}\nstick a layer to it: "position": { "expr": "layer('${r.name}').toComp([0, 0])" }`);
 }));
 
+server.registerTool('text_to_shapes', {
+  title: 'Create shapes from text',
+  description: 'Turns a text layer into one shape layer per letter (outlines from the font asset of its family), laid out exactly as the text was drawn. The text layer becomes a null in its place that the letters are parented to; each letter\'s anchor is its own centre. Then animate letters one by one: morph their paths (keyframe shape.d), scale, spin, and stagger them with sequence_layers. Edits the scene file.',
+  inputSchema: {
+    scenePath: z.string().describe('Path to the scene .json file (changed in place).'),
+    layer: z.string().describe('Id of the text layer.'),
+    comp: z.string().optional().describe('Composition id (default: main).'),
+  },
+}, guard(async ({ scenePath, layer, comp }) => {
+  const { textToShapes } = await import('./textshapes.js');
+  const { readFile, writeFile } = await import('node:fs/promises');
+  const { resolve, dirname } = await import('node:path');
+  const f = resolve(scenePath);
+  const r = textToShapes(JSON.parse(await readFile(f, 'utf8')), { comp, layer, baseDir: dirname(f) });
+  await writeFile(f, JSON.stringify(r.scene, null, 2) + '\n');
+  const warn = r.warnings.length ? `\nwarnings:\n- ${r.warnings.join('\n- ')}` : '';
+  return text(`"${layer}" is now a null; letter layers (reading order): ${r.layers.join(', ')}${warn}`);
+}));
+
+server.registerTool('sequence_layers', {
+  title: 'Sequence layers',
+  description: 'Starts layers one after another, `step` frames apart, like staggering letters or list items. Each layer moves whole (in point and its keyframes); out points stay. Give the layers in order, or the children of a parent layer (top of the stack first; after text_to_shapes that is reading order). Edits the scene file.',
+  inputSchema: {
+    scenePath: z.string().describe('Path to the scene .json file (changed in place).'),
+    layers: z.array(z.string()).optional().describe('Layer ids, in the order they should start.'),
+    children: z.string().optional().describe('Or: sequence the children of this layer.'),
+    step: z.number().optional().describe('Frames between one layer starting and the next (default 3).'),
+    from: z.number().optional().describe('Comp frame the first one starts (default: where it starts now).'),
+    reverse: z.boolean().optional().describe('Start from the last one.'),
+    comp: z.string().optional().describe('Composition id (default: main).'),
+  },
+}, guard(async ({ scenePath, layers, children, step, from, reverse, comp }) => {
+  const { sequenceLayers } = await import('./sequence.js');
+  const { readFile, writeFile } = await import('node:fs/promises');
+  const { resolve } = await import('node:path');
+  const f = resolve(scenePath);
+  const out = sequenceLayers(JSON.parse(await readFile(f, 'utf8')), { comp, layers, children, step, from, order: reverse ? 'reverse' : 'forward' });
+  await writeFile(f, JSON.stringify(out, null, 2) + '\n');
+  return text(`sequenced, ${step ?? 3} frames apart`);
+}));
+
 server.registerTool('import_psd', {
   title: 'Import a Photoshop file',
   description: 'Turns a layered .psd into a scene file: each pixel layer becomes a PNG image layer in place, text layers become editable text layers, groups become null parents, and opacity, visibility, blend modes and drop shadows carry over. Then animate the layers and render.',

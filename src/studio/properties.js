@@ -5,6 +5,7 @@ import { isAnimated, isExpr } from '../interpolate.js';
 import { BLEND_MODES as BLEND_MODES_LIST, EFFECT_DEFAULTS, EASE_CHOICES } from '../catalog.js';
 import * as M from './model.js';
 import { h, scrubNumber, colorInput, select } from './ui.js';
+import { sequenceLayers } from '../sequence.js';
 
 export function createProperties(ctx, root) {
   const { store } = ctx;
@@ -258,7 +259,8 @@ export function createProperties(ctx, root) {
       choice(L, ['align'], 'Align', ['left', 'center', 'right'], L.align),
       anim(L, ['tracking'], 'Tracking', 'num'),
       plain(L, ['lineHeight'], 'Line height', 'num', L.lineHeight, { step: 0.05 }),
-      anim(L, ['reveal'], 'Reveal %', 'num', { min: 0, max: 100 }));
+      anim(L, ['reveal'], 'Reveal %', 'num', { min: 0, max: 100 }),
+      row('', h('button', { title: 'One shape layer per letter, outlined from the font file, parented to a null in place of the text', on: { click: () => ctx.textToShapes(L) } }, 'Create shapes from text')));
   }
 
   const ANIM_PROPS = { position: ['vec2', [0, 40]], scale: ['vec2', [0, 0]], rotation: ['num', 90], opacity: ['num', 0], color: ['color', '#ff4f8b'], tracking: ['num', 10], blur: ['num', 10] };
@@ -459,6 +461,13 @@ export function createProperties(ctx, root) {
       plain(L, ['in'], 'In frame', 'num', L.in),
       plain(L, ['out'], 'Out frame', 'num', L.out),
       plain(L, ['startOffset'], 'Start offset', 'num', L.startOffset),
+      store.ncomp.layers.some((l) => l.parent === L.id) && (() => {
+        let step = 3;
+        return row('Sequence children', scrubNumber('', step, (v) => { step = v; }, { min: 0, step: 1 }),
+          h('button.mini', { title: 'Start this layer\'s children one after another, this many frames apart, top first', on: { click: () => ctx.commit((r) => {
+            r.compositions[store.compId].layers = sequenceLayers(r, { comp: store.compId, children: L.id, step }).compositions[store.compId].layers;
+          }) } }, 'Sequence'));
+      })(),
       store.rawComp.motionBlur && row('Motion blur', (() => {
         const c = h('input', { type: 'checkbox', checked: L.motionBlur !== false });
         c.addEventListener('change', () => ctx.commit((r) => M.setPath(ctx.rawLayer(r, L.id), ['motionBlur'], c.checked ? undefined : false)));

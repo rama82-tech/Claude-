@@ -188,6 +188,26 @@ Wherever a fill or stroke takes a colour (shape `fill` and `stroke.color`, solid
 - Lottie export carries gradient fills and strokes (baked to a key per frame when stops animate); text in Lottie
   has one colour, so it takes the first stop, with a warning.
 
+## Morphing paths
+Keyframe a path shape's `d` and it morphs from key to key, with each key's easing. Draw the keys as the same path
+with its points dragged (the same commands, in the same order) and each point moves straight to its partner: that is
+how a smear works (the letter squashed off screen, then a long thin whip, then the letter, keys 3 and 6 frames apart).
+Keys with different points also morph: a key with fewer points gets its longest segments split, a key with fewer
+subpaths (an O into an I) grows the missing one from a point, and the start point and direction are chosen to line
+the shapes up. Lottie export carries morphs. A path from an expression does not morph (it changes per frame).
+
+## Text to shapes and sequencing
+- `strata text-to-shapes scene.json --layer <text id>` (MCP `text_to_shapes`, Studio "Create shapes from text")
+  turns a text layer into one shape layer per letter, outlined from the font asset of its family (so the family
+  needs a `font` asset), exactly where the text was drawn. The text layer becomes a null in its place that the
+  letters are parented to, so a hop or tilt on the null moves the whole word. Letters are named `<id>-<letter>`,
+  in reading order from the top of the stack; each one's anchor is its own centre (`transform.position` is where it
+  sits in the word, `shape.d` is drawn around 0,0). Text animators and the typewriter reveal are not carried over.
+- `strata sequence scene.json --children <id> --step 3` (or `--layers a,b,c`; MCP `sequence_layers`; Studio
+  "Sequence children" on the parent) starts layers one after another, `step` frames apart, from where the first
+  starts (`--from N`), or last first (`--reverse`). Each layer moves whole: its `in` and `startOffset` shift, so its
+  keyframes come along; `out` stays.
+
 ## Shape tools
 All on `shape` layers. The order is fixed: the outline is built, cut, its corners rounded, then wiggled; the stroke
 is trimmed, then dashed; then the whole shape is repeated.

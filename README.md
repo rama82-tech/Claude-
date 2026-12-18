@@ -16,6 +16,8 @@ renders preview stills the agent can look at, and renders the final video.
   camera with depth of field. A 3D scene is a layer, so 2D effects, masks and mattes apply to it.
 - **Strata Studio**, a browser editor on the same JSON file: viewer, timeline with keyframes, a graph editor for
   speed curves (with one-click ease), properties panel and a JSON tab. It saves as you edit and reloads when an agent changes the file.
+- **Morphing and letters**: keyframed paths morph (a smear, a square into a star, an O into an I); text turns into
+  one shape layer per letter from its font file; sequence layers to stagger letters or items.
 - **Shape tools**: stars and polygons, rounded corners, a wiggled hand-drawn outline, cutting shapes (subtract, add,
   intersect, exclude), dashed strokes and a repeater for copies; all animatable and exported to Lottie.
 - **Gradients**: linear and radial, on shape fills and strokes, solids and text, with animated stops, points and radius.
@@ -79,6 +81,8 @@ npx strata template promo.json                            # list a template's co
 npx strata render   promo.json -o promo.mp4 --set title="Big Sale"   # fill them
 npx strata studio   examples/product-3d.json              # editor at http://127.0.0.1:4173 (--port N)
 npx strata import-psd poster.psd -o poster.json           # layered PSD -> scene
+npx strata text-to-shapes scene.json --layer title       # one shape layer per letter
+npx strata sequence scene.json --children title --step 3 # stagger them
 npx strata export-lottie scene.json -o scene.lottie.json  # scene -> Lottie
 npx strata restyle photo.jpg --look flash,film -o out.jpg   # photo looks, like a filter
 npx strata batch    card.json --data people.csv -o "cards/{{name}}.mp4"   # one version per row

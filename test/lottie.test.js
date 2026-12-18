@@ -151,6 +151,29 @@ test('shape tools in a Lottie export play like the Strata render', async () => {
   } finally { await e.close(); }
 });
 
+test('morphing paths in a Lottie export play like the Strata render', async () => {
+  const scene = {
+    version: 1, main: 'main', assets: {},
+    compositions: { main: { width: 240, height: 120, fps: 30, duration: 30, background: '#000000', layers: [
+      { id: 'sq2tri', type: 'shape', fill: '#ffd166', transform: { position: [60, 60] },
+        shape: { kind: 'path', d: { keyframes: [{ t: 0, v: 'M-30,-30 H30 V30 H-30 Z', ease: 'easeInOut' }, { t: 20, v: 'M0,-40 L40,30 L-40,30 Z' }] } } },
+      { id: 'ring2disc', type: 'shape', fill: '#22ccff', transform: { position: [175, 60] },
+        shape: { kind: 'path', d: { keyframes: [{ t: 0, v: 'M-40,0 A40,40 0 1 0 40,0 A40,40 0 1 0 -40,0 Z M-20,0 A20,20 0 1 1 20,0 A20,20 0 1 1 -20,0 Z' }, { t: 29, v: 'M-30,-30 H30 V30 H-30 Z' }] } } },
+    ] } },
+  };
+  const { lottie, warnings } = exportLottie(structuredClone(scene));
+  assert.deepEqual(warnings.filter((w) => !/background color/.test(w)), []);
+  const frames = [0, 10, 20, 29];
+  const theirs = await lottieFrames(lottie, frames);
+  const e = await openEngine(scene);
+  try {
+    for (const [i, f] of frames.entries()) {
+      const d = meanDiff(decode(await e.renderPng(f)), theirs[i]);
+      assert.ok(d < 2, `frame ${f}: mean difference ${d.toFixed(2)}`);
+    }
+  } finally { await e.close(); }
+});
+
 test('Lottie export: structure, easing handles, baked expressions, warnings for what Lottie lacks', () => {
   const dir = tmp();
   const s = testScene(dir);

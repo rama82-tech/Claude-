@@ -193,6 +193,23 @@ test('shape tools: star, dashes, a cut, wiggle and repeat from the panel', async
   assert.deepEqual(errors, []);
 });
 
+test('text to shapes, then sequence the letters, from the panel', async () => {
+  const s = onDisk();
+  s.assets = { ...(s.assets ?? {}), dm: { type: 'font', src: new URL('../examples/step6/fonts/DMSans-Regular.ttf', import.meta.url).pathname, family: 'DM Sans' } };
+  s.compositions.main.layers.unshift({ id: 'word', type: 'text', text: 'TO', fontFamily: 'DM Sans' });
+  writeFileSync(file, JSON.stringify(s, null, 2));
+  await page.waitForSelector('.row.layer .lname:text-is("word")');
+  await page.locator('.row.layer .lname:text-is("word")').click();
+  await page.locator('button:text-is("Create shapes from text")').click();
+  const L = () => onDisk().compositions.main.layers;
+  await waitFor(() => L().find((l) => l.id === 'word')?.type === 'null' && L().some((l) => l.id === 'word-O'));
+  await page.waitForSelector('.row.layer .lname:text-is("word-O")');
+  await page.locator('.row.layer .lname:text-is("word")').click();
+  await page.locator('.prow:has(label:text-is("Sequence children")) button:text-is("Sequence")').click();
+  await waitFor(() => L().find((l) => l.id === 'word-O').startOffset === 3);
+  assert.deepEqual(errors, []);
+});
+
 test('puppet pins: click to stick pins in, drag one in the viewer', async () => {
   await page.locator('.row.layer .lname:text-is("bg")').click();
   const frameBox = await page.locator('canvas.overlay').boundingBox();

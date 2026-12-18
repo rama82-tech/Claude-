@@ -36,6 +36,11 @@ Usage:
                   hand the scene to an editing app as an edit: each video layer becomes a clip of its source
                   footage on its own track, and the rest renders to <edit>-graphics.mov (ProRes 4444 with alpha)
                   on the top track. .otio OpenTimelineIO, .fcpxml Final Cut / Resolve, .xml Premiere / Resolve
+  strata text-to-shapes <scene.json> --layer <text layer id> [--comp id] [-o out.json]
+                  turn a text layer into one shape layer per letter (outlines from its font asset), parented
+                  to a null that takes the text's place; ready to morph, spin and sequence letter by letter
+  strata sequence <scene.json> (--layers a,b,c | --children <parent id>) [--step 3] [--from N] [--reverse]
+                  [--comp id] [-o out.json]   start the layers one after another, --step frames apart
   strata export-lottie <scene.json> [-o anim.json]
                   write a Lottie animation for web and app players (lists what Lottie cannot carry)
   strata restyle <photo> --look film[,flash,...] [--set name=value ...] [-o out.png|.jpg] [--frame N]
@@ -109,6 +114,10 @@ async function main(argv) {
       grow: { type: 'string' },
       data: { type: 'string' },
       'no-graphics': { type: 'boolean' },
+      layers: { type: 'string' },
+      children: { type: 'string' },
+      step: { type: 'string' },
+      reverse: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -167,6 +176,33 @@ async function main(argv) {
     });
     const r = await restylePhoto(file, looks, { out: o.out, frame: o.frame ? Number(o.frame) : 0 });
     console.log(`wrote ${r.out} (${r.width}x${r.height}, ${names.join(' + ')})`);
+    return 0;
+  }
+
+  if (cmd === 'text-to-shapes' || cmd === 'sequence') {
+    if (!file) throw new Error(`${cmd}: missing <scene.json>`);
+    const raw = JSON.parse(await readFile(file, 'utf8'));
+    let out, msg;
+    if (cmd === 'text-to-shapes') {
+      if (!o.layer) throw new Error('text-to-shapes: missing --layer <text layer id>');
+      const { textToShapes } = await import('./textshapes.js');
+      const r = textToShapes(raw, { comp: o.comp, layer: o.layer, baseDir: dirname(resolve(file)) });
+      for (const w of r.warnings) console.error(`warning: ${w}`);
+      out = r.scene;
+      msg = `"${o.layer}" is now a null with ${r.layers.length} letter layers: ${r.layers.join(', ')}`;
+    } else {
+      if (!o.layers && !o.children) throw new Error('sequence: give --layers a,b,c or --children <parent id>');
+      const { sequenceLayers } = await import('./sequence.js');
+      const layers = o.layers?.split(',').map((x) => x.trim()).filter(Boolean);
+      out = sequenceLayers(raw, { comp: o.comp, layers, children: o.children, step: o.step ? Number(o.step) : 3, from: o.from ? Number(o.from) : undefined, order: o.reverse ? 'reverse' : 'forward' });
+      const n = layers?.length ?? out.compositions[o.comp ?? out.main].layers.filter((l) => l.parent === o.children).length;
+      msg = `sequenced ${n} layers, ${o.step ?? 3} frames apart`;
+    }
+    const v = validateScene(out, { baseDir: dirname(resolve(file)) });
+    if (!v.ok) throw new Error(`the result does not validate:\n${v.errors.join('\n')}`);
+    const dest = resolve(o.out ?? file);
+    await writeFile(dest, JSON.stringify(out, null, 2) + '\n');
+    console.log(`${msg}\nwrote ${dest}`);
     return 0;
   }
 
