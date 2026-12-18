@@ -15,6 +15,9 @@
 // copy of GRAPHICS sits behind the outlines and fills in with diagonal venetian blinds; the mark inflates and bends
 // with warp; an adjustment layer over everything adds a fine turbulent wobble (ink spreading into paper);
 // and the paper texture is three stills looped with time remapping and loopOut().
+// After the build it stays alive (the word hops, the O flips, the digits nod in a ripple, the hatching breathes, the
+// mark wobbles), then every row leaves its own way and the poster ends on the blank paper it started from, so the
+// 12 seconds loop seamlessly.
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +27,7 @@ import { sequenceLayers } from '../../src/sequence.js';
 import { svgToShapes, shapesToD, shapesBox } from '../../src/pathops.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const S = 1920, FPS = 30, DUR = 240, M = 96, WIDE = S - 2 * M;
+const S = 1920, FPS = 30, DUR = 360, M = 96, WIDE = S - 2 * M;
 const PAPER = '#ece6da', INK = '#1a1814', RED = '#e2462a';
 const k = (...p) => ({ keyframes: p.map(([t, v, ease]) => ({ t, v, ...(ease ? { ease } : {}) })) });
 const OUT = [0.2, 0.8, 0.3, 1], IN = [0.6, 0, 0.8, 0.4];
@@ -236,6 +239,67 @@ layers().unshift(
   small('foot-3', '3  Mattes   4  Wiggles', col(2), BASE + 46, 'left', Y0 + 14),
   small('foot-4', '5  Type in 3D', col(3), BASE + 46, 'left', Y0 + 16),
 );
+
+// ---- alive, then away: the second half ------------------------------------------------------
+/** Appends keys given in comp frames to an animatable value of layer L (layer time = frame - startOffset). */
+function addKeys(L, path, keys) {
+  let o = L;
+  for (const p of path.slice(0, -1)) o = o[p] ??= {};
+  const last = path.at(-1);
+  const off = L.startOffset ?? 0;
+  const ks = keys.map(([f, v, ease]) => ({ t: f - off, v, ...(ease ? { ease } : {}) }));
+  const cur = o[last];
+  if (cur && cur.keyframes) {
+    if (cur.keyframes.at(-1).t >= ks[0].t) throw new Error(`${L.id}.${path.join('.')}: keys overlap`);
+    cur.keyframes.push(...ks);
+  } else o[last] = { keyframes: ks }; // a constant: the first new key holds its value
+}
+const SCALE1 = [100, 100];
+// Alive: the digits nod forward in a ripple; the hatching opens and closes; the mark wobbles.
+year.letters.forEach((id, n) => addKeys(byId(id), ['transform', 'rotationX'],
+  [[228 + n * 4, 0, 'easeInOut'], [236 + n * 4, 28, [0.3, 0, 0.2, 1]], [247 + n * 4, -6, 'easeInOut'], [254 + n * 4, 0]]));
+layers().filter((l) => l.id.startsWith('graphics-fill-')).forEach((L, n) => {
+  const c = L.effects[0];
+  c.completion.keyframes.push({ t: 232 + n * 2, v: 52, ease: 'easeInOut' }, { t: 248 + n * 2, v: 80, ease: 'easeInOut' }, { t: 266 + n * 2, v: 52 });
+});
+{
+  const mk = byId('mark');
+  mk.effects[0].bend.keyframes.push({ t: 238, v: 0, ease: 'easeInOut' }, { t: 246, v: 24, ease: 'easeInOut' }, { t: 254, v: -12, ease: 'easeInOut' }, { t: 261, v: 0 });
+  addKeys(mk, ['transform', 'scale'], [[238, SCALE1, 'easeInOut'], [246, [108, 93], 'easeInOut'], [254, [97, 103], 'easeInOut'], [261, SCALE1]]);
+}
+// Away, top to bottom, from frame X.
+const X = 292, GO = [0.55, 0, 0.9, 0.5];
+intro.letters.forEach((id, n) => {
+  const L = byId(id), at = L.transform.position.keyframes.at(-1).v;
+  addKeys(L, ['transform', 'position'], [[X + n * 2, at, GO], [X + 12 + n * 2, [at[0], at[1] - 1100]]]);
+  addKeys(L, ['transform', 'scale'], [[X + n * 2, SCALE1, GO], [X + 10 + n * 2, [70, 170]]]);
+});
+{
+  const st = byId('to-T');
+  addKeys(st, ['transform', 'scale'], [[X + 8, SCALE1, [0.3, 0, 0.6, 0.6]], [X + 18, [100, 0]]]); // sinks into its floor
+  const O = byId('to-O'), at = O.transform.position.keyframes.at(-1).v;
+  // A last bounce: squashes, then leaps up and out of the top (INTRO is gone by then), stretching as it goes.
+  addKeys(O, ['transform', 'position'], [[X + 12, at, 'easeInOut'], [X + 17, [at[0], at[1] + 10 * u], [0.2, 0.7, 0.4, 1]], [X + 32, [at[0], at[1] - 2400]]]);
+  addKeys(O, ['transform', 'scale'], [[X + 12, SCALE1, 'easeInOut'], [X + 17, [122, 80], OUT], [X + 23, [84, 122]]]);
+}
+motion.letters.forEach((id, n) => {
+  const L = byId(id), at = L.transform.position.keyframes.at(-1).v;
+  addKeys(L, ['transform', 'position'], [[X + 14 + n * 2, at, GO], [X + 24 + n * 2, [at[0], at[1] + caps[1] * 1.08]]]);
+});
+addKeys(byId('motion-band'), ['transform', 'scale'], [[X + 22, SCALE1, GO], [X + 32, [100, 0]]]);
+graphics.letters.forEach((id, n) => {
+  const L = byId(id);
+  addKeys(L, ['transform', 'scale'], [[X + 22 + n * 2, SCALE1, GO], [X + 36 + n * 2, [0, 0]]]);
+  addKeys(L, ['transform', 'rotation'], [[X + 22 + n * 2, 0, GO], [X + 36 + n * 2, 300]]);
+});
+year.letters.forEach((id, n) => addKeys(byId(id), ['transform', 'rotationX'], [[X + 30 + n * 3, 0, GO], [X + 42 + n * 3, 90]])); // fall back flat
+{
+  const mk = byId('mark');
+  addKeys(mk, ['transform', 'scale'], [[X + 34, SCALE1, GO], [X + 46, [0, 0]]]);
+  mk.effects[0].bend.keyframes.push({ t: X + 34, v: 0, ease: GO }, { t: X + 46, v: -40 });
+}
+for (const id of ['rule-top', 'rule-floor']) byId(id).stroke.trimStart = k([X + 40, 0, [0.7, 0, 0.2, 1]], [X + 56, 100]);
+for (const L of layers().filter((l) => l.type === 'text' && /^(head|foot)-/.test(l.id))) L.transform.opacity.keyframes.push({ t: X + 44, v: 100, ease: 'hold' }, { t: X + 45, v: 0 });
 
 // ---- paper: three grain stills, looped with time remapping, over everything ------------------
 // Like a scanned texture shot three times: each still holds 4 frames inside the "paper" composition, and the layer's
