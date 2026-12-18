@@ -24,7 +24,7 @@ export class SceneError extends Error {
 }
 
 let browserPromise = null;
-function getBrowser() {
+export function getBrowser() {
   browserPromise ??= chromium.launch({
     executablePath: process.env.STRATA_CHROMIUM_PATH || undefined,
     args: ['--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb', '--disable-gpu'],

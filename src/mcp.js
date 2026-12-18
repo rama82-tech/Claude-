@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadScene } from './load.js';
+import { resolveControls } from './controls.js';
 import { validateScene, sceneJsonSchema } from './validate.js';
 import { previewScene } from './preview.js';
 import { renderScene } from './render.js';
@@ -18,12 +19,20 @@ const sceneInput = {
   scene: z.record(z.string(), z.any()).optional().describe('The scene JSON object. Give this or scenePath.'),
   scenePath: z.string().optional().describe('Path to a scene .json file. Asset paths resolve relative to it.'),
   baseDir: z.string().optional().describe('Directory asset paths resolve against when `scene` is given inline (default: server cwd).'),
+  controls: z.record(z.string(), z.any()).optional().describe('Values for a template scene\'s controls, e.g. {"title": "Launch day", "accent": "#ff3366"}. Unset controls use their defaults.'),
 };
 
-async function getScene({ scene, scenePath, baseDir }) {
-  if (scene) return { raw: scene, baseDir: resolve(baseDir ?? process.cwd()) };
-  if (scenePath) return loadScene(scenePath);
-  throw new Error('give either `scene` (object) or `scenePath`');
+async function getScene({ scene, scenePath, baseDir, controls }) {
+  let r;
+  if (scene) r = { raw: scene, baseDir: resolve(baseDir ?? process.cwd()) };
+  else if (scenePath) r = await loadScene(scenePath);
+  else throw new Error('give either `scene` (object) or `scenePath`');
+  if (controls && Object.keys(controls).length) {
+    const f = resolveControls(r.raw, controls);
+    if (f.errors.length) throw new Error(`controls:\n${f.errors.join('\n')}`);
+    r.raw = f.scene;
+  }
+  return r;
 }
 
 const text = (t) => ({ content: [{ type: 'text', text: t }] });
@@ -91,6 +100,30 @@ server.registerTool('render_video', {
   const out = resolve(output) + (output.endsWith('/') ? '/' : '');
   const r = await renderScene(raw, { baseDir, output: out, from, to, scale });
   return text(`wrote ${r.output} (${r.format}, ${r.frames} frames, ${((Date.now() - started) / 1000).toFixed(1)}s)`);
+}));
+
+server.registerTool('matte_object', {
+  title: 'AI matte (select an object in a video)',
+  description: 'Selects an object in a video layer by a point on it (AI object selection, like a magic wand that understands objects) and follows it through the clip. Writes a greyscale matte video next to the scene (white = the object) and adds it as a hidden layer, e.g. "matte1". Use it on any layer with "matte": {"layer": "matte1", "mode": "luma"} to keep only the object, or "lumaInverted" to cut it out; or pass cutout. Look at a preview frame first to pick the point, in video pixels. The model (about 6 MB) downloads on first use.',
+  inputSchema: {
+    scenePath: z.string().describe('Path to the scene .json file; it is updated in place.'),
+    layer: z.string().describe('Id of the video layer.'),
+    at: z.tuple([z.number(), z.number()]).describe('A point on the object on the first frame, in the video\'s own pixels.'),
+    add: z.array(z.tuple([z.number(), z.number()])).optional().describe('More points on parts of the object the selection missed (they move with the first point).'),
+    remove: z.array(z.tuple([z.number(), z.number()])).optional().describe('Points on things the selection wrongly took in.'),
+    from: z.number().int().optional().describe('First layer frame (default: where the layer starts).'),
+    to: z.number().int().optional().describe('Last layer frame, inclusive (default: the layer end or video end).'),
+    name: z.string().optional().describe('Matte layer id; an AI matte of that name is redone.'),
+    composition: z.string().optional().describe('Composition holding the layer (default: main).'),
+    choke: z.number().optional().describe('Pixels to shrink the matte by; negative grows it (e.g. -6 to take in a shadow edge or motion blur).'),
+    feather: z.number().min(0).optional().describe('Pixels of soft edge (default 2).'),
+    cutout: z.enum(['keep', 'remove']).optional().describe('Also matte the video layer itself: keep = only the object shows, remove = the object is cut out.'),
+  },
+}, guard(async ({ scenePath, layer, at, add, remove, from, to, name, composition, choke, feather, cutout }) => {
+  const { matteInScene } = await import('./matte.js');
+  const r = await matteInScene(scenePath, { layer, at, add, remove, from, to, name, comp: composition, choke, feather, cutout });
+  const warn = r.held.length ? `\nframes ${r.held.join(', ')} kept the previous matte (the selection jumped): check them, or add add/remove points` : '';
+  return text(`matted ${r.frames} frames into ${r.file}, added as hidden layer "${r.name}"${warn}\nuse it: "matte": { "layer": "${r.name}", "mode": "luma" } (or "lumaInverted" to cut the object out)`);
 }));
 
 server.registerTool('track_point', {

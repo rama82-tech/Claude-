@@ -297,5 +297,7 @@ export const sceneSchema = z.strictObject({
   version: z.literal(1),
   main: z.string(),
   assets: z.record(z.string(), asset).optional(),
+  // Template controls (see controls.js); checked and filled in before the rest of the scene is validated.
+  controls: z.record(z.string(), z.looseObject({ type: z.string(), default: z.unknown() })).optional(),
   compositions: z.record(z.string(), composition),
 });

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "main": "shot",
+  "assets": { "plate": { "type": "video", "src": "plate.mp4" } },
+  "compositions": {
+    "shot": {
+      "width": 960, "height": 540, "fps": 30, "duration": 90,
+      "layers": [ { "id": "plate", "type": "video", "asset": "plate" } ]
+    }
+  }
+}

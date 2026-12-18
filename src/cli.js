@@ -9,6 +9,7 @@ import { validateScene, sceneJsonSchema } from './validate.js';
 import { renderScene } from './render.js';
 import { previewScene } from './preview.js';
 import { closeBrowser } from './engine.js';
+import { resolveControls, parseSets } from './controls.js';
 
 const DOCS = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'scene-format.md');
 
@@ -21,6 +22,10 @@ Usage:
   strata track    <scene.json> --layer <video layer id> --at x,y [--from N] [--to N] [--name track1]
                   [--comp id] [--patch 31] [--search 40]
                   follow a point in a video; writes its path into the scene as a null layer
+  strata matte    <scene.json> --layer <video layer id> --at x,y [--add x,y ...] [--remove x,y ...]
+                  [--from N] [--to N] [--name matte1] [--choke px] [--feather px] [--cutout keep|remove]
+                  AI object selection: click an object (video pixels on the first frame) and get its matte on
+                  every frame, as a hidden layer to use as a luma matte. --add/--remove refine the selection
   strata import-psd <design.psd> [-o scene.json] [--fps 30] [--duration 90]
                   turn a layered Photoshop file into a scene: image and text layers, groups as nulls
   strata export-lottie <scene.json> [-o anim.json]
@@ -28,10 +33,21 @@ Usage:
   strata restyle <photo> --look film[,flash,...] [--set name=value ...] [-o out.png|.jpg] [--frame N]
                   apply looks to a photo, like a filter: film, flash, cinematic, mono-grid, halftone, print,
                   or any plugin file. With several looks, --set look.name=value picks which one a setting is for
+  strata template <scene.json>   list a template's controls; fill them with --set name=value on preview/render
   strata studio   <scene.json> [--port 4173]   open the visual editor in your browser
   strata schema   [--json]     print the scene format guide (or JSON Schema)
 
+validate, preview and render take --set name=value (repeatable) to fill a template's controls.
 Frames are integers; --to is exclusive. Asset paths resolve relative to the scene file.`;
+
+/** Fills a template's controls from --set name=value; image paths are taken relative to the current directory. */
+function fillTemplate(raw, sets) {
+  const given = parseSets(sets);
+  for (const [k, v] of Object.entries(given)) if (raw.controls?.[k]?.type === 'image') given[k] = resolve(v);
+  const r = resolveControls(raw, given);
+  if (r.errors.length) throw new Error(r.errors.join('\n'));
+  return r.scene;
+}
 
 const nums = (s) => s.split(',').map((x) => Number(x.trim()));
 
@@ -59,6 +75,12 @@ async function main(argv) {
       look: { type: 'string' },
       set: { type: 'string', multiple: true },
       frame: { type: 'string' },
+      add: { type: 'string', multiple: true },
+      remove: { type: 'string', multiple: true },
+      choke: { type: 'string' },
+      feather: { type: 'string' },
+      threshold: { type: 'string' },
+      cutout: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -117,6 +139,30 @@ async function main(argv) {
     return 0;
   }
 
+  if (cmd === 'matte') {
+    if (!file) throw new Error('matte: missing <scene.json>');
+    if (!o.layer || !o.at) throw new Error('matte: needs --layer <video layer id> and --at x,y (a point on the object, video pixels on the first frame)');
+    const pt = (s, flag) => {
+      const p = nums(s);
+      if (p.length !== 2 || p.some((v) => !Number.isFinite(v))) throw new Error(`matte: ${flag} must be x,y`);
+      return p;
+    };
+    if (o.cutout && !['keep', 'remove'].includes(o.cutout)) throw new Error('matte: --cutout is keep (show only the object) or remove (cut it out of the shot)');
+    const num = (k) => (o[k] !== undefined ? Number(o[k]) : undefined);
+    const { matteInScene } = await import('./matte.js');
+    const tty = process.stderr.isTTY;
+    const r = await matteInScene(file, {
+      layer: o.layer, at: pt(o.at, '--at'), add: (o.add ?? []).map((s) => pt(s, '--add')), remove: (o.remove ?? []).map((s) => pt(s, '--remove')),
+      comp: o.comp, name: o.name, from: num('from'), to: num('to'), choke: num('choke'), feather: num('feather'), threshold: num('threshold'), cutout: o.cutout,
+      onProgress: tty ? (d, t) => process.stderr.write(`\rmatting ${d}/${t}`) : undefined,
+    });
+    if (tty) process.stderr.write('\n');
+    console.log(`matted ${r.frames} frames into ${r.file}, added as hidden layer "${r.name}"${r.follow === 'matte' ? ' (followed the object by its matte: the click point had too little detail to track)' : ''}`);
+    if (r.held.length) console.error(`warning: frames ${r.held.join(', ')} kept the previous matte (the selection jumped); check them, or add --add/--remove points`);
+    if (!o.cutout) console.log(`use it: "matte": { "layer": "${r.name}", "mode": "luma" } (or "lumaInverted" to cut the object out)`);
+    return 0;
+  }
+
   if (cmd === 'track') {
     if (!file) throw new Error('track: missing <scene.json>');
     if (!o.layer || !o.at) throw new Error('track: needs --layer <video layer id> and --at x,y (video pixels on the first frame)');
@@ -137,9 +183,20 @@ async function main(argv) {
     return 0;
   }
 
+  if (cmd === 'template') {
+    if (!file) throw new Error('template: missing <scene.json>');
+    const { raw } = await loadScene(file);
+    const { describeControls } = await import('./controls.js');
+    const lines = describeControls(raw);
+    if (!lines.length) console.log(`${file} has no controls. Add "controls" to make it a template (see strata schema).`);
+    else console.log(`${file}: ${lines.length} control(s); set them with --set name=value on render or preview\n  ${lines.join('\n  ')}`);
+    return 0;
+  }
+
   if (!['validate', 'preview', 'render'].includes(cmd)) throw new Error(`unknown command "${cmd}"\n\n${HELP}`);
   if (!file) throw new Error(`${cmd}: missing <scene.json>`);
-  const { raw, baseDir } = await loadScene(file);
+  let { raw, baseDir } = await loadScene(file);
+  if (o.set?.length) raw = fillTemplate(raw, o.set);
 
   if (cmd === 'validate') {
     const r = validateScene(raw, { baseDir });

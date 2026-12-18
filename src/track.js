@@ -12,26 +12,42 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { FFMPEG, probeVideo } from './video.js';
 import { validateScene } from './validate.js';
 
-/** Streams greyscale frames 0, 1, 2... of `file` sampled at `fps`; calls onFrame(index, pixels) until it returns false. */
-function streamFrames(file, fps, width, height, maxFrames, onFrame) {
+/**
+ * Streams frames 0, 1, 2... of `file` sampled at `fps`; calls onFrame(index, pixels) until it returns false
+ * (or a promise of false). Pixels are greyscale (1 byte each) or, with format 'rgba', 4 bytes each.
+ */
+export function streamFrames(file, fps, width, height, maxFrames, onFrame, format = 'gray') {
   return new Promise((res, rej) => {
-    const ff = spawn(FFMPEG, ['-v', 'error', '-i', file, '-vf', `fps=${fps},format=gray`, '-frames:v', String(maxFrames), '-f', 'rawvideo', 'pipe:1']);
-    const size = width * height;
-    let buf = Buffer.alloc(0), index = 0, stopped = false, err = '';
-    ff.stderr.on('data', (d) => { err += d; });
-    ff.stdout.on('data', (chunk) => {
-      if (stopped) return;
-      buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+    const ff = spawn(FFMPEG, ['-v', 'error', '-i', file, '-vf', `fps=${fps},format=${format}`, '-frames:v', String(maxFrames), '-f', 'rawvideo', 'pipe:1']);
+    const size = width * height * (format === 'rgba' ? 4 : 1);
+    let buf = Buffer.alloc(0), index = 0, stopped = false, busy = false, ended = false, code = 0, err = '';
+    const fail = (e) => { if (stopped) return; stopped = true; ff.kill(); rej(e); };
+    const finish = () => { if (!busy && ended && !stopped) { stopped = true; code === 0 ? res(index) : rej(new Error(`ffmpeg failed: ${err.trim() || code}`)); } };
+    // Hands whole frames to onFrame one at a time; while an async onFrame runs, the pipe is paused.
+    const pump = async () => {
+      if (busy) return;
+      busy = true;
       while (buf.length >= size && !stopped) {
         const frame = new Uint8Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + size));
         buf = buf.subarray(size);
         let more;
-        try { more = onFrame(index++, frame); } catch (e) { stopped = true; ff.kill(); rej(e); return; }
-        if (more === false) { stopped = true; ff.kill(); }
+        try {
+          more = onFrame(index++, frame);
+          if (more && typeof more.then === 'function') { ff.stdout.pause(); more = await more; ff.stdout.resume(); }
+        } catch (e) { busy = false; fail(e); return; }
+        if (more === false) { stopped = true; ff.kill(); res(index); }
       }
+      busy = false;
+      finish();
+    };
+    ff.stderr.on('data', (d) => { err += d; });
+    ff.stdout.on('data', (chunk) => {
+      if (stopped) return;
+      buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+      pump();
     });
-    ff.on('error', rej);
-    ff.on('close', (code) => (stopped || code === 0 ? res(index) : rej(new Error(`ffmpeg failed: ${err.trim() || code}`))));
+    ff.on('error', fail);
+    ff.on('close', (c) => { code = c; ended = true; finish(); });
   });
 }
 

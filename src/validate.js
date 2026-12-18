@@ -6,6 +6,7 @@ import { sceneSchema } from './schema.js';
 import { isAnimated, isExpr, isHexColor } from './interpolate.js';
 import { checkExpr } from './expr.js';
 import { fillDefaults } from './defaults.js';
+import { resolveControls } from './controls.js';
 
 export function formatPath(path) {
   let out = '';
@@ -185,7 +186,11 @@ function keyframeWarnings(scene) {
  * Checks a scene and fills its defaults. With `baseDir` (the scene file's folder) plugin files are read too,
  * so each plugin effect's params are checked against the plugin's declarations.
  */
-export function validateScene(raw, { baseDir } = {}) {
+export function validateScene(raw, { baseDir, controls } = {}) {
+  // Templates: fill { "control": name } and {{name}} with the given values or the defaults first.
+  const filled = resolveControls(raw, controls);
+  if (filled.errors.length) return { ok: false, errors: filled.errors, warnings: [], scene: null };
+  raw = filled.scene;
   const parsed = sceneSchema.safeParse(raw);
   if (!parsed.success) {
     const errors = [...new Set(parsed.error.issues.flatMap((i) => flattenIssue(i)))];
