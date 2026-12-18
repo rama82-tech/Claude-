@@ -26,6 +26,9 @@ Usage:
                   [--from N] [--to N] [--name matte1] [--choke px] [--feather px] [--cutout keep|remove]
                   AI object selection: click an object (video pixels on the first frame) and get its matte on
                   every frame, as a hidden layer to use as a luma matte. --add/--remove refine the selection
+  strata fill     <scene.json> --layer <video layer id> [--matte <matte layer>] [--grow 4] [--feather 3] [--name clean]
+                  content-aware fill: remove what the matte covers from every frame, using what other frames
+                  show behind it; adds the clean plate as a layer and hides the original
   strata import-psd <design.psd> [-o scene.json] [--fps 30] [--duration 90]
                   turn a layered Photoshop file into a scene: image and text layers, groups as nulls
   strata export-lottie <scene.json> [-o anim.json]
@@ -81,6 +84,8 @@ async function main(argv) {
       feather: { type: 'string' },
       threshold: { type: 'string' },
       cutout: { type: 'string' },
+      matte: { type: 'string' },
+      grow: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -158,8 +163,26 @@ async function main(argv) {
     });
     if (tty) process.stderr.write('\n');
     console.log(`matted ${r.frames} frames into ${r.file}, added as hidden layer "${r.name}"${r.follow === 'matte' ? ' (followed the object by its matte: the click point had too little detail to track)' : ''}`);
-    if (r.held.length) console.error(`warning: frames ${r.held.join(', ')} kept the previous matte (the selection jumped); check them, or add --add/--remove points`);
+    if (r.held.length) console.error(`warning: frames ${r.held.join(', ')} the selection jumped and kept its previous shape, moved with the object; check them`);
     if (!o.cutout) console.log(`use it: "matte": { "layer": "${r.name}", "mode": "luma" } (or "lumaInverted" to cut the object out)`);
+    return 0;
+  }
+
+  if (cmd === 'fill') {
+    if (!file) throw new Error('fill: missing <scene.json>');
+    if (!o.layer) throw new Error('fill: needs --layer <video layer id> (and a matte of what to remove: strata matte first, or --matte <layer>)');
+    const num = (k) => (o[k] !== undefined ? Number(o[k]) : undefined);
+    const { fillInScene } = await import('./fill.js');
+    const tty = process.stderr.isTTY;
+    const r = await fillInScene(file, {
+      layer: o.layer, matte: o.matte, comp: o.comp, name: o.name, grow: num('grow'), feather: num('feather'),
+      onProgress: tty ? (stage, d, t) => process.stderr.write(`\r${stage === 'align' ? 'lining up frames' : 'filling'} ${d}/${t}   `) : undefined,
+    });
+    if (tty) process.stderr.write('\n');
+    const total = r.filled + r.invented;
+    console.log(`removed the object from ${r.frames} frames into ${r.file}, added as layer "${r.name}" (the original "${o.layer}" is hidden)`);
+    const pct = (v) => { const p = (100 * v) / total; return p > 0 && p < 1 ? 'under 1' : p > 99 && p < 100 ? 'over 99' : String(Math.round(p)); };
+    if (total) console.log(`${pct(r.filled)}% of the hidden background came from other frames${r.invented ? `, ${pct(r.invented)}% was made up from its surroundings` : ''}`);
     return 0;
   }
 

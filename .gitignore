@@ -6,3 +6,4 @@ node_modules/
 *.webm
 *.mov
 *.gif
+examples/cleanup/*-first.png

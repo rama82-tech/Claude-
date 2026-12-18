@@ -27,6 +27,12 @@ renders preview stills the agent can look at, and renders the final video.
   screen with spill removal, and luma key).
 - **Motion tracking**: `strata track` follows a point in a video (it copes with turning targets and does not drift)
   and writes a null layer; attach titles or graphics with `layer('track1').toComp([0, 0])`.
+- **AI mattes**: `strata matte` selects an object in a video from one click (refine with more points) and follows it
+  through the clip, giving a matte layer to keep or cut out the object.
+- **Content-aware fill**: `strata fill` removes the matted object from every frame, rebuilding the background from
+  frames that show it (camera moves are lined up) and from its surroundings.
+- **Templates**: scenes declare controls (text, colour, number, image, choice, switch); `--set title="..."` fills
+  them, so one scene becomes a reusable motion graphics template.
 - **Puppet pins**: stick pins into any layer and move them to bend it like rubber (keyframes or expressions).
 - 17 blend modes, masks (add, subtract, intersect, feather, invert) and alpha/luma track mattes.
 - Output: MP4 (H.264), WebM (VP9 with alpha), MOV (ProRes 4444 with alpha), GIF, or PNG frames.
@@ -56,6 +62,10 @@ npx strata preview  examples/title-card.json --frames 0,20,45,89   # PNGs + labe
 npx strata render   examples/title-card.json -o out/title.mp4
 npx strata schema            # the scene-format guide (--json for JSON Schema)
 npx strata track    scene.json --layer clip --at 412,230        # follow a point in footage
+npx strata matte    scene.json --layer clip --at 410,260        # select an object (AI matte)
+npx strata fill     scene.json --layer clip                     # remove it (content-aware fill)
+npx strata template promo.json                            # list a template's controls
+npx strata render   promo.json -o promo.mp4 --set title="Big Sale"   # fill them
 npx strata studio   examples/product-3d.json              # editor at http://127.0.0.1:4173 (--port N)
 npx strata import-psd poster.psd -o poster.json           # layered PSD -> scene
 npx strata export-lottie scene.json -o scene.lottie.json  # scene -> Lottie
@@ -74,7 +84,7 @@ on disk it reloads, or, if you have unsaved edits, asks which version to keep.
 ```
 For Claude Code, run `claude mcp add strata -- node /path/to/strata/src/mcp.js`.
 
-The server has seven tools:
+The server has nine tools:
 
 | tool | what it does |
 |---|---|
@@ -83,8 +93,12 @@ The server has seven tools:
 | `preview_frames` | renders frames and returns a labelled contact-sheet **image** for the agent to look at |
 | `render_video` | renders to `output` (`.mp4`, `.webm`, `.mov`, `.gif`, or `dir/`) |
 | `track_point` | tracks a point of a video layer and writes it into the scene file as a null layer |
+| `matte_object` | selects an object of a video layer from a point (AI matte) and adds its matte layer to the scene file |
+| `fill_object` | removes a matted object from a video layer (content-aware fill) and adds the clean plate to the scene file |
 | `import_psd` | turns a layered PSD into a scene file |
 | `export_lottie` | writes a Lottie file from a scene and lists what Lottie cannot carry |
+
+`validate_scene`, `preview_frames` and `render_video` take `controls` to fill a template.
 
 Some MCP clients start servers with a minimal environment. If you set `PLAYWRIGHT_BROWSERS_PATH` or
 `STRATA_CHROMIUM_PATH`, add it to the server's `env` block.
@@ -103,6 +117,9 @@ with the RGB-split and scanlines plugins, renders it and exports a Lottie file: 
 rings) made by `make.mjs`, using the halftone and print plugins and open-licence fonts (SIL OFL, in `fonts/`).
 `examples/looks/` is a vertical reel of the photo looks (direct flash, film, cinematic, inversion grid); photos from
 scikit-image's sample data (public domain and CC0).
+`examples/cleanup/` removes a rolling ball from a panning night shot: a click on the ball and one on its shadow give
+the AI matte, content-aware fill rebuilds the plaza behind it, and the reel showing it is a template (try
+`examples/cleanup/build.sh --set title="BYE BYE BALL" --set accent="#ff4f9a"`).
 `examples/grid/` is a seamless 8-second loop of flat geometric tiles (looping squiggles, sliding hatching, a
 turning letterform, a slider): every motion repeats a whole number of times in the loop, so the end joins the start.
 
@@ -111,7 +128,8 @@ Each frame is drawn with Canvas 2D in headless Chromium. 3D layers are rendered 
 same page and drawn into the 2D pipeline. Node drives the frames and pipes
 PNGs into ffmpeg. Rendering depends only on the scene and the frame number: there is no randomness and no clock.
 Code layout: `src/validate.js` (schema and checks), `src/interpolate.js` (keyframes), `src/expr.js` (expressions),
-`src/textanim.js` (text animator selectors), `src/track.js` (point tracker), `src/puppet.js` (puppet mesh),
+`src/textanim.js` (text animator selectors), `src/track.js` (point tracker), `src/segment.js`, `src/matte.js`
+and `src/fill.js` (AI mattes and content-aware fill), `src/controls.js` (templates), `src/puppet.js` (puppet mesh),
 `src/renderer/gl.js` (WebGL passes for keys and puppet warps),
 `src/renderer/` (in-browser compositor), `src/engine.js` (browser driver), `src/render.js` and `src/preview.js`,
 `src/renderer/three3d.js` (3D), `src/psd.js` (Photoshop import), `src/lottie.js` (Lottie export),

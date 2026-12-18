@@ -157,6 +157,31 @@ export async function startStudio(scenePath, { port = 4173, host = '127.0.0.1' }
           rendering = false;
         }
       }
+      if ((url.pathname === '/api/matte' || url.pathname === '/api/fill') && req.method === 'POST') {
+        if (rendering) return json(res, 409, { error: 'busy rendering' });
+        const { comp, layer, at, from, name, matte } = await body(req);
+        rendering = true;
+        try {
+          let out;
+          if (url.pathname === '/api/matte') {
+            const { matteInScene } = await import('../matte.js');
+            const r = await matteInScene(file, { comp, layer, at, from, name, onProgress: (done, total) => send('track', { done, total, what: 'Selecting' }) });
+            out = { name: r.name, frames: r.frames, held: r.held };
+          } else {
+            const { fillInScene } = await import('../fill.js');
+            const r = await fillInScene(file, { comp, layer, matte, onProgress: (stage, done, total) => send('track', { done, total, what: stage === 'align' ? 'Lining up' : 'Filling' }) });
+            out = { name: r.name, frames: r.frames, filled: r.filled, invented: r.invented };
+          }
+          const text = await readFile(file, 'utf8');
+          lastText = text;
+          send('changed', await snapshot(text));
+          return json(res, 200, out);
+        } catch (e) {
+          return json(res, 400, { error: e.message });
+        } finally {
+          rendering = false;
+        }
+      }
       res.writeHead(404);
       res.end('not found');
     } catch (e) {

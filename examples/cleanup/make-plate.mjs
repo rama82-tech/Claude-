@@ -21,7 +21,7 @@ const scene = {
           exposure: 1.1,
           lights: [
             { type: 'hemisphere', color: '#9fb4ff', groundColor: '#3a2a1a', intensity: 0.5 },
-            { type: 'directional', position: [-4, 6, 3], color: '#ffd9a8', intensity: 2.2, castShadow: true },
+            { type: 'directional', position: [-1.2, 8, 2.5], color: '#ffd9a8', intensity: 2.2, castShadow: true },
           ],
           objects: [
             {

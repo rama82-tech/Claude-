@@ -129,7 +129,9 @@ export function createProperties(ctx, root) {
 
       case 'image': return section('Image', choice(L, ['asset'], 'Asset', assets('image'), L.asset));
       case 'video': return section('Video', choice(L, ['asset'], 'Asset', assets('video'), L.asset),
-        row('Motion tracking', h('button', { title: 'Click a point in the picture; it is followed from this frame to the end of the layer', on: { click: () => ctx.pick('track') } }, '⌖ Track a point…')));
+        row('Motion tracking', h('button', { title: 'Click a point in the picture; it is followed from this frame to the end of the layer', on: { click: () => ctx.pick('track') } }, '⌖ Track a point…')),
+        row('AI matte', h('button', { title: 'Click an object in the picture; it is selected on every frame from this one to the end of the layer', on: { click: () => ctx.pick('matte') } }, '◐ Select an object…')),
+        row('Content-aware fill', h('button', { title: 'Removes the object selected with "Select an object" from every frame', on: { click: () => ctx.fill(L) } }, '✕ Remove object')));
       case 'precomp': return section('Precomp', choice(L, ['composition'], 'Composition', comps, L.composition),
         row('', h('button', { on: { click: () => ctx.openComp(L.composition) } }, 'Open composition')));
       case 'scene3d': return scene3dSections(L);

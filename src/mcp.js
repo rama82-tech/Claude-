@@ -122,8 +122,28 @@ server.registerTool('matte_object', {
 }, guard(async ({ scenePath, layer, at, add, remove, from, to, name, composition, choke, feather, cutout }) => {
   const { matteInScene } = await import('./matte.js');
   const r = await matteInScene(scenePath, { layer, at, add, remove, from, to, name, comp: composition, choke, feather, cutout });
-  const warn = r.held.length ? `\nframes ${r.held.join(', ')} kept the previous matte (the selection jumped): check them, or add add/remove points` : '';
+  const warn = r.held.length ? `\nframes ${r.held.join(', ')} the selection jumped and kept its previous shape, moved with the object: check them` : '';
   return text(`matted ${r.frames} frames into ${r.file}, added as hidden layer "${r.name}"${warn}\nuse it: "matte": { "layer": "${r.name}", "mode": "luma" } (or "lumaInverted" to cut the object out)`);
+}));
+
+server.registerTool('fill_object', {
+  title: 'Content-aware fill (remove an object from a video)',
+  description: 'Removes an object from every frame of a video layer, using its matte (make one with matte_object first): each hidden pixel is taken from the nearest frame that shows the background there, lined up for camera movement; what no frame shows is made up from the surroundings. Writes a clean plate video next to the scene, adds it as a layer "<layer>-clean" above the original and hides the original.',
+  inputSchema: {
+    scenePath: z.string().describe('Path to the scene .json file; it is updated in place.'),
+    layer: z.string().describe('Id of the video layer.'),
+    matte: z.string().optional().describe('Id of the matte layer (white = remove). Default: the AI matte made for this layer.'),
+    grow: z.number().min(0).optional().describe('Pixels added around the matte (default 4); more takes in blurry edges and contact shadows.'),
+    feather: z.number().min(0).optional().describe('Pixels over which the fill fades into the original (default 3).'),
+    name: z.string().optional().describe('Suffix of the clean plate layer id (default "clean").'),
+    composition: z.string().optional().describe('Composition holding the layer (default: main).'),
+  },
+}, guard(async ({ scenePath, layer, matte, grow, feather, name, composition }) => {
+  const { fillInScene } = await import('./fill.js');
+  const r = await fillInScene(scenePath, { layer, matte, grow, feather, name, comp: composition });
+  const total = r.filled + r.invented;
+  const pct = total ? `\n${Math.round((100 * r.filled) / total)}% of the hidden background came from other frames${r.invented ? `, ${Math.round((100 * r.invented) / total)}% was made up from its surroundings (check those frames)` : ''}` : '';
+  return text(`removed the object from ${r.frames} frames into ${r.file}, added as layer "${r.name}"; "${layer}" is now hidden${pct}`);
 }));
 
 server.registerTool('track_point', {

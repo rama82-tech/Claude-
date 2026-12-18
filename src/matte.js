@@ -77,6 +77,38 @@ function middleOf(m, w, h) {
   return best;
 }
 
+/**
+ * Keeps only the part of a matte joined to the point it was asked about (with its soft edge): the segmenter
+ * sometimes also lights up a look-alike patch elsewhere.
+ */
+function connected(m, w, h, [px, py]) {
+  let seed = -1, bd = Infinity;
+  const cx = Math.round(px), cy = Math.round(py), R = 12;
+  for (let y = Math.max(0, cy - R); y <= Math.min(h - 1, cy + R); y++) for (let x = Math.max(0, cx - R); x <= Math.min(w - 1, cx + R); x++) {
+    const d = (x - cx) ** 2 + (y - cy) ** 2;
+    if (m[y * w + x] > 0.5 && d < bd) { bd = d; seed = y * w + x; }
+  }
+  if (seed < 0) return m;
+  const keep = new Uint8Array(m.length), stack = [seed];
+  keep[seed] = 1;
+  while (stack.length) {
+    const i = stack.pop(), x = i % w, y = (i / w) | 0;
+    for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
+      if (j >= 0 && !keep[j] && m[j] > 0.5) { keep[j] = 1; stack.push(j); }
+    }
+  }
+  const near = minMax(Float32Array.from(keep), w, h, 3, true);
+  for (let i = 0; i < m.length; i++) m[i] *= near[i];
+  return m;
+}
+
+/** A matte moved by whole pixels [dx, dy]. */
+function translate(m, w, h, [dx, dy]) {
+  const o = new Float32Array(m.length);
+  for (let y = Math.max(0, dy); y < Math.min(h, h + dy); y++) for (let x = Math.max(0, dx); x < Math.min(w, w + dx); x++) o[y * w + x] = m[(y - dy) * w + x - dx];
+  return o;
+}
+
 const area = (m) => { let a = 0; for (let i = 0; i < m.length; i++) a += m[i] > 0.5 ? 1 : 0; return a; };
 
 /** Starts ffmpeg encoding greyscale w x h frames (scaled to outW x outH) into `out`. */
@@ -144,7 +176,7 @@ export async function matteVideo(file, { fps, from = 0, to, at, add = [], remove
     for (let j = 0; j < o.length; j++) o[j] = ((a ? wa * a[j] : 0) + 0.5 * m[j] + (c ? wc * c[j] : 0)) / n;
     return o;
   };
-  let prev = null, before = null, mid0 = null, mid = null, frames = 0, ok = false;
+  let prev = null, before = null, mid0 = null, mid = null, frames = 0, ok = false, parts = [], lastShift = null, firstParts = [];
   try {
     await streamFrames(file, fps, w, h, to + 1, async (i, rgba) => {
       if (i < from) return true;
@@ -155,20 +187,36 @@ export async function matteVideo(file, { fps, from = 0, to, at, add = [], remove
       else { main = mid; shift = [mid[0] - mid0[0], mid[1] - mid0[1]]; }
       const px = (p) => [Math.max(0, Math.min(w - 1, p[0] * sx)), Math.max(0, Math.min(h - 1, p[1] * sy))];
       const moved = (p) => px([p[0] + shift[0], p[1] + shift[1]]);
-      const m = new Float32Array(w * h);
-      for (const p of [px(main), ...add.map(moved)]) {
-        const c = await seg.segment(rgba, w, h, p);
-        for (let j = 0; j < m.length; j++) m[j] = Math.max(m[j], c[j] / 255);
+      // Each point gives a part. A part whose area suddenly halves or grows by half (the segmenter latched onto
+      // something else) is replaced by its last good self, moved along with the object.
+      const step = lastShift ? [Math.round((shift[0] - lastShift[0]) * sx), Math.round((shift[1] - lastShift[1]) * sy)] : [0, 0];
+      const pts = [px(main), ...add.map(moved), ...remove.map(moved)];
+      const got = [];
+      let jumped = false;
+      for (let k = 0; k < pts.length; k++) {
+        let c = connected(Float32Array.from(await seg.segment(rgba, w, h, pts[k]), (v) => v / 255), w, h, pts[k]);
+        // A refinement point (add/remove) refines what it took in on the first frame: its part stays within
+        // that shape, moved with the object, plus a margin for change of shape.
+        if (k > 0 && firstParts[k]) {
+          const total = [Math.round(shift[0] * sx), Math.round(shift[1] * sy)];
+          const fp = firstParts[k];
+          const zone = minMax(translate(fp.m, w, h, total), w, h, fp.margin, true);
+          for (let j = 0; j < c.length; j++) c[j] *= zone[j];
+        }
+        if (k > 0 && !firstParts[k]) firstParts[k] = { m: Float32Array.from(c, (v) => (v > 0.5 ? 1 : 0)), margin: Math.round(4 + 0.25 * Math.sqrt(area(c))) };
+        const was = parts[k];
+        if (was) {
+          const a0 = area(was), a1 = area(c);
+          if (a0 > 0 && (a1 < a0 * 0.5 || a1 > a0 * 1.5)) { c = translate(was, w, h, step); if (k === 0) jumped = true; }
+        }
+        got.push(c);
       }
-      for (const p of remove.map(moved)) {
-        const c = await seg.segment(rgba, w, h, p);
-        for (let j = 0; j < m.length; j++) if (c[j] / 255 > m[j]) m[j] = Math.min(m[j], 1 - c[j] / 255);
-      }
-      let use = m;
-      if (prev) {
-        const a0 = area(prev), a1 = area(m);
-        if (a0 > 0 && (a1 < a0 * 0.5 || a1 > a0 * 1.5)) { use = prev; held.push(i); }
-      }
+      parts = got;
+      lastShift = shift;
+      if (jumped) held.push(i);
+      const use = new Float32Array(w * h);
+      for (let k = 0; k <= add.length; k++) { const c = got[k]; for (let j = 0; j < use.length; j++) use[j] = Math.max(use[j], c[j]); }
+      for (let k = add.length + 1; k < got.length; k++) { const c = got[k]; for (let j = 0; j < use.length; j++) if (c[j] > use[j]) use[j] = Math.min(use[j], 1 - c[j]); }
       const c = middleOf(use, w, h);
       if (c) { mid = [c[0] / sx, c[1] / sy]; mid0 ??= mid; }
       // Emit the previous frame now that its next neighbour is known.

@@ -272,6 +272,45 @@ path stays right however the video is placed, scaled or rotated. Attach anything
 
 Agents use the `track_point` MCP tool; the studio has "Track a point…" on video layers.
 
+## AI mattes
+`strata matte scene.json --layer plate --at 410,260` selects the object under the point (AI object selection: you
+point at it, the model works out its outline) and follows it through the clip. It writes a greyscale matte video next
+to the scene (`plate-matte1.mp4`, white = the object) and adds it as a hidden video layer `matte1` (or `--name`), with
+the same timing and transform as the video. Use it like any track matte:
+```json
+{ "id": "glow", "type": "solid", "color": "#2de0c8", "matte": { "layer": "matte1", "mode": "luma" } }
+```
+`"luma"` keeps only the object, `"lumaInverted"` cuts it out. `--cutout keep|remove` sets that on the video layer itself.
+- `--at x,y` is a point on the object in the video's own pixels on the first frame (`--from`, default the layer start).
+- Refine the selection with more points: `--add x,y` takes in a part it missed (a shadow, a handle), `--remove x,y`
+  takes out something it took in wrongly. They are repeatable, and they move with the object. Each refinement stays
+  close to what it took in on the first frame, so a point on a dark shadow cannot spread over a dark floor.
+- `--choke px` shrinks the matte (negative grows it, e.g. `--choke=-4` to cover motion blur); `--feather px` softens
+  its edge (default 2); `--threshold` (0–1, default 0.5) sets how sure the model must be.
+- The object is followed by point-tracking the click; where the click has no detail to track, by the middle of the last
+  frame's matte. If the selection suddenly halves or grows by half (the model latched onto something else), that frame
+  keeps the previous shape, moved with the object, and the command lists those frames. Check them.
+- Run it again with the same `--name` to redo a matte.
+- The model is MediaPipe's interactive segmenter (Apache-2.0, about 6 MB). It runs in the render browser and downloads
+  once to `~/.cache/strata/models` (or `$STRATA_MODELS`).
+
+## Content-aware fill
+`strata fill scene.json --layer plate` removes what the layer's AI matte covers from every frame (`--matte <layer>`
+names another greyscale video layer, white = remove). It writes `plate-clean.mp4`, adds it as the layer `plate-clean`
+just above the original (same timing and transform) and hides the original.
+- Every hidden pixel is taken from the nearest frame that shows the background there. The camera's movement between
+  frames is measured from the background to 1/16 px and refined around the hole, so pans and handheld drift line up.
+- What no frame ever shows (an object that never moves on a locked-off shot) is made up from its surroundings: a
+  smooth blend that works for small holes and plain backgrounds. The command says how much was made up.
+- `--grow px` (default 4) widens the hole to take in soft edges and motion blur; `--feather px` (default 3) blends
+  the fill into the original.
+- At most 900 frames per run, and videos larger than 1280 px are filled at that size and scaled back up. Split long
+  clips. Strong parallax (near and far objects moving differently) or changing light can leave seams, so check the
+  clean plate.
+
+Agents use the `matte_object` and `fill_object` MCP tools; the studio has "Select an object…" and "Remove object" on
+video layers.
+
 ## Masks
 Masks cut the layer in layer space:
 ```json
@@ -361,12 +400,34 @@ keyframe per frame. Not exported, each with a warning: effects and plugins, pupp
 blur, text animators (text shows in its final state), mask feather and the comp background. Check the warnings and
 keep the parts that must survive in Lottie to the supported list.
 
+## Templates
+A scene can declare **controls**, named values that a user or agent fills in at render time. This turns one scene
+into a reusable motion graphics template:
+```json
+"controls": {
+  "title":  { "type": "text",   "default": "LAUNCH DAY", "label": "Title" },
+  "accent": { "type": "color",  "default": "#2de0c8" },
+  "size":   { "type": "number", "default": 72, "min": 24, "max": 140 },
+  "logo":   { "type": "image",  "default": "logo.png" },
+  "style":  { "type": "choice", "default": "bold", "options": ["bold", "quiet"] },
+  "badge":  { "type": "switch", "default": true }
+}
+```
+Use a control as a whole value with `{ "control": "accent" }` (colours, numbers, switches as `visible`, image paths as
+an asset's `src`, anything else). Text, number and choice controls also go inside strings: `"text": "{{title}} · 2026"`.
+- `strata template scene.json` lists the controls.
+- `validate`, `preview` and `render` take `--set name=value` (repeatable), e.g.
+  `strata render promo.json -o promo.mp4 --set title="Big Sale" --set accent="#ff3366"`. Unset controls use their
+  defaults. Values are checked (type, range, choices) with a clear error.
+- MCP tools take `controls: { "title": "Big Sale" }` next to `scene`/`scenePath`.
+
 ## Workflow
 0. Optional: `strata studio scene.json` opens a browser editor on the same file. You and the user can both edit,
    and each sees the other's changes.
 1. `strata validate scene.json`: errors look like `compositions.main.layers[2].transform.position.keyframes[1].t: expected number`.
 2. `strata preview scene.json --frames 0,15,30,60`: writes PNGs and a labelled `sheet.png`. Look at it.
 2b. `strata track scene.json --layer clip --at x,y` when something must follow a point in footage (see Motion tracking).
+2c. `strata matte` to select an object in footage, then `strata fill` to remove it (see AI mattes, Content-aware fill).
 3. `strata render scene.json -o out.mp4` (`.webm` and `.mov` keep alpha; `.gif`; `dir/` for PNG frames).
 4. Optional: `strata export-lottie scene.json` for a web/app version. Start from a design with `strata import-psd`.
 

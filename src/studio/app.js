@@ -64,11 +64,11 @@ const ctx = {
     lastCommitAt = now;
     changed({ live });
   },
-  /** Next click on the picture (selected layer) places a puppet pin or picks a point to track. */
+  /** Next click on the picture (selected layer) places a puppet pin, picks a point to track or an object to select. */
   pick(kind) {
     store.pick = { kind, layer: store.sel.layer };
     document.querySelector('.stage')?.classList.add('picking');
-    toast(kind === 'pin' ? 'Click on the picture to stick a pin in.' : 'Click the point to follow: a corner, a mark or an edge crossing.');
+    toast({ pin: 'Click on the picture to stick a pin in.', matte: 'Click the object to select.' }[kind] ?? 'Click the point to follow: a corner, a mark or an edge crossing.');
   },
   async track(L, at) {
     if (store.dirty) await save();
@@ -78,6 +78,24 @@ const ctx = {
     if (!res.ok) return toast(`Tracking failed: ${j.error}`, 5000);
     toast(`Tracked ${j.frames} frames into "${j.name}". Stick a layer to it with the ƒ on its Position: layer('${j.name}').toComp([0, 0])`
       + (j.lowConfidence.length ? `. Weak match on frames ${j.lowConfidence.slice(0, 8).join(', ')}${j.lowConfidence.length > 8 ? '…' : ''}.` : ''), 7000);
+  },
+  async matte(L, at) {
+    if (store.dirty) await save();
+    toast('Selecting the object… (the first time, the AI model downloads)', 2500);
+    const res = await fetch('api/matte', { method: 'POST', body: JSON.stringify({ comp: store.compId, layer: L.id, at, from: store.frame - L.startOffset }) });
+    const j = await res.json();
+    if (!res.ok) return toast(`Selection failed: ${j.error}`, 5000);
+    toast(`Selected the object on ${j.frames} frames: hidden layer "${j.name}". Use it as a Luma matte, or remove the object with "Remove object".`
+      + (j.held.length ? ` The selection jumped on frames ${j.held.slice(0, 8).join(', ')}${j.held.length > 8 ? '…' : ''}; check them.` : ''), 7000);
+  },
+  async fill(L) {
+    if (store.dirty) await save();
+    toast('Removing the object…', 2000);
+    const res = await fetch('api/fill', { method: 'POST', body: JSON.stringify({ comp: store.compId, layer: L.id }) });
+    const j = await res.json();
+    if (!res.ok) return toast(`Removing failed: ${j.error}`, 6000);
+    const total = j.filled + j.invented;
+    toast(`Removed: clean plate "${j.name}" added; the original is hidden.${total && j.invented ? ` ${Math.round((100 * j.invented) / total)}% of the background was made up from its surroundings.` : ''}`, 7000);
   },
   setFrame(f, { quiet } = {}) {
     const comp = store.ncomp;
@@ -423,7 +441,7 @@ events.addEventListener('changed', async (e) => {
 });
 events.addEventListener('track', (e) => {
   const d = JSON.parse(e.data);
-  $('#rmsg').textContent = d.done < d.total ? `Tracking frame ${d.done} / ${d.total}` : '';
+  $('#rmsg').textContent = d.done < d.total ? `${d.what ?? 'Tracking'} frame ${d.done} / ${d.total}` : '';
 });
 events.addEventListener('render', (e) => {
   const d = JSON.parse(e.data);

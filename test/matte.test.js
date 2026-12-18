@@ -37,7 +37,7 @@ after(closeBrowser);
 
 /** Greyscale frames of a video, as one buffer per frame. */
 function frames(file) {
-  const b = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'gray', '-']);
+  const b = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1 << 28 });
   const out = [];
   for (let i = 0; i + W * H <= b.length; i += W * H) out.push(b.subarray(i, i + W * H));
   return out;

@@ -144,6 +144,7 @@ export function createViewer(ctx, root) {
       const pt = layerPoint(L, e);
       if (pick.kind === 'pin') ctx.commit((raw) => { M.addPin(ctx.rawLayer(raw, L.id), pt); });
       if (pick.kind === 'track') ctx.track(L, pt);
+      if (pick.kind === 'matte') ctx.matte(L, pt);
       return;
     }
     stage.setPointerCapture(e.pointerId);
