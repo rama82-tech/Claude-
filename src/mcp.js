@@ -121,6 +121,21 @@ server.registerTool('render_batch', {
   return text(`rendered ${r.outputs.length} version(s) in ${((Date.now() - started) / 1000).toFixed(1)}s:\n${r.outputs.map((x) => `row ${x.row}: ${x.output}`).join('\n')}`);
 }));
 
+server.registerTool('export_timeline', {
+  title: 'Export to an editing app',
+  description: 'Writes the scene as an edit for Premiere Pro, Final Cut Pro, DaVinci Resolve or any OpenTimelineIO tool, instead of one flattened movie. Each visible video layer of the main composition becomes a clip of its original footage (same in/out points) on its own track; everything else renders to "<edit>-graphics.mov" (ProRes 4444 with alpha) on the top track, so the editor can still trim and grade the footage. Format from the extension: .otio, .fcpxml (Final Cut, Resolve) or .xml (Premiere XML). Video layer transforms, effects and masks are not carried over (listed as warnings).',
+  inputSchema: {
+    scenePath: z.string().describe('Path to the scene .json file.'),
+    output: z.string().describe('Output path: edit.otio, edit.fcpxml or edit.xml.'),
+    graphics: z.boolean().optional().describe('Render the graphics track (default true).'),
+    name: z.string().optional().describe('Name of the sequence in the editing app.'),
+  },
+}, guard(async ({ scenePath, output, graphics, name }) => {
+  const { exportTimeline } = await import('./timeline.js');
+  const r = await exportTimeline(scenePath, { out: output, graphics, name });
+  return text(`wrote ${r.file} (${r.format}, ${r.tracks} track(s), ${r.clips} clip(s))${r.graphics ? `\ngraphics: ${r.graphics}` : ''}${r.warnings.length ? `\nwarnings:\n${r.warnings.join('\n')}` : ''}`);
+}));
+
 server.registerTool('matte_object', {
   title: 'AI matte (select an object in a video)',
   description: 'Selects an object in a video layer by a point on it (AI object selection, like a magic wand that understands objects) and follows it through the clip. Writes a greyscale matte video next to the scene (white = the object) and adds it as a hidden layer, e.g. "matte1". Use it on any layer with "matte": {"layer": "matte1", "mode": "luma"} to keep only the object, or "lumaInverted" to cut it out; or pass cutout. Look at a preview frame first to pick the point, in video pixels. The model (about 6 MB) downloads on first use.',

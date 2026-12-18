@@ -32,6 +32,10 @@ Usage:
                   show behind it; adds the clean plate as a layer and hides the original
   strata import-psd <design.psd> [-o scene.json] [--fps 30] [--duration 90]
                   turn a layered Photoshop file into a scene: image and text layers, groups as nulls
+  strata export-timeline <scene.json> -o edit.otio|edit.fcpxml|edit.xml [--no-graphics] [--name "My edit"]
+                  hand the scene to an editing app as an edit: each video layer becomes a clip of its source
+                  footage on its own track, and the rest renders to <edit>-graphics.mov (ProRes 4444 with alpha)
+                  on the top track. .otio OpenTimelineIO, .fcpxml Final Cut / Resolve, .xml Premiere / Resolve
   strata export-lottie <scene.json> [-o anim.json]
                   write a Lottie animation for web and app players (lists what Lottie cannot carry)
   strata restyle <photo> --look film[,flash,...] [--set name=value ...] [-o out.png|.jpg] [--frame N]
@@ -104,6 +108,7 @@ async function main(argv) {
       matte: { type: 'string' },
       grow: { type: 'string' },
       data: { type: 'string' },
+      'no-graphics': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -121,6 +126,20 @@ async function main(argv) {
     console.log(`Strata Studio: ${s.url}  (editing ${resolve(file)}; Ctrl+C to stop)`);
     await new Promise((r) => process.once('SIGINT', r));
     await s.close();
+    return 0;
+  }
+
+  if (cmd === 'export-timeline') {
+    if (!file) throw new Error('export-timeline: missing <scene.json>');
+    const { exportTimeline } = await import('./timeline.js');
+    const tty = process.stderr.isTTY;
+    const r = await exportTimeline(file, {
+      out: o.out, graphics: !o['no-graphics'], name: o.name,
+      onProgress: tty ? (d, t) => process.stderr.write(`\rrendering graphics ${d}/${t}`) : undefined,
+    });
+    if (tty && r.graphics) process.stderr.write('\n');
+    for (const w of r.warnings) console.error(`warning: ${w}`);
+    console.log(`wrote ${r.file} (${r.format}, ${r.tracks} track(s), ${r.clips} clip(s))${r.graphics ? `\ngraphics: ${r.graphics}` : ''}`);
     return 0;
   }
 
