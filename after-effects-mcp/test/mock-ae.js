@@ -3,6 +3,42 @@
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import opentype from "opentype.js";
+
+const FONT_DIRS = ["/usr/share/fonts/opentype/inter", "/usr/share/fonts/truetype/dejavu"];
+const fontCache = {};
+export function fontFile(ps) {
+  for (const d of FONT_DIRS) for (const ext of [".otf", ".ttf"]) { const f = path.join(d, ps + ext); if (fs.existsSync(f)) return f; }
+  return null;
+}
+function loadFont(ps) {
+  if (!(ps in fontCache)) { const f = fontFile(ps); fontCache[ps] = f ? opentype.parse(fs.readFileSync(f)) : null; }
+  return fontCache[ps];
+}
+// opentype path commands -> AE-style closed paths (vertices with relative in/out tangents)
+function glyphToShapes(cmds) {
+  const out = []; let cur = null, start = null, last = null;
+  const flush = () => {
+    if (!cur || cur.v.length < 2) { cur = null; return; }
+    const n = cur.v.length, a = cur.v[0], b = cur.v[n - 1];
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6) { cur.it[0] = cur.it[n - 1]; cur.v.pop(); cur.it.pop(); cur.ot.pop(); }
+    out.push(cur); cur = null;
+  };
+  for (const c of cmds) {
+    if (c.type === "M") { flush(); cur = { v: [[c.x, c.y]], it: [[0, 0]], ot: [[0, 0]] }; start = last = [c.x, c.y]; }
+    else if (c.type === "L") { cur.v.push([c.x, c.y]); cur.it.push([0, 0]); cur.ot.push([0, 0]); last = [c.x, c.y]; }
+    else if (c.type === "C" || c.type === "Q") {
+      let c1, c2;
+      if (c.type === "Q") { c1 = [last[0] + (2 / 3) * (c.x1 - last[0]), last[1] + (2 / 3) * (c.y1 - last[1])]; c2 = [c.x + (2 / 3) * (c.x1 - c.x), c.y + (2 / 3) * (c.y1 - c.y)]; }
+      else { c1 = [c.x1, c.y1]; c2 = [c.x2, c.y2]; }
+      const i = cur.v.length - 1;
+      cur.ot[i] = [c1[0] - last[0], c1[1] - last[1]];
+      cur.v.push([c.x, c.y]); cur.it.push([c2[0] - c.x, c2[1] - c.y]); cur.ot.push([0, 0]); last = [c.x, c.y];
+    } else if (c.type === "Z") flush();
+  }
+  flush();
+  return out.map((p) => Object.assign(new Shape(), { vertices: p.v, inTangents: p.it, outTangents: p.ot, closed: true }));
+}
 
 const PVT = { NO_VALUE: 6412, ThreeD_SPATIAL: 6413, ThreeD: 6414, TwoD_SPATIAL: 6415, TwoD: 6416, OneD: 6417, COLOR: 6418, CUSTOM_VALUE: 6419, MARKER: 6420, LAYER_INDEX: 6421, MASK_INDEX: 6422, SHAPE: 6423, TEXT_DOCUMENT: 6424 };
 const PT = { PROPERTY: 6212, INDEXED_GROUP: 6213, NAMED_GROUP: 6214 };
@@ -136,6 +172,21 @@ const EFFECTS = [
   ["Warp", "ADBE WRPMESH", "Distort"], ["Noise", "ADBE Noise", "Noise & Grain"], ["Turbulent Displace", "ADBE Turbulent Displace", "Distort"], ["Gradient Ramp", "ADBE Ramp", "Generate"],
 ].map(([displayName, matchName, category]) => ({ displayName, matchName, category }));
 
+function localMatrix(l, t) {
+  const tg = l._root.property("ADBE Transform Group");
+  const a = tg.property("ADBE Anchor Point").valueAtTime(t), p = tg.property("ADBE Position").valueAtTime(t);
+  const s = tg.property("ADBE Scale").valueAtTime(t), r = tg.property("ADBE Rotate Z").valueAtTime(t) * Math.PI / 180;
+  const cs = Math.cos(r), sn = Math.sin(r), sx = s[0] / 100, sy = s[1] / 100;
+  // x' = R S (x - a) + p
+  return [cs * sx, sn * sx, -sn * sy, cs * sy, p[0] - (cs * sx * a[0] - sn * sy * a[1]), p[1] - (sn * sx * a[0] + cs * sy * a[1])];
+}
+const mul = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+const invert = (m) => { const d = m[0] * m[3] - m[1] * m[2]; return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d]; };
+const apply = (m, v) => [m[0] * v[0] + m[2] * v[1] + m[4], m[1] * v[0] + m[3] * v[1] + m[5]];
+function worldMatrix(l, t) { const m = localMatrix(l, t); return l.parent ? mul(worldMatrix(l.parent, t), m) : m; }
+function worldRotation(l, t) { const r = l._root.property("ADBE Transform Group").property("ADBE Rotate Z").valueAtTime(t); return l.parent ? r + worldRotation(l.parent, t) : r; }
+function worldScale(l, t) { const s = l._root.property("ADBE Transform Group").property("ADBE Scale").valueAtTime(t); const ps = l.parent ? worldScale(l.parent, t) : [100, 100]; return [s[0] * ps[0] / 100, s[1] * ps[1] / 100]; }
+
 class CompItem {}
 class FootageItem {}
 class SolidSource {}
@@ -158,7 +209,7 @@ function makeLayer(comp, Kind, name, extra = {}) {
   if (Kind === TextLayer) root.adopt(new Group("Text", "ADBE Text Properties", [P("Source Text", "ADBE Text Document", new TextDocument(extra.text || ""))]));
   root.adopt(P("Time Remap", "ADBE Time Remapping", 0));
   Object.assign(l, {
-    _root: root, containingComp: comp, name, enabled: true, threeDLayer: false, blendingMode: 5212, trackMatteType: 5012, parent: null,
+    _root: root, containingComp: comp, name, enabled: true, threeDLayer: false, blendingMode: 5212, trackMatteType: 5012,
     inPoint: 0, outPoint: comp.duration, nullLayer: false, adjustmentLayer: false, selected: false, locked: false, source: null,
     canSetTimeRemapEnabled: true, timeRemapEnabled: false, ...extra,
   });
@@ -177,7 +228,23 @@ const layerProto = {
   moveToEnd() { const L = this.containingComp._layers; L.splice(L.indexOf(this), 1); L.push(this); },
   get startTime() { return this._st || 0; },
   set startTime(v) { const d = v - (this._st || 0); this._st = v; this.inPoint += d; this.outPoint += d; },
-  setParentWithJump(p) { this.parent = p; },
+  get parent() { return this._parent || null; },
+  set parent(p) {
+    // After Effects keeps the child where it is: express its transform in the parent's space at the current time.
+    if (p && p !== this._parent) {
+      const t = this.containingComp.time, m = worldMatrix(p, t), inv = invert(m);
+      const rot = worldRotation(p, t), sc = worldScale(p, t);
+      const tg = this._root.property("ADBE Transform Group");
+      const pos = tg.property("ADBE Position"), r = tg.property("ADBE Rotate Z"), s = tg.property("ADBE Scale");
+      const mapP = (v) => { const q = apply(inv, v); return [q[0], q[1], v[2] || 0]; };
+      if (pos.keys.length) pos.keys.forEach((k) => (k.v = mapP(k.v))); else pos.value = mapP(pos.value);
+      if (r.keys.length) r.keys.forEach((k) => (k.v -= rot)); else r.value -= rot;
+      const mapS = (v) => [v[0] / sc[0] * 100, v[1] / sc[1] * 100, v[2]];
+      if (s.keys.length) s.keys.forEach((k) => (k.v = mapS(k.v))); else s.value = mapS(s.value);
+    }
+    this._parent = p;
+  },
+  setParentWithJump(p) { this._parent = p; },
   setTrackMatte(m, t) { this.trackMatteType = t; this.trackMatteLayer = m; },
   sourceRectAtTime() {
     const shapes = []; const walk = (g) => g._children?.forEach((c) => (c.matchName === "ADBE Vector Shape" ? shapes.push(c.value) : walk(c)));
@@ -189,6 +256,8 @@ const layerProto = {
   },
 };
 for (const K of [AVLayer, CameraLayer, LightLayer]) Object.defineProperties(K.prototype, Object.getOwnPropertyDescriptors(layerProto));
+
+function centerAnchor(l, w, h) { l._root.property("ADBE Transform Group").property("ADBE Anchor Point").value = [w / 2, h / 2, 0]; return l; }
 
 function makeComp(project, name, w, h, pa, dur, fps) {
   const c = Object.create(CompItem.prototype);
@@ -202,7 +271,7 @@ function makeComp(project, name, w, h, pa, dur, fps) {
   c.saveFrameToPng = (t, f) => fs.writeFileSync(f.fsName, Buffer.from("89504e470d0a1a0a", "hex"));
   const add = (l) => { c._layers.unshift(l); return l; };
   c.layers = {
-    addSolid: (col, n, w2, h2) => add(makeLayer(c, AVLayer, n, { source: Object.assign(new FootageItem(), { width: w2, height: h2, mainSource: new SolidSource(), name: n }) })),
+    addSolid: (col, n, w2, h2) => add(centerAnchor(makeLayer(c, AVLayer, n, { source: Object.assign(new FootageItem(), { width: w2, height: h2, mainSource: Object.assign(new SolidSource(), { color: [...col] }), name: n }) }), w2, h2)),
     addNull: () => add(makeLayer(c, AVLayer, "Null 1", { nullLayer: true, source: { width: 100, height: 100 } })),
     addText: (t) => add(makeLayer(c, TextLayer, t, { text: t })),
     addShape: () => add(makeLayer(c, ShapeLayer, "Shape Layer 1")),
@@ -219,6 +288,28 @@ function makeComp(project, name, w, h, pa, dur, fps) {
     },
   };
   return c;
+}
+
+// Serialise a comp so the preview renderer can draw exactly what the tools built.
+export function exportComp(c) {
+  const ser = (n) => {
+    if (n instanceof Prop) {
+      const o = { name: n.name, matchName: n.matchName, value: n.value instanceof TextDocument ? { ...n.value } : n.value };
+      if (n.keys.length) o.keys = n.keys.map((k) => ({ t: k.t, v: k.v instanceof TextDocument ? { ...k.v } : k.v, iT: k.iT, oT: k.oT, iE: k.iE && k.iE.map((e) => ({ ...e })), oE: k.oE && k.oE.map((e) => ({ ...e })) }));
+      if (n.expression) o.expression = n.expression;
+      return o;
+    }
+    return { name: n.name, matchName: n.matchName, children: n._children.map(ser) };
+  };
+  return {
+    name: c.name, width: c.width, height: c.height, fps: c.frameRate, duration: c.duration, bgColor: c.bgColor,
+    layers: c._layers.map((l) => ({
+      name: l.name, kind: l instanceof TextLayer ? "text" : l instanceof ShapeLayer ? "shape" : l.nullLayer ? "null" : l.adjustmentLayer ? "adjustment" : l.source?.mainSource instanceof SolidSource ? "solid" : "other",
+      enabled: l.enabled, threeD: l.threeDLayer, inPoint: l.inPoint, outPoint: l.outPoint, parent: l.parent ? l.parent.name : null,
+      solid: l.source?.mainSource instanceof SolidSource ? { color: l.source.mainSource.color, width: l.source.width, height: l.source.height } : null,
+      root: ser(l._root),
+    })),
+  };
 }
 
 export function loadBridge(docsDir) {
@@ -240,12 +331,23 @@ export function loadBridge(docsDir) {
       if (id !== 3781) return;
       const c = project.activeItem, t = c.selectedLayers[0];
       const s = c.layers.addShape(); s.name = `${t.name} Outlines`;
-      [...t._root.property("ADBE Text Properties").property(1).value.text].forEach((ch, i) => {
+      const doc = t._root.property("ADBE Text Properties").property(1).value;
+      const font = loadFont(doc.font);
+      const tr = (l, n) => l._root.property("ADBE Transform Group").property(n);
+      for (const n of ["ADBE Position", "ADBE Anchor Point", "ADBE Scale", "ADBE Rotate Z", "ADBE Opacity"]) tr(s, n).value = clone(tr(t, n).value);
+      const chars = [...doc.text];
+      const track = (doc.tracking || 0) / 1000 * doc.fontSize;
+      const adv = (ch) => (font ? font.getAdvanceWidth(ch, doc.fontSize) : 100) + track;
+      const total = chars.reduce((a, ch) => a + adv(ch), 0) - track;
+      let x = doc.justification === enums.ParagraphJustification.CENTER_JUSTIFY ? -total / 2 : doc.justification === enums.ParagraphJustification.RIGHT_JUSTIFY ? -total : 0;
+      chars.forEach((ch, i) => {
+        if (ch === " ") { x += adv(ch); return; }
         const g = s._root.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group"); g.name = ch;
-        const pth = g.property(1).addProperty("ADBE Vector Shape - Group");
-        const sh = new Shape(); sh.vertices = [[i * 100, 0], [i * 100 + 80, 0], [i * 100 + 80, -120], [i * 100, -120]]; sh.inTangents = sh.vertices.map(() => [0, 0]); sh.outTangents = sh.vertices.map(() => [0, 0]);
-        pth.property(1).value = sh;
-        g.property(1).addProperty("ADBE Vector Graphic - Fill");
+        const shapes = font ? glyphToShapes(font.getPath(ch, x, 0, doc.fontSize).commands) : [Object.assign(new Shape(), { vertices: [[x, 0], [x + 80, 0], [x + 80, -120], [x, -120]], inTangents: [[0, 0], [0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0], [0, 0]], closed: true })];
+        shapes.forEach((sh, k) => { const pth = g.property(1).addProperty("ADBE Vector Shape - Group"); pth.name = `Path ${k + 1}`; pth.property(1).value = sh; });
+        if (doc.applyFill) g.property(1).addProperty("ADBE Vector Graphic - Fill").property(1).value = [...doc.fillColor, 1];
+        if (doc.applyStroke) { const st = g.property(1).addProperty("ADBE Vector Graphic - Stroke"); st.property(1).value = [...doc.strokeColor, 1]; st.property(2).value = doc.strokeWidth; }
+        x += adv(ch);
       });
       c._layers.forEach((l) => (l.selected = false)); s.selected = true; t.enabled = false;
     },

@@ -61,6 +61,25 @@ If your Documents folder is somewhere else (OneDrive on Windows, for example), s
 
 The agent will call `create_comp`, `add_layer` (text), `create_shapes_from_text`, `separate_shape_groups`, `recipe_smear`, `recipe_overshoot`, `sequence_layers`, `add_shapes` (ellipse), `recipe_bounce`, `snapshot_frame` to check, then `render`.
 
+## Demo reel
+
+`demo/out/ostra-spot.mp4`: a 10.5 s vertical (1080x1920) launch spot for OSTRA, a made-up stoneware pour-over dripper in three colourways. An agent session built it with 68 calls to this server's tools (`demo/out/tool-calls.json`):
+
+- **Wordmark:** letters smear up from below, overshoot and settle, and the rig jumps and tilts.
+- **Rule and small type:** the rule draws on with Trim Paths and the small type rides up onto it.
+- **Dripper:** it drops in and bounces with squash and stretch, and its shadow scales with the bounce.
+- **Colourways:** the swatches pop and spin in under a settling shared wiggle. A ring picks each colourway, and the dripper changes colour on the beat.
+- **End card:** an ink panel wipes in with Venetian Blinds, the price flips up in 3D, and the date sits on a torn Roughen Edges strip.
+- **Texture:** print grain sits on top.
+
+```
+node demo/build-reel.mjs --live     # with After Effects open: builds the comp, saves demo/out/ostra-spot.aep, renders ostra-spot.mov
+node demo/build-reel.mjs            # without AE: runs the same calls on the AE mock and exports demo/out/scene.json
+node demo/preview/render.mjs        # draws scene.json frame by frame (Chromium + ffmpeg) to demo/out/ostra-spot.mp4
+```
+
+The MP4 in the repo is the preview path. It renders the keyframes, easing and parenting the tools produced. Venetian Blinds, Roughen Edges, wiggle and grain are approximations in the preview, so an After Effects render will differ in those details.
+
 ## Values and conventions
 
 - Times: seconds (`1.5`) or `{ "frame": 45 }`.
