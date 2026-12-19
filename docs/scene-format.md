@@ -325,6 +325,13 @@ Sizes are comp pixels.
 - `{ "type": "venetianBlinds", "completion": 50, "direction": 0, "width": 20, "feather": 0 }` cuts the layer into
   stripes `width` px apart and cuts away `completion` percent of each (0 none, 100 all); `direction` 0 is horizontal
   stripes, 90 vertical, 45 diagonal. Key `completion` 100 to 0 to wipe a layer on in slats.
+- `{ "type": "halftone", "size": 10, "angle": 45, "source": "luma", "color": <optional ink> }` comic dot shading:
+  the picture becomes a screen of dots `size` px apart on a grid turned `angle` degrees; each dot covers as much of its
+  cell as the picture is dark there (`source: "alpha"`: as solid), merging into solid ink at full black. Dots take the
+  picture's own colour, or `color`. On a gradient-filled shape it makes the classic shaded dot ramp.
+- `{ "type": "rgbSplit", "offset": [6, 0] }` out-of-register print: red pushed by `offset` px and blue pulled the other
+  way, so dark shapes get a red fringe on one side and a blue one on the other. Put it on an adjustment layer over the
+  whole picture; key or jitter `offset` on hits.
 - `{ "type": "warp", "style": "arc", "bend": 50, "horizontal": true }` bends the layer's content: `arc`, `arcLower`,
   `arcUpper`, `arch`, `bulge` (taller in the middle), `flag`, `wave`, `rise`, `fisheye`, `inflate`, `squeeze`,
   `twist`. `bend` −100..100 sets how far and which way; `horizontal: false` bends along the height. Warp moves the
@@ -343,6 +350,13 @@ picture. The layer's content (a solid the size of the comp covers everything; a 
 area), its opacity and its matte say where, and how strongly, the result replaces what is below. Layers above it are not
 touched. Typical: a full-frame solid with `noise` and `turbulentDisplace` over a finished poster, or `adjust` to grade
 one area. Its own colour never shows. (Warp is ignored on an adjustment layer.)
+
+### Posterize time (on twos)
+`"posterizeTime": 12` on a composition makes every layer animate at 12 new pictures a second and hold each one in
+between, the hand-drawn "on twos" look (at 24 fps; use 15 at 30 fps). A layer's own `posterizeTime` overrides it, and
+`0` puts that layer back on every frame: mix them, as animators do, with big moves and impacts on ones and the rest on
+twos. Held layers get no motion blur. Each layer counts its steps from its own start, so sequenced letters each hit
+their first pose exactly.
 
 ### Time remapping
 `"timeRemap"` on a `precomp` or `video` layer says which second of the source shows at each layer frame, replacing the

@@ -206,6 +206,39 @@ void main() {
   o = vec4(c.rgb * al, al);
 }`;
 
+// Comic dot shading: the picture becomes a screen of dots on a grid turned by `angle`, each dot as big as the
+// picture is dark (luma) or solid (alpha) at its cell's centre.
+const HALFTONE = `${HEAD}
+uniform float size; uniform float angle; uniform float useLuma; uniform float hasInk; uniform vec4 ink;
+void main() {
+  vec2 p = uv * resolution / scale;
+  float a = radians(angle); mat2 rot = mat2(cos(a), sin(a), -sin(a), cos(a));
+  vec2 q = transpose(rot) * p;
+  vec2 cq = (floor(q / size) + 0.5) * size;
+  vec4 c = texture(src, (rot * cq) * scale / resolution);
+  float y = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float v = clamp(c.a * (useLuma > 0.5 ? 1.0 - y : 1.0), 0.0, 1.0);
+  // A dot covers as much of its cell as the picture is dark; past a round dot touching its neighbours (78.5%) it
+  // grows on into the corners until the cell is solid.
+  float r = v <= 0.7854 ? sqrt(v / 3.14159265) * size : mix(0.5, 0.7072, (v - 0.7854) / 0.2146) * size;
+  float aa = 0.75 / scale;
+  float dot_ = 1.0 - smoothstep(r - aa, r + aa, length(q - cq));
+  if (v < 0.002) dot_ = 0.0;
+  vec3 col = hasInk > 0.5 ? ink.rgb : c.rgb;
+  float al = dot_ * (hasInk > 0.5 ? ink.a : 1.0);
+  o = vec4(col * al, al);
+}`;
+
+// Out-of-register print: red and blue pulled apart in opposite directions.
+const RGB_SPLIT = `${HEAD}
+uniform vec2 offset;
+void main() {
+  vec2 d = offset * scale / resolution;
+  vec4 r = texture(src, uv + d), g = texture(src, uv), b = texture(src, uv - d);
+  float al = max(max(r.a, g.a), b.a);
+  o = vec4(r.r * r.a, g.g * g.a, b.b * b.a, al);
+}`;
+
 const EFFECTS = {
   noise(c, e, lt, s) {
     const amount = pct(valueAt(e.amount ?? 10, lt));
@@ -226,6 +259,15 @@ const EFFECTS = {
     const completion = pct(v('completion', 0));
     if (completion <= 0) return c;
     return shaderPass(c, BLINDS, { resolution: [c.width, c.height], scale: s, completion, direction: v('direction', 0), width: v('width', 20), feather: v('feather', 0) });
+  },
+  halftone(c, e, lt, s) {
+    const ink = e.color !== undefined ? valueAt(e.color, lt) : null;
+    return shaderPass(c, HALFTONE, { resolution: [c.width, c.height], scale: s, size: Math.max(1, valueAt(e.size ?? 10, lt)), angle: valueAt(e.angle ?? 45, lt),
+      useLuma: (e.source ?? 'luma') === 'luma' ? 1 : 0, hasInk: ink ? 1 : 0, ink: ink ? [...rgb01(ink), parseColor(ink)[3]] : [0, 0, 0, 1] });
+  },
+  rgbSplit(c, e, lt, s) {
+    const [dx, dy] = valueAt(e.offset ?? [6, 0], lt);
+    return dx || dy ? shaderPass(c, RGB_SPLIT, { resolution: [c.width, c.height], scale: s, offset: [dx, dy] }) : c;
   },
   plugin(c, e, lt, s, fps) {
     const def = plugins[e.plugin];

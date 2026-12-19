@@ -23,6 +23,8 @@ renders preview stills the agent can look at, and renders the final video.
 - **Texture and edge effects**: film grain, turbulent displacement, roughened edges, venetian-blind wipes and warp
   (arc, bulge, inflate, twist and more), adjustment layers that treat everything below them, and time remapping
   (freeze, speed ramps, reverse, `loopOut()` loops) for precomps and footage.
+- **Comic animation**: posterize time (animate on twos, impacts on ones), halftone dot shading and out-of-register
+  colour (RGB split).
 - **Shape tools**: stars and polygons, rounded corners, a wiggled hand-drawn outline, cutting shapes (subtract, add,
   intersect, exclude), dashed strokes and a repeater for copies; all animatable and exported to Lottie.
 - **Gradients**: linear and radial, on shape fills and strokes, solids and text, with animated stops, points and radius.

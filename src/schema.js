@@ -78,6 +78,17 @@ const effect = z.discriminatedUnion('type', [
     evolution: anim(num).optional().describe('degrees; animate it to make the edges crawl'),
   }),
   z.strictObject({
+    type: z.literal('halftone'),
+    size: anim(num).optional().describe('px between dot centres (default 10)'),
+    angle: anim(num).optional().describe('degrees the dot grid is turned (default 45)'),
+    source: z.enum(['luma', 'alpha']).optional().describe('luma (default): dots as big as the picture is dark; alpha: as big as it is solid'),
+    color: anim(color).optional().describe('ink colour of the dots (default: the picture\'s own colour under each dot)'),
+  }),
+  z.strictObject({
+    type: z.literal('rgbSplit'),
+    offset: anim(vec2).optional().describe('px the red is pushed (and the blue pulled the other way), default [6, 0]: out-of-register print'),
+  }),
+  z.strictObject({
     type: z.literal('warp'),
     style: z.enum(WARP_STYLES).optional().describe('shape of the bend (default arc)'),
     bend: anim(num).optional().describe('-100..100: how far, and which way (default 50)'),
@@ -238,6 +249,7 @@ const common = {
   effects: z.array(effect).optional(),
   masks: z.array(mask).optional(),
   matte: z.strictObject({ layer: z.string(), mode: z.enum(['alpha', 'alphaInverted', 'luma', 'lumaInverted']) }).optional(),
+  posterizeTime: z.number().min(0).optional().describe('this layer animates at this many new pictures a second, holding each (12 = on twos at 24 fps); 0 = every frame, even in a posterized composition'),
   adjustment: z.boolean().optional().describe('adjustment layer: its effects apply to everything below it, where the layer has content (a full-frame solid covers all)'),
   motionBlur: z.boolean().optional().describe('when the composition has motionBlur: false opts this layer out (default true)'),
   puppet: z.strictObject({
@@ -378,6 +390,7 @@ const composition = z.strictObject({
     samples: z.int().min(2).max(64).optional().describe('moments blended per frame (default 8); more = smoother, slower'),
     shutter: z.number().min(0).max(720).optional().describe('shutter angle in degrees (default 180 = half a frame of motion)'),
   }).optional().describe('blur moving layers along their motion'),
+  posterizeTime: z.number().positive().optional().describe('animate every layer at this many new pictures a second (e.g. 12 or 15 for "on twos"), holding each in between; a layer\'s own posterizeTime wins'),
   layers: z.array(layerSchema),
 });
 

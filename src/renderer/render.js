@@ -336,6 +336,14 @@ export async function renderComp(compId, f, scale = 1, opts = {}) {
   for (let i = comp.layers.length - 1; i >= 0; i--) {
     const L = comp.layers[i];
     if (!L.visible || L.type === 'null' || matteSources.has(L.id) || !active(L, f)) continue;
+    const held = steppedFrame(comp, L, f);
+    if (held !== f) {
+      // Posterized: drawn as at the start of its step, without motion blur (held pictures are crisp).
+      const res = L.adjustment ? null : await layerWithMatte(comp, L, held, scale, byId, compId, opts.sampled ?? false);
+      if (L.adjustment) await adjustBelow(out, comp, L, held, scale, byId, compId, opts);
+      else drawLayer(ctx, res, L);
+      continue;
+    }
     if (L.adjustment) {
       await adjustBelow(out, comp, L, f, scale, byId, compId, opts);
       continue;
@@ -350,13 +358,28 @@ export async function renderComp(compId, f, scale = 1, opts = {}) {
       } else if (ownChanges(L, a, b, byId, comp.fps)) res = await blurredLayer(comp, L, times, scale, byId, compId);
       else res = await layerWithMatte(comp, L, f, scale, byId, compId, false, mb);
     } else res = await layerWithMatte(comp, L, f, scale, byId, compId, opts.sampled ?? false);
-    ctx.globalAlpha = res.opacity;
-    ctx.globalCompositeOperation = blendOp(L.blendMode);
-    ctx.drawImage(res.canvas, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
+    drawLayer(ctx, res, L);
   }
   return out;
+}
+
+function drawLayer(ctx, res, L) {
+  ctx.globalAlpha = res.opacity;
+  ctx.globalCompositeOperation = blendOp(L.blendMode);
+  ctx.drawImage(res.canvas, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/**
+ * The frame a layer is drawn at: with posterizeTime (the layer's, else its composition's) its own time moves in
+ * steps of fps / posterizeTime frames, counted from its start, so it animates "on twos" (or threes...).
+ */
+export function steppedFrame(comp, L, f) {
+  const rate = L.posterizeTime ?? comp.posterizeTime;
+  if (!rate || rate >= comp.fps) return f;
+  const step = comp.fps / rate, lt = f - L.startOffset;
+  return L.startOffset + Math.floor(lt / step + 1e-6) * step;
 }
 
 /**

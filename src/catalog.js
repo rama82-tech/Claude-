@@ -20,6 +20,8 @@ export const EFFECT_DEFAULTS = {
   noise: { amount: 10, colored: false },
   turbulentDisplace: { amount: 50, size: 100, complexity: 1, evolution: 0 },
   roughenEdges: { border: 8, sharpness: 1, size: 30, complexity: 3, evolution: 0 },
+  halftone: { size: 10, angle: 45, source: 'luma' },
+  rgbSplit: { offset: [6, 0] },
   warp: { style: 'arc', bend: 50, horizontal: true },
   venetianBlinds: { completion: 50, direction: 0, width: 20, feather: 0 },
 };

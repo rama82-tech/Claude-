@@ -420,6 +420,7 @@ export function createProperties(ctx, root) {
       const fields = e.type === 'plugin' ? pluginFields(e, i) : Object.keys(EFFECT_DEFAULTS[e.type]).map((k) => {
         if (k === 'remove') return choice(L, ['effects', i, k], 'remove', ['dark', 'light'], e.remove ?? 'dark');
         if (k === 'style') return choice(L, ['effects', i, k], 'style', WARP_STYLES, e.style ?? 'arc');
+        if (k === 'source') return choice(L, ['effects', i, k], 'source', ['luma', 'alpha'], e.source ?? 'luma');
         if (typeof EFFECT_DEFAULTS[e.type][k] === 'boolean') {
           const def = EFFECT_DEFAULTS[e.type][k];
           return row(k, (() => {

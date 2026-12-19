@@ -118,3 +118,48 @@ test('time remap: a precomp frozen, slowed, or looped with loopOut()', async () 
   assert.ok(Math.abs(lum(l5, 5, 5) - lum(l15, 5, 5)) <= 2 && Math.abs(lum(l5, 5, 5) - lum(l25, 5, 5)) <= 2, 'loops every 10 frames');
   assert.ok(Math.abs(lum(l5, 5, 5) - 43) < 6, `${lum(l5, 5, 5)}`);
 });
+
+test('posterize time: the comp animates on twos, a layer can opt back to ones', async () => {
+  const mover = (extra = {}) => ({ id: 'm', type: 'solid', color: '#ffffff', size: [8, 8], ...extra,
+    transform: { position: { keyframes: [{ t: 0, v: [8, 48] }, { t: 20, v: [88, 48] }] } } });
+  const xOf = (p) => { for (let x = 0; x < W; x++) if (lum(p, x, 48) > 128) return x; return -1; };
+  const s = scene([mover()]);
+  s.compositions.main.posterizeTime = 15;
+  const [a0, a1, a2, a3] = await frames(s, [0, 1, 2, 3]);
+  assert.equal(xOf(a0), xOf(a1), 'frame 1 holds frame 0');
+  assert.equal(xOf(a2), xOf(a3), 'frame 3 holds frame 2');
+  assert.ok(xOf(a2) > xOf(a0) + 5, 'and it moves every second frame');
+  s.compositions.main.layers[0].posterizeTime = 0;
+  const [b0, b1] = await frames(s, [0, 1]);
+  assert.ok(xOf(b1) > xOf(b0), 'posterizeTime 0 on the layer: every frame');
+  assert.match(validateScene(scene([mover({ posterizeTime: -1 })])).errors.join(), /posterizeTime/);
+});
+
+test('halftone: dots as big as the picture is dark; a chosen ink colour', async () => {
+  const black = scene([{ id: 'g', type: 'solid', color: '#000000', size: [W, W], effects: [{ type: 'halftone', size: 12, angle: 0 }] }]);
+  black.compositions.main.background = '#ffffff';
+  const [solid] = await frames(black, [0]);
+  assert.ok(lum(solid, 6, 6) < 30, `black: the dot centre is ink, ${lum(solid, 6, 6)}`);
+  assert.ok(count(solid, (v) => v < 128) / (W * W) > 0.9, 'and the dots all but fill their cells');
+  const grey = scene([{ id: 'g', type: 'solid', color: '#808080', size: [W, W], effects: [{ type: 'halftone', size: 12, angle: 0, color: '#ff0000' }] }]);
+  grey.compositions.main.background = '#ffffff';
+  const [p] = await frames(grey, [0]);
+  assert.deepEqual(pixel(p, 6, 6).slice(0, 3), [255, 0, 0], 'red ink at a dot centre');
+  assert.deepEqual(pixel(p, 0, 0).slice(0, 3), [255, 255, 255], 'paper between the dots');
+  const inked = count(p, (v, x, y) => pixel(p, x, y)[1] < 128) / (W * W);
+  assert.ok(inked > 0.25 && inked < 0.6, `a mid grey is about half ink: ${inked}`);
+});
+
+test('rgb split: red and blue pulled apart around a black shape', async () => {
+  // Over the whole picture (an adjustment layer), as a misregistered print: black ink on white paper.
+  const s = scene([
+    { id: 'press', type: 'solid', color: '#000000', size: [W, W], adjustment: true, effects: [{ type: 'rgbSplit', offset: [6, 0] }] },
+    { id: 'k', type: 'solid', color: '#000000', size: [32, 32] },
+    { id: 'paper', type: 'solid', color: '#ffffff', size: [W, W] },
+  ]);
+  const [p] = await frames(s, [0]);
+  assert.deepEqual(pixel(p, 48, 48).slice(0, 3), [0, 0, 0], 'middle still black');
+  const left = pixel(p, 34, 48), right = pixel(p, 61, 48);
+  assert.ok(left[0] < 60 && left[2] > 200, `left fringe: blue, ${left}`);
+  assert.ok(right[0] > 200 && right[2] < 60, `right fringe: red, ${right}`);
+});
