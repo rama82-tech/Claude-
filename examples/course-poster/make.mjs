@@ -1,5 +1,5 @@
 // The course poster, INTRO TO MOTION GRAPHICS 2021, as a printed two-ink poster, built and animated in Strata
-// (1920 x 1920). Run `node make.mjs` to write poster.json and grain.png (build.sh renders the video).
+// (1920 x 1920). Run `node make.mjs` to write poster.json and poster-comic.json (build.sh renders the videos).
 //
 // Warm paper, near-black ink and one vermilion, Inter Display Black set edge to edge on a margin grid, small type on
 // hairline rules, a paper grain over everything. Each row is one chapter of the course, cut from the real letterforms:
@@ -342,3 +342,85 @@ layers().unshift(
 );
 
 writeFileSync(join(HERE, 'poster.json'), JSON.stringify(scene, null, 2) + '\n');
+
+// ---- the comic cut (poster-comic.json) ---------------------------------------------------------
+// The same poster, animated like a printed comic come to life: everything steps on twos (15 drawings a second), and
+// the hits land on ones: a frame of inverted colour, then a burst and speed lines behind the type for a few frames.
+// The red plate jumps out of register on every hit; a red halftone field sits under the type; speed lines trail the hop and the
+// exits; the falling and leaping O leaves multiples behind it.
+{
+  const C = scene.compositions.main;
+  C.posterizeTime = 15;
+  const toAt = byId('to').transform.position;
+  const oKeys = byId('to-O').transform.position.keyframes;
+  const oWorld = (y) => [toAt[0] + oKeys[0].v[0], toAt[1] + y];
+  const oFoot = oKeys[1].v[1];
+  const d = caps[3];
+  const ONES = { posterizeTime: 0 };
+  const hits = [
+    { f: T0 + 18, at: oWorld(oFoot), r: 260, big: false }, // the O hits the line
+    { f: T0 + 28, at: [toAt[0] + TX, toAt[1] + FLOOR], r: 340, big: true }, // the T stem slams down
+    { f: T0 + 37, at: oWorld(oFoot), r: 200, big: false },
+    { f: Y0 + 45, at: [S - M - d / 2, BASE - d / 2], r: 360, big: true }, // the mark pops
+    { f: 195, at: [S / 2, tops[0] + caps[0]], r: 300, big: false }, // INTRO lands from its hop
+    { f: X, at: [S / 2, S / 2], r: 0, big: true }, // everything goes
+  ];
+  const fx = [], behind = [];
+  for (const [n, h] of hits.entries()) {
+    // One frame of inverted colour (two for the big ones): white over everything in difference mode.
+    fx.push({ id: `hit-${n}-invert`, type: 'solid', color: '#ffffff', size: [S, S], blendMode: 'difference', in: h.f, out: h.f + (h.big ? 2 : 1), ...ONES });
+    if (!h.r) continue;
+    const life = h.big ? 6 : 4, a = h.f + 1;
+    // A jagged burst in red ink, then speed lines radiating out of it, both growing fast and gone.
+    behind.push({ id: `hit-${n}-burst`, type: 'shape', fill: RED, in: a, out: a + life, ...ONES,
+      shape: { kind: 'star', points: 14, outerRadius: h.r, innerRadius: h.r * 0.62 },
+      transform: { position: h.at, rotation: n * 23, scale: k([a, [55, 55], OUT], [a + life, [125, 125]]),
+        opacity: k([a + life - 2, 100], [a + life - 1, 0]) } });
+    behind.push({ id: `hit-${n}-lines`, type: 'shape', fill: INK, in: a, out: a + life + 1, ...ONES,
+      shape: { kind: 'path', d: `M-3,${-h.r * 2.4} H3 V${-h.r * 1.5} H-3 Z` },
+      repeat: { copies: 28, transform: { rotation: 360 / 28 } },
+      transform: { position: h.at, rotation: n * 7, scale: k([a, [80, 80], OUT], [a + life + 1, [140, 140]]) } });
+  }
+  // Speed lines trailing a move: thin ink strokes of ragged lengths under a word, pulled the opposite way.
+  const streaks = (id, x0, x1, y, from, to, dy) => {
+    let seed = id.length * 977;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 14; i++) {
+      const x = x0 + (x1 - x0) * (i + 0.5) / 14 + (rnd() - 0.5) * 40, len = 120 + rnd() * 260, w = 3 + rnd() * 5;
+      const y1 = y + rnd() * 60 * Math.sign(dy);
+      behind.push({ id: `${id}-${i}`, type: 'shape', fill: INK, in: from, out: to,
+        shape: { kind: 'rect', size: [w, len] }, transform: { anchor: [0, -Math.sign(dy) * len / 2], position: k([from, [x, y1]], [to, [x, y1 + dy]]),
+          scale: k([from, [100, 20], OUT], [from + 2, [100, 100]], [to, [100, 0]]) } });
+    }
+  };
+  streaks('hop-lines', M + 60, S - M - 60, tops[0] + caps[0] + 40, 186, 196, 90); // INTRO comes back down
+  streaks('exit-lines', M + 60, S - M - 60, tops[0] + caps[0] + 20, X + 2, X + 14, 160); // INTRO flies away
+  // Multiples: outline ghosts of the O, a drawing or two behind it, only while it falls and while it leaps away.
+  const O = byId('to-O');
+  const ghosts = [];
+  for (const [w, [from, to]] of [[T0 + 6, T0 + 18], [X + 17, X + 32]].entries()) for (const lag of [2, 4]) {
+    const g = structuredClone(O);
+    Object.assign(g, { id: `to-O-ghost-${w}-${lag}`, in: from, out: to, startOffset: (O.startOffset ?? 0) + lag });
+    delete g.fill;
+    g.stroke = { color: RED, width: 6 };
+    g.transform.opacity = lag === 2 ? 70 : 35;
+    delete g.transform.rotationY;
+    ghosts.push(g);
+  }
+  C.layers.splice(C.layers.indexOf(O) + 1, 0, ...ghosts);
+  // Misregistration: on every hit the colour plates jump out of register for a few frames, then settle back.
+  const reg = [[0, [0, 0]]];
+  for (const h of hits) reg.push([h.f - 1, [0, 0], 'hold'], [h.f, [18, -6], 'hold'], [h.f + 2, [-8, 4], 'hold'], [h.f + 4, [0, 0], 'hold']);
+  reg.sort((p, q) => p[0] - q[0]);
+  const misreg = { id: 'misreg', type: 'solid', color: '#000000', size: [S, S], adjustment: true, ...ONES,
+    effects: [{ type: 'rgbSplit', offset: k(...reg.map(([t, v]) => [t, v, 'hold'])) }] };
+  // A red halftone field under the type: dots big in the lower left corner, fading to nothing, slowly turning.
+  const dots = { id: 'dots', type: 'solid', size: [S, S], transform: { position: [S / 2, S / 2], opacity: 75 },
+    color: { gradient: 'radial', center: [S * 0.06, S * 0.96], radius: k([0, S * 0.3], [DUR, S * 0.5]),
+      stops: [{ at: 0, color: '#000000ff' }, { at: 100, color: '#00000000' }] },
+    effects: [{ type: 'halftone', size: 16, angle: k([0, 30], [DUR, 60]), source: 'luma', color: RED }] };
+  const paperAt = C.layers.findIndex((l) => l.id === 'press');
+  C.layers.splice(paperAt + 1, 0, misreg, ...fx);
+  C.layers.push(...behind, dots);
+  writeFileSync(join(HERE, 'poster-comic.json'), JSON.stringify(scene, null, 2) + '\n');
+}
