@@ -595,7 +595,7 @@ export function createProperties(ctx, root) {
           (L.transform.rotationX !== undefined || L.transform.rotationY !== undefined)
             && anim(L, ['transform', 'perspective'], 'Perspective', 'num', { fallback: Math.round(store.ncomp.width * 1.39), min: 1 }),
         ].filter(Boolean))),
-      ...[typeSection(L) ?? ''].flat(),
+      ...[typeSection(L)].flat().filter(Boolean),
       L.type !== 'null' ? effectsSection(L) : '',
       L.type !== 'null' ? masksSection(L) : '',
       L.type !== 'null' ? puppetSection(L) : '',

@@ -176,6 +176,8 @@ test('shape tools: star, dashes, a cut, wiggle and repeat from the panel', async
   await page.waitForSelector('.row.layer .lname:text-is("badge")');
   await page.locator('.row.layer .lname:text-is("badge")').click();
   const L = () => onDisk().compositions.main.layers.find((l) => l.id === 'badge');
+  await page.waitForSelector('#props .btnrow button:text-is("Cut")');
+  assert.doesNotMatch(await page.locator('#props').innerText(), /null/, 'tools not in use leave no text behind');
   await page.locator('.prow:has(label:text-is("Kind")) select').first().selectOption('star');
   await waitFor(() => L().shape.kind === 'star');
   assert.equal(await page.locator('.prow:has(label:text-is("Inner radius"))').count(), 1);
