@@ -1,0 +1,25 @@
+{
+  "name": "after-effects-mcp",
+  "version": "1.0.0",
+  "description": "MCP server that lets an AI agent build and animate in Adobe After Effects",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2"
+  },
+  "type": "module",
+  "bin": {
+    "after-effects-mcp": "src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
