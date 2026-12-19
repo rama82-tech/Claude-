@@ -101,10 +101,10 @@ scene.compositions.paper = { width: W, height: H, fps: FPS, duration: 12,
 // ---- B 180-360: Strata Studio on a light stage ---------------------------------------------------------
 {
   // A screenshot on a rounded card, pushed in slowly towards `focus` (a point in the screenshot's own pixels).
-  const card = (id, asset, from, to, focus) => ({ id, type: 'image', asset, in: from, out: to,
+  const card = (id, asset, from, to, focus, fade = true) => ({ id, type: 'image', asset, in: from, out: to,
     masks: [{ path: { kind: 'rect', size: [1920, 1080], position: [960, 540], radius: 26 } }],
     transform: { anchor: focus, position: [W / 2 + (focus[0] - 960) * 0.7, 600 + (focus[1] - 540) * 0.7],
-      scale: k([from, [66, 66], SNAP], [from + 10, [70, 70]], [to, [73.5, 73.5]]), opacity: k([from, 0, SNAP], [from + 5, 100]) },
+      scale: k([from, [fade ? 66 : 70, fade ? 66 : 70], SNAP], [from + 10, [70, 70]], [to, [73.5, 73.5]]), opacity: fade ? k([from, 0, SNAP], [from + 5, 100]) : 100 },
     effects: [{ type: 'dropShadow', color: '#0000003a', offset: [0, 28], blur: 56 }] });
   const head = (id, text, sub, from, to) => [
     T(id, text, W / 2, 104, { fontFamily: 'Inter Display', fontWeight: 700, fontSize: 50, color: '#1d1d1f', align: 'center', in: from, out: to,
@@ -113,9 +113,9 @@ scene.compositions.paper = { width: W, height: H, fps: FPS, duration: 12,
       transform: rise(from + 3, W / 2, 158, 16) })];
   section(
     head('b-h1', 'The same file, open in Strata Studio.', 'Edit it by hand or let the agent edit it. Both see every change.', 182, 270),
-    head('b-h2', 'Every value is a field.', 'Key it, scrub it, ease it, or hand it back to the agent.', 272, 360),
+    head('b-h2', 'Every value is a field.', 'Key it, scrub it, ease it, or hand it back to the agent.', 270, 360),
     card('b-json', 'studioJson', 180, 270, [1180, 560]),
-    card('b-props', 'studioProps', 270, 360, [1100, 520]),
+    card('b-props', 'studioProps', 270, 360, [1100, 520], false), // a straight cut from the first card
     solid('b-bg', { gradient: 'radial', center: [W / 2, 420], radius: 1300, stops: [{ at: 0, color: '#f7f7f9' }, { at: 100, color: '#d6d6dc' }] }, 180, 360),
   );
 }
